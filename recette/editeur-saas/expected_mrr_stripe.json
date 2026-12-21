@@ -1,0 +1,100 @@
+{
+	"months": {
+		"2024-11": {
+			"mrr_eur": "0.00",
+			"paying_accounts": 0
+		},
+		"2024-12": {
+			"mrr_eur": "1774.23",
+			"paying_accounts": 15
+		},
+		"2025-01": {
+			"mrr_eur": "2706.33",
+			"paying_accounts": 20
+		},
+		"2025-02": {
+			"mrr_eur": "5440.27",
+			"paying_accounts": 37
+		},
+		"2025-03": {
+			"mrr_eur": "14193.24",
+			"paying_accounts": 43
+		},
+		"2025-04": {
+			"mrr_eur": "16294.81",
+			"paying_accounts": 55
+		},
+		"2025-05": {
+			"mrr_eur": "18195.41",
+			"paying_accounts": 62
+		},
+		"2025-06": {
+			"mrr_eur": "20913.91",
+			"paying_accounts": 73
+		},
+		"2025-07": {
+			"mrr_eur": "21469.68",
+			"paying_accounts": 78
+		},
+		"2025-08": {
+			"mrr_eur": "24483.38",
+			"paying_accounts": 90
+		},
+		"2025-09": {
+			"mrr_eur": "25899.61",
+			"paying_accounts": 98
+		},
+		"2025-10": {
+			"mrr_eur": "29214.38",
+			"paying_accounts": 113
+		},
+		"2025-11": {
+			"mrr_eur": "31477.71",
+			"paying_accounts": 124
+		},
+		"2025-12": {
+			"mrr_eur": "32517.64",
+			"paying_accounts": 131
+		},
+		"2026-01": {
+			"mrr_eur": "32038.31",
+			"paying_accounts": 122
+		},
+		"2026-02": {
+			"mrr_eur": "33042.81",
+			"paying_accounts": 130
+		},
+		"2026-03": {
+			"mrr_eur": "54541.91",
+			"paying_accounts": 138
+		},
+		"2026-04": {
+			"mrr_eur": "55123.04",
+			"paying_accounts": 144
+		},
+		"2026-05": {
+			"mrr_eur": "57085.54",
+			"paying_accounts": 154
+		},
+		"2026-06": {
+			"mrr_eur": "59614.17",
+			"paying_accounts": 167
+		},
+		"2026-07": {
+			"mrr_eur": "59772.17",
+			"paying_accounts": 168
+		},
+		"2026-08": {
+			"mrr_eur": "59938.17",
+			"paying_accounts": 171
+		},
+		"2026-09": {
+			"mrr_eur": "59938.17",
+			"paying_accounts": 171
+		},
+		"2026-10": {
+			"mrr_eur": "60160.92",
+			"paying_accounts": 172
+		}
+	}
+}

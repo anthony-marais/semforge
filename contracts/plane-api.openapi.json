@@ -1,0 +1,2051 @@
+{
+	"openapi": "3.1.0",
+	"info": { "title": "Semforge data plane", "version": "1.0.0-dev" },
+	"paths": {
+		"/healthz": {
+			"get": {
+				"summary": "Healthz",
+				"operationId": "healthz_healthz_get",
+				"responses": {
+					"200": {
+						"description": "Successful Response",
+						"content": {
+							"application/json": {
+								"schema": {
+									"additionalProperties": true,
+									"type": "object",
+									"title": "Response Healthz Healthz Get"
+								}
+							}
+						}
+					}
+				}
+			}
+		},
+		"/v1/tenant": {
+			"post": {
+				"summary": "Open Tenant",
+				"operationId": "open_tenant_v1_tenant_post",
+				"parameters": [
+					{
+						"name": "authorization",
+						"in": "header",
+						"required": false,
+						"schema": {
+							"anyOf": [{ "type": "string" }, { "type": "null" }],
+							"title": "Authorization"
+						}
+					},
+					{
+						"name": "traceparent",
+						"in": "header",
+						"required": false,
+						"schema": {
+							"anyOf": [{ "type": "string" }, { "type": "null" }],
+							"title": "Traceparent"
+						}
+					}
+				],
+				"responses": {
+					"200": {
+						"description": "Successful Response",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"additionalProperties": true,
+									"title": "Response Open Tenant V1 Tenant Post"
+								}
+							}
+						}
+					},
+					"422": {
+						"description": "Validation Error",
+						"content": {
+							"application/json": {
+								"schema": { "$ref": "#/components/schemas/HTTPValidationError" }
+							}
+						}
+					}
+				}
+			},
+			"get": {
+				"summary": "Read Tenant",
+				"operationId": "read_tenant_v1_tenant_get",
+				"parameters": [
+					{
+						"name": "authorization",
+						"in": "header",
+						"required": false,
+						"schema": {
+							"anyOf": [{ "type": "string" }, { "type": "null" }],
+							"title": "Authorization"
+						}
+					},
+					{
+						"name": "traceparent",
+						"in": "header",
+						"required": false,
+						"schema": {
+							"anyOf": [{ "type": "string" }, { "type": "null" }],
+							"title": "Traceparent"
+						}
+					}
+				],
+				"responses": {
+					"200": {
+						"description": "Successful Response",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"additionalProperties": true,
+									"title": "Response Read Tenant V1 Tenant Get"
+								}
+							}
+						}
+					},
+					"422": {
+						"description": "Validation Error",
+						"content": {
+							"application/json": {
+								"schema": { "$ref": "#/components/schemas/HTTPValidationError" }
+							}
+						}
+					}
+				}
+			},
+			"delete": {
+				"summary": "Erase Tenant",
+				"operationId": "erase_tenant_v1_tenant_delete",
+				"parameters": [
+					{
+						"name": "authorization",
+						"in": "header",
+						"required": false,
+						"schema": {
+							"anyOf": [{ "type": "string" }, { "type": "null" }],
+							"title": "Authorization"
+						}
+					},
+					{
+						"name": "x-confirm-tenant",
+						"in": "header",
+						"required": false,
+						"schema": {
+							"anyOf": [{ "type": "string" }, { "type": "null" }],
+							"title": "X-Confirm-Tenant"
+						}
+					},
+					{
+						"name": "traceparent",
+						"in": "header",
+						"required": false,
+						"schema": {
+							"anyOf": [{ "type": "string" }, { "type": "null" }],
+							"title": "Traceparent"
+						}
+					}
+				],
+				"responses": {
+					"200": {
+						"description": "Successful Response",
+						"content": { "application/json": { "schema": {} } }
+					},
+					"422": {
+						"description": "Validation Error",
+						"content": {
+							"application/json": {
+								"schema": { "$ref": "#/components/schemas/HTTPValidationError" }
+							}
+						}
+					}
+				}
+			}
+		},
+		"/v1/connectors": {
+			"get": {
+				"summary": "List Connectors",
+				"operationId": "list_connectors_v1_connectors_get",
+				"parameters": [
+					{
+						"name": "authorization",
+						"in": "header",
+						"required": false,
+						"schema": {
+							"anyOf": [{ "type": "string" }, { "type": "null" }],
+							"title": "Authorization"
+						}
+					}
+				],
+				"responses": {
+					"200": {
+						"description": "Successful Response",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "array",
+									"items": {},
+									"title": "Response List Connectors V1 Connectors Get"
+								}
+							}
+						}
+					},
+					"422": {
+						"description": "Validation Error",
+						"content": {
+							"application/json": {
+								"schema": { "$ref": "#/components/schemas/HTTPValidationError" }
+							}
+						}
+					}
+				}
+			}
+		},
+		"/v1/packs": {
+			"get": {
+				"summary": "List Packs",
+				"operationId": "list_packs_v1_packs_get",
+				"parameters": [
+					{
+						"name": "authorization",
+						"in": "header",
+						"required": false,
+						"schema": {
+							"anyOf": [{ "type": "string" }, { "type": "null" }],
+							"title": "Authorization"
+						}
+					}
+				],
+				"responses": {
+					"200": {
+						"description": "Successful Response",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "array",
+									"items": {},
+									"title": "Response List Packs V1 Packs Get"
+								}
+							}
+						}
+					},
+					"422": {
+						"description": "Validation Error",
+						"content": {
+							"application/json": {
+								"schema": { "$ref": "#/components/schemas/HTTPValidationError" }
+							}
+						}
+					}
+				}
+			}
+		},
+		"/v1/connections": {
+			"get": {
+				"summary": "List Connections",
+				"operationId": "list_connections_v1_connections_get",
+				"parameters": [
+					{
+						"name": "authorization",
+						"in": "header",
+						"required": false,
+						"schema": {
+							"anyOf": [{ "type": "string" }, { "type": "null" }],
+							"title": "Authorization"
+						}
+					}
+				],
+				"responses": {
+					"200": {
+						"description": "Successful Response",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "array",
+									"items": {},
+									"title": "Response List Connections V1 Connections Get"
+								}
+							}
+						}
+					},
+					"422": {
+						"description": "Validation Error",
+						"content": {
+							"application/json": {
+								"schema": { "$ref": "#/components/schemas/HTTPValidationError" }
+							}
+						}
+					}
+				}
+			},
+			"post": {
+				"summary": "Create Connection",
+				"operationId": "create_connection_v1_connections_post",
+				"parameters": [
+					{
+						"name": "authorization",
+						"in": "header",
+						"required": false,
+						"schema": {
+							"anyOf": [{ "type": "string" }, { "type": "null" }],
+							"title": "Authorization"
+						}
+					}
+				],
+				"requestBody": {
+					"required": true,
+					"content": {
+						"application/json": {
+							"schema": {
+								"type": "object",
+								"additionalProperties": true,
+								"title": "Body"
+							}
+						}
+					}
+				},
+				"responses": {
+					"200": {
+						"description": "Successful Response",
+						"content": { "application/json": { "schema": {} } }
+					},
+					"422": {
+						"description": "Validation Error",
+						"content": {
+							"application/json": {
+								"schema": { "$ref": "#/components/schemas/HTTPValidationError" }
+							}
+						}
+					}
+				}
+			}
+		},
+		"/v1/connections/{connection_id}": {
+			"get": {
+				"summary": "Read Connection",
+				"operationId": "read_connection_v1_connections__connection_id__get",
+				"parameters": [
+					{
+						"name": "connection_id",
+						"in": "path",
+						"required": true,
+						"schema": { "type": "string", "title": "Connection Id" }
+					},
+					{
+						"name": "authorization",
+						"in": "header",
+						"required": false,
+						"schema": {
+							"anyOf": [{ "type": "string" }, { "type": "null" }],
+							"title": "Authorization"
+						}
+					}
+				],
+				"responses": {
+					"200": {
+						"description": "Successful Response",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"additionalProperties": true,
+									"title": "Response Read Connection V1 Connections  Connection Id  Get"
+								}
+							}
+						}
+					},
+					"422": {
+						"description": "Validation Error",
+						"content": {
+							"application/json": {
+								"schema": { "$ref": "#/components/schemas/HTTPValidationError" }
+							}
+						}
+					}
+				}
+			},
+			"patch": {
+				"summary": "Patch Connection",
+				"operationId": "patch_connection_v1_connections__connection_id__patch",
+				"parameters": [
+					{
+						"name": "connection_id",
+						"in": "path",
+						"required": true,
+						"schema": { "type": "string", "title": "Connection Id" }
+					},
+					{
+						"name": "authorization",
+						"in": "header",
+						"required": false,
+						"schema": {
+							"anyOf": [{ "type": "string" }, { "type": "null" }],
+							"title": "Authorization"
+						}
+					}
+				],
+				"requestBody": {
+					"required": true,
+					"content": {
+						"application/json": {
+							"schema": {
+								"type": "object",
+								"additionalProperties": true,
+								"title": "Body"
+							}
+						}
+					}
+				},
+				"responses": {
+					"200": {
+						"description": "Successful Response",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"additionalProperties": true,
+									"title": "Response Patch Connection V1 Connections  Connection Id  Patch"
+								}
+							}
+						}
+					},
+					"422": {
+						"description": "Validation Error",
+						"content": {
+							"application/json": {
+								"schema": { "$ref": "#/components/schemas/HTTPValidationError" }
+							}
+						}
+					}
+				}
+			}
+		},
+		"/v1/connections/{connection_id}/test": {
+			"post": {
+				"summary": "Test Conn",
+				"operationId": "test_conn_v1_connections__connection_id__test_post",
+				"parameters": [
+					{
+						"name": "connection_id",
+						"in": "path",
+						"required": true,
+						"schema": { "type": "string", "title": "Connection Id" }
+					},
+					{
+						"name": "authorization",
+						"in": "header",
+						"required": false,
+						"schema": {
+							"anyOf": [{ "type": "string" }, { "type": "null" }],
+							"title": "Authorization"
+						}
+					}
+				],
+				"responses": {
+					"200": {
+						"description": "Successful Response",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"additionalProperties": true,
+									"title": "Response Test Conn V1 Connections  Connection Id  Test Post"
+								}
+							}
+						}
+					},
+					"422": {
+						"description": "Validation Error",
+						"content": {
+							"application/json": {
+								"schema": { "$ref": "#/components/schemas/HTTPValidationError" }
+							}
+						}
+					}
+				}
+			}
+		},
+		"/v1/connections/{connection_id}/discover": {
+			"post": {
+				"summary": "Discover Conn",
+				"operationId": "discover_conn_v1_connections__connection_id__discover_post",
+				"parameters": [
+					{
+						"name": "connection_id",
+						"in": "path",
+						"required": true,
+						"schema": { "type": "string", "title": "Connection Id" }
+					},
+					{
+						"name": "authorization",
+						"in": "header",
+						"required": false,
+						"schema": {
+							"anyOf": [{ "type": "string" }, { "type": "null" }],
+							"title": "Authorization"
+						}
+					}
+				],
+				"responses": {
+					"200": {
+						"description": "Successful Response",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"additionalProperties": true,
+									"title": "Response Discover Conn V1 Connections  Connection Id  Discover Post"
+								}
+							}
+						}
+					},
+					"422": {
+						"description": "Validation Error",
+						"content": {
+							"application/json": {
+								"schema": { "$ref": "#/components/schemas/HTTPValidationError" }
+							}
+						}
+					}
+				}
+			}
+		},
+		"/v1/connections/{connection_id}/streams/{stream}/preview": {
+			"get": {
+				"summary": "Preview",
+				"operationId": "preview_v1_connections__connection_id__streams__stream__preview_get",
+				"parameters": [
+					{
+						"name": "connection_id",
+						"in": "path",
+						"required": true,
+						"schema": { "type": "string", "title": "Connection Id" }
+					},
+					{
+						"name": "stream",
+						"in": "path",
+						"required": true,
+						"schema": { "type": "string", "title": "Stream" }
+					},
+					{
+						"name": "limit",
+						"in": "query",
+						"required": false,
+						"schema": { "type": "integer", "default": 50, "title": "Limit" }
+					},
+					{
+						"name": "authorization",
+						"in": "header",
+						"required": false,
+						"schema": {
+							"anyOf": [{ "type": "string" }, { "type": "null" }],
+							"title": "Authorization"
+						}
+					}
+				],
+				"responses": {
+					"200": {
+						"description": "Successful Response",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"additionalProperties": true,
+									"title": "Response Preview V1 Connections  Connection Id  Streams  Stream  Preview Get"
+								}
+							}
+						}
+					},
+					"422": {
+						"description": "Validation Error",
+						"content": {
+							"application/json": {
+								"schema": { "$ref": "#/components/schemas/HTTPValidationError" }
+							}
+						}
+					}
+				}
+			}
+		},
+		"/v1/uploads": {
+			"post": {
+				"summary": "Create Upload",
+				"operationId": "create_upload_v1_uploads_post",
+				"parameters": [
+					{
+						"name": "authorization",
+						"in": "header",
+						"required": false,
+						"schema": {
+							"anyOf": [{ "type": "string" }, { "type": "null" }],
+							"title": "Authorization"
+						}
+					}
+				],
+				"requestBody": {
+					"required": true,
+					"content": {
+						"application/json": {
+							"schema": {
+								"type": "object",
+								"additionalProperties": true,
+								"title": "Body"
+							}
+						}
+					}
+				},
+				"responses": {
+					"200": {
+						"description": "Successful Response",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"additionalProperties": true,
+									"title": "Response Create Upload V1 Uploads Post"
+								}
+							}
+						}
+					},
+					"422": {
+						"description": "Validation Error",
+						"content": {
+							"application/json": {
+								"schema": { "$ref": "#/components/schemas/HTTPValidationError" }
+							}
+						}
+					}
+				}
+			}
+		},
+		"/v1/uploads/{upload_id}": {
+			"put": {
+				"summary": "Put Upload",
+				"operationId": "put_upload_v1_uploads__upload_id__put",
+				"parameters": [
+					{
+						"name": "upload_id",
+						"in": "path",
+						"required": true,
+						"schema": { "type": "string", "title": "Upload Id" }
+					},
+					{
+						"name": "token",
+						"in": "query",
+						"required": false,
+						"schema": {
+							"anyOf": [{ "type": "string" }, { "type": "null" }],
+							"title": "Token"
+						}
+					},
+					{
+						"name": "authorization",
+						"in": "header",
+						"required": false,
+						"schema": {
+							"anyOf": [{ "type": "string" }, { "type": "null" }],
+							"title": "Authorization"
+						}
+					}
+				],
+				"responses": {
+					"200": {
+						"description": "Successful Response",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"additionalProperties": true,
+									"title": "Response Put Upload V1 Uploads  Upload Id  Put"
+								}
+							}
+						}
+					},
+					"422": {
+						"description": "Validation Error",
+						"content": {
+							"application/json": {
+								"schema": { "$ref": "#/components/schemas/HTTPValidationError" }
+							}
+						}
+					}
+				}
+			}
+		},
+		"/v1/runs": {
+			"post": {
+				"summary": "Create Run",
+				"operationId": "create_run_v1_runs_post",
+				"parameters": [
+					{
+						"name": "authorization",
+						"in": "header",
+						"required": false,
+						"schema": {
+							"anyOf": [{ "type": "string" }, { "type": "null" }],
+							"title": "Authorization"
+						}
+					}
+				],
+				"requestBody": {
+					"required": true,
+					"content": {
+						"application/json": {
+							"schema": {
+								"type": "object",
+								"additionalProperties": true,
+								"title": "Body"
+							}
+						}
+					}
+				},
+				"responses": {
+					"200": {
+						"description": "Successful Response",
+						"content": { "application/json": { "schema": {} } }
+					},
+					"422": {
+						"description": "Validation Error",
+						"content": {
+							"application/json": {
+								"schema": { "$ref": "#/components/schemas/HTTPValidationError" }
+							}
+						}
+					}
+				}
+			},
+			"get": {
+				"summary": "List Runs",
+				"operationId": "list_runs_v1_runs_get",
+				"parameters": [
+					{
+						"name": "authorization",
+						"in": "header",
+						"required": false,
+						"schema": {
+							"anyOf": [{ "type": "string" }, { "type": "null" }],
+							"title": "Authorization"
+						}
+					}
+				],
+				"responses": {
+					"200": {
+						"description": "Successful Response",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "array",
+									"items": {},
+									"title": "Response List Runs V1 Runs Get"
+								}
+							}
+						}
+					},
+					"422": {
+						"description": "Validation Error",
+						"content": {
+							"application/json": {
+								"schema": { "$ref": "#/components/schemas/HTTPValidationError" }
+							}
+						}
+					}
+				}
+			}
+		},
+		"/v1/runs/{run_id}": {
+			"get": {
+				"summary": "Get Run",
+				"operationId": "get_run_v1_runs__run_id__get",
+				"parameters": [
+					{
+						"name": "run_id",
+						"in": "path",
+						"required": true,
+						"schema": { "type": "string", "title": "Run Id" }
+					},
+					{
+						"name": "authorization",
+						"in": "header",
+						"required": false,
+						"schema": {
+							"anyOf": [{ "type": "string" }, { "type": "null" }],
+							"title": "Authorization"
+						}
+					}
+				],
+				"responses": {
+					"200": {
+						"description": "Successful Response",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"additionalProperties": true,
+									"title": "Response Get Run V1 Runs  Run Id  Get"
+								}
+							}
+						}
+					},
+					"422": {
+						"description": "Validation Error",
+						"content": {
+							"application/json": {
+								"schema": { "$ref": "#/components/schemas/HTTPValidationError" }
+							}
+						}
+					}
+				}
+			}
+		},
+		"/v1/runs/{run_id}/logs": {
+			"get": {
+				"summary": "Run Logs",
+				"operationId": "run_logs_v1_runs__run_id__logs_get",
+				"parameters": [
+					{
+						"name": "run_id",
+						"in": "path",
+						"required": true,
+						"schema": { "type": "string", "title": "Run Id" }
+					},
+					{
+						"name": "authorization",
+						"in": "header",
+						"required": false,
+						"schema": {
+							"anyOf": [{ "type": "string" }, { "type": "null" }],
+							"title": "Authorization"
+						}
+					}
+				],
+				"responses": {
+					"200": {
+						"description": "Successful Response",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"additionalProperties": true,
+									"title": "Response Run Logs V1 Runs  Run Id  Logs Get"
+								}
+							}
+						}
+					},
+					"422": {
+						"description": "Validation Error",
+						"content": {
+							"application/json": {
+								"schema": { "$ref": "#/components/schemas/HTTPValidationError" }
+							}
+						}
+					}
+				}
+			}
+		},
+		"/v1/runs/{run_id}/cancel": {
+			"post": {
+				"summary": "Cancel Run",
+				"operationId": "cancel_run_v1_runs__run_id__cancel_post",
+				"parameters": [
+					{
+						"name": "run_id",
+						"in": "path",
+						"required": true,
+						"schema": { "type": "string", "title": "Run Id" }
+					},
+					{
+						"name": "authorization",
+						"in": "header",
+						"required": false,
+						"schema": {
+							"anyOf": [{ "type": "string" }, { "type": "null" }],
+							"title": "Authorization"
+						}
+					}
+				],
+				"responses": {
+					"200": {
+						"description": "Successful Response",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"additionalProperties": true,
+									"title": "Response Cancel Run V1 Runs  Run Id  Cancel Post"
+								}
+							}
+						}
+					},
+					"422": {
+						"description": "Validation Error",
+						"content": {
+							"application/json": {
+								"schema": { "$ref": "#/components/schemas/HTTPValidationError" }
+							}
+						}
+					}
+				}
+			}
+		},
+		"/v1/domains/proposals": {
+			"get": {
+				"summary": "Domain Proposals",
+				"operationId": "domain_proposals_v1_domains_proposals_get",
+				"parameters": [
+					{
+						"name": "authorization",
+						"in": "header",
+						"required": false,
+						"schema": {
+							"anyOf": [{ "type": "string" }, { "type": "null" }],
+							"title": "Authorization"
+						}
+					}
+				],
+				"responses": {
+					"200": {
+						"description": "Successful Response",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "array",
+									"items": {},
+									"title": "Response Domain Proposals V1 Domains Proposals Get"
+								}
+							}
+						}
+					},
+					"422": {
+						"description": "Validation Error",
+						"content": {
+							"application/json": {
+								"schema": { "$ref": "#/components/schemas/HTTPValidationError" }
+							}
+						}
+					}
+				}
+			}
+		},
+		"/v1/domains": {
+			"get": {
+				"summary": "List Domains",
+				"operationId": "list_domains_v1_domains_get",
+				"parameters": [
+					{
+						"name": "authorization",
+						"in": "header",
+						"required": false,
+						"schema": {
+							"anyOf": [{ "type": "string" }, { "type": "null" }],
+							"title": "Authorization"
+						}
+					}
+				],
+				"responses": {
+					"200": {
+						"description": "Successful Response",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "array",
+									"items": {},
+									"title": "Response List Domains V1 Domains Get"
+								}
+							}
+						}
+					},
+					"422": {
+						"description": "Validation Error",
+						"content": {
+							"application/json": {
+								"schema": { "$ref": "#/components/schemas/HTTPValidationError" }
+							}
+						}
+					}
+				}
+			}
+		},
+		"/v1/domains/{domain}": {
+			"get": {
+				"summary": "Get Domain",
+				"operationId": "get_domain_v1_domains__domain__get",
+				"parameters": [
+					{
+						"name": "domain",
+						"in": "path",
+						"required": true,
+						"schema": { "type": "string", "title": "Domain" }
+					},
+					{
+						"name": "authorization",
+						"in": "header",
+						"required": false,
+						"schema": {
+							"anyOf": [{ "type": "string" }, { "type": "null" }],
+							"title": "Authorization"
+						}
+					}
+				],
+				"responses": {
+					"200": {
+						"description": "Successful Response",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"additionalProperties": true,
+									"title": "Response Get Domain V1 Domains  Domain  Get"
+								}
+							}
+						}
+					},
+					"422": {
+						"description": "Validation Error",
+						"content": {
+							"application/json": {
+								"schema": { "$ref": "#/components/schemas/HTTPValidationError" }
+							}
+						}
+					}
+				}
+			},
+			"put": {
+				"summary": "Put Domain",
+				"operationId": "put_domain_v1_domains__domain__put",
+				"parameters": [
+					{
+						"name": "domain",
+						"in": "path",
+						"required": true,
+						"schema": { "type": "string", "title": "Domain" }
+					},
+					{
+						"name": "authorization",
+						"in": "header",
+						"required": false,
+						"schema": {
+							"anyOf": [{ "type": "string" }, { "type": "null" }],
+							"title": "Authorization"
+						}
+					}
+				],
+				"requestBody": {
+					"required": true,
+					"content": {
+						"application/json": {
+							"schema": {
+								"type": "object",
+								"additionalProperties": true,
+								"title": "Body"
+							}
+						}
+					}
+				},
+				"responses": {
+					"200": {
+						"description": "Successful Response",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"additionalProperties": true,
+									"title": "Response Put Domain V1 Domains  Domain  Put"
+								}
+							}
+						}
+					},
+					"422": {
+						"description": "Validation Error",
+						"content": {
+							"application/json": {
+								"schema": { "$ref": "#/components/schemas/HTTPValidationError" }
+							}
+						}
+					}
+				}
+			}
+		},
+		"/v1/domains/{domain}/definition": {
+			"get": {
+				"summary": "Get Definition",
+				"operationId": "get_definition_v1_domains__domain__definition_get",
+				"parameters": [
+					{
+						"name": "domain",
+						"in": "path",
+						"required": true,
+						"schema": { "type": "string", "title": "Domain" }
+					},
+					{
+						"name": "authorization",
+						"in": "header",
+						"required": false,
+						"schema": {
+							"anyOf": [{ "type": "string" }, { "type": "null" }],
+							"title": "Authorization"
+						}
+					}
+				],
+				"responses": {
+					"200": {
+						"description": "Successful Response",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"additionalProperties": true,
+									"title": "Response Get Definition V1 Domains  Domain  Definition Get"
+								}
+							}
+						}
+					},
+					"422": {
+						"description": "Validation Error",
+						"content": {
+							"application/json": {
+								"schema": { "$ref": "#/components/schemas/HTTPValidationError" }
+							}
+						}
+					}
+				}
+			},
+			"put": {
+				"summary": "Save Definition",
+				"operationId": "save_definition_v1_domains__domain__definition_put",
+				"parameters": [
+					{
+						"name": "domain",
+						"in": "path",
+						"required": true,
+						"schema": { "type": "string", "title": "Domain" }
+					},
+					{
+						"name": "authorization",
+						"in": "header",
+						"required": false,
+						"schema": {
+							"anyOf": [{ "type": "string" }, { "type": "null" }],
+							"title": "Authorization"
+						}
+					}
+				],
+				"requestBody": {
+					"required": true,
+					"content": {
+						"application/json": {
+							"schema": {
+								"type": "object",
+								"additionalProperties": true,
+								"title": "Body"
+							}
+						}
+					}
+				},
+				"responses": {
+					"200": {
+						"description": "Successful Response",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"additionalProperties": true,
+									"title": "Response Save Definition V1 Domains  Domain  Definition Put"
+								}
+							}
+						}
+					},
+					"422": {
+						"description": "Validation Error",
+						"content": {
+							"application/json": {
+								"schema": { "$ref": "#/components/schemas/HTTPValidationError" }
+							}
+						}
+					}
+				}
+			}
+		},
+		"/v1/domains/{domain}/definition/sign": {
+			"post": {
+				"summary": "Sign Definition",
+				"operationId": "sign_definition_v1_domains__domain__definition_sign_post",
+				"parameters": [
+					{
+						"name": "domain",
+						"in": "path",
+						"required": true,
+						"schema": { "type": "string", "title": "Domain" }
+					},
+					{
+						"name": "authorization",
+						"in": "header",
+						"required": false,
+						"schema": {
+							"anyOf": [{ "type": "string" }, { "type": "null" }],
+							"title": "Authorization"
+						}
+					}
+				],
+				"requestBody": {
+					"required": true,
+					"content": {
+						"application/json": {
+							"schema": {
+								"type": "object",
+								"additionalProperties": true,
+								"title": "Body"
+							}
+						}
+					}
+				},
+				"responses": {
+					"200": {
+						"description": "Successful Response",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"additionalProperties": true,
+									"title": "Response Sign Definition V1 Domains  Domain  Definition Sign Post"
+								}
+							}
+						}
+					},
+					"422": {
+						"description": "Validation Error",
+						"content": {
+							"application/json": {
+								"schema": { "$ref": "#/components/schemas/HTTPValidationError" }
+							}
+						}
+					}
+				}
+			}
+		},
+		"/v1/domains/{domain}/rollback": {
+			"post": {
+				"summary": "Rollback",
+				"operationId": "rollback_v1_domains__domain__rollback_post",
+				"parameters": [
+					{
+						"name": "domain",
+						"in": "path",
+						"required": true,
+						"schema": { "type": "string", "title": "Domain" }
+					},
+					{
+						"name": "authorization",
+						"in": "header",
+						"required": false,
+						"schema": {
+							"anyOf": [{ "type": "string" }, { "type": "null" }],
+							"title": "Authorization"
+						}
+					}
+				],
+				"responses": {
+					"200": {
+						"description": "Successful Response",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"additionalProperties": true,
+									"title": "Response Rollback V1 Domains  Domain  Rollback Post"
+								}
+							}
+						}
+					},
+					"422": {
+						"description": "Validation Error",
+						"content": {
+							"application/json": {
+								"schema": { "$ref": "#/components/schemas/HTTPValidationError" }
+							}
+						}
+					}
+				}
+			}
+		},
+		"/v1/domains/{domain}/lineage": {
+			"get": {
+				"summary": "Lineage",
+				"operationId": "lineage_v1_domains__domain__lineage_get",
+				"parameters": [
+					{
+						"name": "domain",
+						"in": "path",
+						"required": true,
+						"schema": { "type": "string", "title": "Domain" }
+					},
+					{
+						"name": "authorization",
+						"in": "header",
+						"required": false,
+						"schema": {
+							"anyOf": [{ "type": "string" }, { "type": "null" }],
+							"title": "Authorization"
+						}
+					}
+				],
+				"responses": {
+					"200": {
+						"description": "Successful Response",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"additionalProperties": true,
+									"title": "Response Lineage V1 Domains  Domain  Lineage Get"
+								}
+							}
+						}
+					},
+					"422": {
+						"description": "Validation Error",
+						"content": {
+							"application/json": {
+								"schema": { "$ref": "#/components/schemas/HTTPValidationError" }
+							}
+						}
+					}
+				}
+			}
+		},
+		"/v1/domains/{domain}/build": {
+			"get": {
+				"summary": "Build View",
+				"operationId": "build_view_v1_domains__domain__build_get",
+				"parameters": [
+					{
+						"name": "domain",
+						"in": "path",
+						"required": true,
+						"schema": { "type": "string", "title": "Domain" }
+					},
+					{
+						"name": "target",
+						"in": "query",
+						"required": false,
+						"schema": {
+							"type": "string",
+							"default": "draft",
+							"title": "Target"
+						}
+					},
+					{
+						"name": "authorization",
+						"in": "header",
+						"required": false,
+						"schema": {
+							"anyOf": [{ "type": "string" }, { "type": "null" }],
+							"title": "Authorization"
+						}
+					}
+				],
+				"responses": {
+					"200": {
+						"description": "Successful Response",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"additionalProperties": true,
+									"title": "Response Build View V1 Domains  Domain  Build Get"
+								}
+							}
+						}
+					},
+					"422": {
+						"description": "Validation Error",
+						"content": {
+							"application/json": {
+								"schema": { "$ref": "#/components/schemas/HTTPValidationError" }
+							}
+						}
+					}
+				}
+			}
+		},
+		"/v1/domains/{domain}/identity": {
+			"get": {
+				"summary": "Get Identity",
+				"operationId": "get_identity_v1_domains__domain__identity_get",
+				"parameters": [
+					{
+						"name": "domain",
+						"in": "path",
+						"required": true,
+						"schema": { "type": "string", "title": "Domain" }
+					},
+					{
+						"name": "authorization",
+						"in": "header",
+						"required": false,
+						"schema": {
+							"anyOf": [{ "type": "string" }, { "type": "null" }],
+							"title": "Authorization"
+						}
+					}
+				],
+				"responses": {
+					"200": {
+						"description": "Successful Response",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"additionalProperties": true,
+									"title": "Response Get Identity V1 Domains  Domain  Identity Get"
+								}
+							}
+						}
+					},
+					"422": {
+						"description": "Validation Error",
+						"content": {
+							"application/json": {
+								"schema": { "$ref": "#/components/schemas/HTTPValidationError" }
+							}
+						}
+					}
+				}
+			},
+			"put": {
+				"summary": "Put Identity",
+				"operationId": "put_identity_v1_domains__domain__identity_put",
+				"parameters": [
+					{
+						"name": "domain",
+						"in": "path",
+						"required": true,
+						"schema": { "type": "string", "title": "Domain" }
+					},
+					{
+						"name": "authorization",
+						"in": "header",
+						"required": false,
+						"schema": {
+							"anyOf": [{ "type": "string" }, { "type": "null" }],
+							"title": "Authorization"
+						}
+					}
+				],
+				"requestBody": {
+					"required": true,
+					"content": {
+						"application/json": {
+							"schema": {
+								"type": "object",
+								"additionalProperties": true,
+								"title": "Body"
+							}
+						}
+					}
+				},
+				"responses": {
+					"200": {
+						"description": "Successful Response",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"additionalProperties": true,
+									"title": "Response Put Identity V1 Domains  Domain  Identity Put"
+								}
+							}
+						}
+					},
+					"422": {
+						"description": "Validation Error",
+						"content": {
+							"application/json": {
+								"schema": { "$ref": "#/components/schemas/HTTPValidationError" }
+							}
+						}
+					}
+				}
+			}
+		},
+		"/v1/domains/{domain}/diff": {
+			"get": {
+				"summary": "Semantic Diff",
+				"operationId": "semantic_diff_v1_domains__domain__diff_get",
+				"parameters": [
+					{
+						"name": "domain",
+						"in": "path",
+						"required": true,
+						"schema": { "type": "string", "title": "Domain" }
+					},
+					{
+						"name": "authorization",
+						"in": "header",
+						"required": false,
+						"schema": {
+							"anyOf": [{ "type": "string" }, { "type": "null" }],
+							"title": "Authorization"
+						}
+					}
+				],
+				"responses": {
+					"200": {
+						"description": "Successful Response",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"additionalProperties": true,
+									"title": "Response Semantic Diff V1 Domains  Domain  Diff Get"
+								}
+							}
+						}
+					},
+					"422": {
+						"description": "Validation Error",
+						"content": {
+							"application/json": {
+								"schema": { "$ref": "#/components/schemas/HTTPValidationError" }
+							}
+						}
+					}
+				}
+			}
+		},
+		"/v1/metrics": {
+			"get": {
+				"summary": "List Metrics",
+				"operationId": "list_metrics_v1_metrics_get",
+				"parameters": [
+					{
+						"name": "target",
+						"in": "query",
+						"required": false,
+						"schema": { "type": "string", "default": "live", "title": "Target" }
+					},
+					{
+						"name": "authorization",
+						"in": "header",
+						"required": false,
+						"schema": {
+							"anyOf": [{ "type": "string" }, { "type": "null" }],
+							"title": "Authorization"
+						}
+					}
+				],
+				"responses": {
+					"200": {
+						"description": "Successful Response",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "array",
+									"items": {},
+									"title": "Response List Metrics V1 Metrics Get"
+								}
+							}
+						}
+					},
+					"422": {
+						"description": "Validation Error",
+						"content": {
+							"application/json": {
+								"schema": { "$ref": "#/components/schemas/HTTPValidationError" }
+							}
+						}
+					}
+				}
+			}
+		},
+		"/v1/metrics/query": {
+			"post": {
+				"summary": "Metrics Query",
+				"operationId": "metrics_query_v1_metrics_query_post",
+				"parameters": [
+					{
+						"name": "authorization",
+						"in": "header",
+						"required": false,
+						"schema": {
+							"anyOf": [{ "type": "string" }, { "type": "null" }],
+							"title": "Authorization"
+						}
+					}
+				],
+				"requestBody": {
+					"required": true,
+					"content": {
+						"application/json": {
+							"schema": {
+								"type": "object",
+								"additionalProperties": true,
+								"title": "Body"
+							}
+						}
+					}
+				},
+				"responses": {
+					"200": {
+						"description": "Successful Response",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"additionalProperties": true,
+									"title": "Response Metrics Query V1 Metrics Query Post"
+								}
+							}
+						}
+					},
+					"422": {
+						"description": "Validation Error",
+						"content": {
+							"application/json": {
+								"schema": { "$ref": "#/components/schemas/HTTPValidationError" }
+							}
+						}
+					}
+				}
+			}
+		},
+		"/v1/metrics/explain": {
+			"post": {
+				"summary": "Metrics Explain",
+				"operationId": "metrics_explain_v1_metrics_explain_post",
+				"parameters": [
+					{
+						"name": "authorization",
+						"in": "header",
+						"required": false,
+						"schema": {
+							"anyOf": [{ "type": "string" }, { "type": "null" }],
+							"title": "Authorization"
+						}
+					}
+				],
+				"requestBody": {
+					"required": true,
+					"content": {
+						"application/json": {
+							"schema": {
+								"type": "object",
+								"additionalProperties": true,
+								"title": "Body"
+							}
+						}
+					}
+				},
+				"responses": {
+					"200": {
+						"description": "Successful Response",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"additionalProperties": true,
+									"title": "Response Metrics Explain V1 Metrics Explain Post"
+								}
+							}
+						}
+					},
+					"422": {
+						"description": "Validation Error",
+						"content": {
+							"application/json": {
+								"schema": { "$ref": "#/components/schemas/HTTPValidationError" }
+							}
+						}
+					}
+				}
+			}
+		},
+		"/v1/metrics/reconcile": {
+			"post": {
+				"summary": "Metrics Reconcile",
+				"operationId": "metrics_reconcile_v1_metrics_reconcile_post",
+				"parameters": [
+					{
+						"name": "authorization",
+						"in": "header",
+						"required": false,
+						"schema": {
+							"anyOf": [{ "type": "string" }, { "type": "null" }],
+							"title": "Authorization"
+						}
+					}
+				],
+				"requestBody": {
+					"required": true,
+					"content": {
+						"application/json": {
+							"schema": {
+								"type": "object",
+								"additionalProperties": true,
+								"title": "Body"
+							}
+						}
+					}
+				},
+				"responses": {
+					"200": {
+						"description": "Successful Response",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"additionalProperties": true,
+									"title": "Response Metrics Reconcile V1 Metrics Reconcile Post"
+								}
+							}
+						}
+					},
+					"422": {
+						"description": "Validation Error",
+						"content": {
+							"application/json": {
+								"schema": { "$ref": "#/components/schemas/HTTPValidationError" }
+							}
+						}
+					}
+				}
+			}
+		},
+		"/v1/reports": {
+			"get": {
+				"summary": "List Reports",
+				"operationId": "list_reports_v1_reports_get",
+				"parameters": [
+					{
+						"name": "authorization",
+						"in": "header",
+						"required": false,
+						"schema": {
+							"anyOf": [{ "type": "string" }, { "type": "null" }],
+							"title": "Authorization"
+						}
+					}
+				],
+				"responses": {
+					"200": {
+						"description": "Successful Response",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "array",
+									"items": {},
+									"title": "Response List Reports V1 Reports Get"
+								}
+							}
+						}
+					},
+					"422": {
+						"description": "Validation Error",
+						"content": {
+							"application/json": {
+								"schema": { "$ref": "#/components/schemas/HTTPValidationError" }
+							}
+						}
+					}
+				}
+			}
+		},
+		"/v1/reports/{report_id}/data": {
+			"post": {
+				"summary": "Report Data",
+				"operationId": "report_data_v1_reports__report_id__data_post",
+				"parameters": [
+					{
+						"name": "report_id",
+						"in": "path",
+						"required": true,
+						"schema": { "type": "string", "title": "Report Id" }
+					},
+					{
+						"name": "authorization",
+						"in": "header",
+						"required": false,
+						"schema": {
+							"anyOf": [{ "type": "string" }, { "type": "null" }],
+							"title": "Authorization"
+						}
+					}
+				],
+				"requestBody": {
+					"required": true,
+					"content": {
+						"application/json": {
+							"schema": {
+								"type": "object",
+								"additionalProperties": true,
+								"title": "Body"
+							}
+						}
+					}
+				},
+				"responses": {
+					"200": {
+						"description": "Successful Response",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"additionalProperties": true,
+									"title": "Response Report Data V1 Reports  Report Id  Data Post"
+								}
+							}
+						}
+					},
+					"422": {
+						"description": "Validation Error",
+						"content": {
+							"application/json": {
+								"schema": { "$ref": "#/components/schemas/HTTPValidationError" }
+							}
+						}
+					}
+				}
+			}
+		},
+		"/v1/assistant/ask": {
+			"post": {
+				"summary": "Ask",
+				"operationId": "ask_v1_assistant_ask_post",
+				"parameters": [
+					{
+						"name": "authorization",
+						"in": "header",
+						"required": false,
+						"schema": {
+							"anyOf": [{ "type": "string" }, { "type": "null" }],
+							"title": "Authorization"
+						}
+					}
+				],
+				"requestBody": {
+					"required": true,
+					"content": {
+						"application/json": {
+							"schema": {
+								"type": "object",
+								"additionalProperties": true,
+								"title": "Body"
+							}
+						}
+					}
+				},
+				"responses": {
+					"200": {
+						"description": "Successful Response",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"additionalProperties": true,
+									"title": "Response Ask V1 Assistant Ask Post"
+								}
+							}
+						}
+					},
+					"422": {
+						"description": "Validation Error",
+						"content": {
+							"application/json": {
+								"schema": { "$ref": "#/components/schemas/HTTPValidationError" }
+							}
+						}
+					}
+				}
+			}
+		},
+		"/v1/exports/pbip": {
+			"get": {
+				"summary": "Export Pbip",
+				"operationId": "export_pbip_v1_exports_pbip_get",
+				"parameters": [
+					{
+						"name": "domain",
+						"in": "query",
+						"required": false,
+						"schema": {
+							"type": "string",
+							"default": "saas_revenue",
+							"title": "Domain"
+						}
+					},
+					{
+						"name": "authorization",
+						"in": "header",
+						"required": false,
+						"schema": {
+							"anyOf": [{ "type": "string" }, { "type": "null" }],
+							"title": "Authorization"
+						}
+					}
+				],
+				"responses": {
+					"200": {
+						"description": "Successful Response",
+						"content": { "application/json": { "schema": {} } }
+					},
+					"422": {
+						"description": "Validation Error",
+						"content": {
+							"application/json": {
+								"schema": { "$ref": "#/components/schemas/HTTPValidationError" }
+							}
+						}
+					}
+				}
+			}
+		},
+		"/v1/exports/bi-credentials": {
+			"post": {
+				"summary": "Bi Credentials",
+				"operationId": "bi_credentials_v1_exports_bi_credentials_post",
+				"parameters": [
+					{
+						"name": "authorization",
+						"in": "header",
+						"required": false,
+						"schema": {
+							"anyOf": [{ "type": "string" }, { "type": "null" }],
+							"title": "Authorization"
+						}
+					}
+				],
+				"responses": {
+					"200": {
+						"description": "Successful Response",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"additionalProperties": true,
+									"title": "Response Bi Credentials V1 Exports Bi Credentials Post"
+								}
+							}
+						}
+					},
+					"422": {
+						"description": "Validation Error",
+						"content": {
+							"application/json": {
+								"schema": { "$ref": "#/components/schemas/HTTPValidationError" }
+							}
+						}
+					}
+				}
+			}
+		},
+		"/v1/status": {
+			"get": {
+				"summary": "Status",
+				"operationId": "status_v1_status_get",
+				"parameters": [
+					{
+						"name": "authorization",
+						"in": "header",
+						"required": false,
+						"schema": {
+							"anyOf": [{ "type": "string" }, { "type": "null" }],
+							"title": "Authorization"
+						}
+					}
+				],
+				"responses": {
+					"200": {
+						"description": "Successful Response",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"additionalProperties": true,
+									"title": "Response Status V1 Status Get"
+								}
+							}
+						}
+					},
+					"422": {
+						"description": "Validation Error",
+						"content": {
+							"application/json": {
+								"schema": { "$ref": "#/components/schemas/HTTPValidationError" }
+							}
+						}
+					}
+				}
+			}
+		},
+		"/v1/usage": {
+			"get": {
+				"summary": "Usage",
+				"operationId": "usage_v1_usage_get",
+				"parameters": [
+					{
+						"name": "authorization",
+						"in": "header",
+						"required": false,
+						"schema": {
+							"anyOf": [{ "type": "string" }, { "type": "null" }],
+							"title": "Authorization"
+						}
+					}
+				],
+				"responses": {
+					"200": {
+						"description": "Successful Response",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "array",
+									"items": {},
+									"title": "Response Usage V1 Usage Get"
+								}
+							}
+						}
+					},
+					"422": {
+						"description": "Validation Error",
+						"content": {
+							"application/json": {
+								"schema": { "$ref": "#/components/schemas/HTTPValidationError" }
+							}
+						}
+					}
+				}
+			}
+		}
+	},
+	"components": {
+		"schemas": {
+			"HTTPValidationError": {
+				"properties": {
+					"detail": {
+						"items": { "$ref": "#/components/schemas/ValidationError" },
+						"type": "array",
+						"title": "Detail"
+					}
+				},
+				"type": "object",
+				"title": "HTTPValidationError"
+			},
+			"ValidationError": {
+				"properties": {
+					"loc": {
+						"items": { "anyOf": [{ "type": "string" }, { "type": "integer" }] },
+						"type": "array",
+						"title": "Location"
+					},
+					"msg": { "type": "string", "title": "Message" },
+					"type": { "type": "string", "title": "Error Type" },
+					"input": { "title": "Input" },
+					"ctx": { "type": "object", "title": "Context" }
+				},
+				"type": "object",
+				"required": ["loc", "msg", "type"],
+				"title": "ValidationError"
+			}
+		}
+	}
+}

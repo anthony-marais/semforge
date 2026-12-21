@@ -1,0 +1,110 @@
+services:
+  postgres-control:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: semforge
+      POSTGRES_PASSWORD: atelier-control
+      POSTGRES_DB: control
+    ports:
+      - "5434:5432"
+    volumes:
+      - control_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U semforge -d control"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  postgres-plane:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: atelier-plane
+      POSTGRES_DB: plane
+    ports:
+      - "5432:5432"
+    volumes:
+      - plane_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d plane"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  recette-db:
+    image: postgres:17-alpine
+    profiles: ["recette"]
+    environment:
+      POSTGRES_USER: recette
+      POSTGRES_PASSWORD: atelier-recette
+      POSTGRES_DB: editeur
+    ports:
+      - "5436:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U recette -d editeur"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  seaweedfs:
+    image: chrislusf/seaweedfs:latest
+    command: server -s3 -dir=/data -s3.port=8333
+    ports:
+      - "3900:8333"
+    volumes:
+      - lake_data:/data
+
+  plane-api:
+    build:
+      context: ../../data-plane
+    command: uvicorn data_plane.app:app --host 0.0.0.0 --port 8080
+    env_file:
+      - atelier.env
+    environment:
+      PYTHONPATH: /app/src
+      PLANE_DATABASE_URL: postgresql://plane_api:atelier-plane-api@postgres-plane:5432/plane
+      PLANE_OWNER_DATABASE_URL: postgresql://postgres:atelier-plane@postgres-plane:5432/plane
+      PLANE_BOOTSTRAP_DATABASE_URL: postgresql://postgres:atelier-plane@postgres-plane:5432/plane
+      S3_ENDPOINT: http://seaweedfs:8333
+      PLANE_LAKE_DIR: /var/lake
+      RECETTE_DATABASE_URL: postgresql://recette:atelier-recette@recette-db:5432/editeur
+      CONTROL_PLANE_EVENTS_URL: http://host.docker.internal:3000/api/plane/events
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    ports:
+      - "8080:8080"
+    volumes:
+      - ../../data-plane:/app
+      - lake_fs:/var/lake
+    depends_on:
+      postgres-plane:
+        condition: service_healthy
+    working_dir: /app
+
+  plane-worker:
+    build:
+      context: ../../data-plane
+    command: python -m data_plane.worker
+    env_file:
+      - atelier.env
+    environment:
+      PYTHONPATH: /app/src
+      PLANE_DATABASE_URL: postgresql://plane_worker:atelier-plane-worker@postgres-plane:5432/plane
+      S3_ENDPOINT: http://seaweedfs:8333
+      PLANE_LAKE_DIR: /var/lake
+      RECETTE_DATABASE_URL: postgresql://recette:atelier-recette@recette-db:5432/editeur
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    volumes:
+      - ../../data-plane:/app
+      - lake_fs:/var/lake
+    depends_on:
+      postgres-plane:
+        condition: service_healthy
+    working_dir: /app
+
+volumes:
+  control_data:
+  plane_data:
+  lake_data:
+  lake_fs:

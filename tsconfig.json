@@ -1,0 +1,55 @@
+{
+	"compilerOptions": {
+		"esModuleInterop": true,
+		"skipLibCheck": true,
+		"target": "ES2022",
+		"allowJs": true,
+		"resolveJsonModule": true,
+		"moduleDetection": "force",
+		"isolatedModules": true,
+		"incremental": true,
+		"disableSourceOfProjectReferenceRedirect": true,
+		"tsBuildInfoFile": "${configDir}/.cache/tsbuildinfo.json",
+		"strict": true,
+		"strictNullChecks": true,
+		"noUncheckedIndexedAccess": true,
+		"checkJs": true,
+		"moduleResolution": "Bundler",
+		"noEmit": true,
+		"lib": ["dom", "dom.iterable", "esnext"],
+		"jsx": "react-jsx",
+		"paths": {
+			"@/*": ["./*"],
+			"@tests/*": ["./tests/*"],
+			"content-collections": ["./.content-collections/generated"]
+		},
+		"plugins": [],
+		"module": "esnext"
+	},
+	"include": [
+		"src/**/*.ts",
+		"src/**/*.tsx",
+		"components/**/*.ts",
+		"components/**/*.tsx",
+		"config/**/*.ts",
+		"hooks/**/*.ts",
+		"hooks/**/*.tsx",
+		"lib/**/*.ts",
+		"lib/**/*.tsx",
+		"schemas/**/*.ts",
+		"trpc/**/*.ts",
+		"trpc/**/*.tsx",
+		"types/**/*.ts",
+		"content-collections.ts",
+		"vite.config.ts"
+	],
+	"exclude": [
+		"node_modules",
+		"dist",
+		"playwright-report",
+		"public",
+		"packages",
+		"test-results",
+		"tests/e2e/**/*"
+	]
+}

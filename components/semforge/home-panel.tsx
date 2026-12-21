@@ -1,0 +1,523 @@
+"use client";
+
+import { useState } from "react";
+import { Line, LineChart, XAxis, YAxis } from "recharts";
+import { toast } from "sonner";
+
+import { OrganizationsGrid } from "@/components/organization/organizations-grid";
+import Link from "@/components/routing/link";
+import { MetricFigure } from "@/components/semforge/metric-figure";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+	type ChartConfig,
+	ChartContainer,
+	ChartTooltip,
+	ChartTooltipContent,
+} from "@/components/ui/chart";
+import {
+	Collapsible,
+	CollapsibleContent,
+	CollapsibleTrigger,
+} from "@/components/ui/collapsible";
+import { Skeleton } from "@/components/ui/skeleton";
+import {
+	Table,
+	TableBody,
+	TableCell,
+	TableHead,
+	TableHeader,
+	TableRow,
+} from "@/components/ui/table";
+import { useProgressRouter } from "@/hooks/use-progress-router";
+import { useSession } from "@/hooks/use-session";
+import { formatMetricFigure } from "@/lib/semforge/format-metric";
+import {
+	formatParisDate,
+	SERIES_FROM,
+	SERIES_TO,
+	textValue,
+	truncateHash,
+} from "@/lib/semforge/months";
+import { trpc } from "@/trpc/client";
+
+type MetricResult = {
+	rows: Array<{ period?: string; value: string }>;
+	citation: { version: string; data_as_of?: string; quality?: string };
+};
+
+type MetricCatalog = Array<{ name: string; signed: boolean }>;
+
+type DefinitionPayload = {
+	signed?: {
+		version: number;
+		pack_version?: string;
+		content_hash: string;
+		parameters?: Record<string, unknown>;
+	} | null;
+};
+
+const chartConfig = {
+	mrr: { label: "MRR", color: "var(--chart-1)" },
+} satisfies ChartConfig;
+
+const MOVEMENT_METRICS = [
+	["mrr_new", "New MRR"],
+	["mrr_expansion", "Expansion"],
+	["mrr_churn", "Churn"],
+	["nrr", "NRR"],
+] as const;
+
+function monthDelta(current?: string, previous?: string): string | null {
+	if (current == null || previous == null) return null;
+	const delta = Number(current) - Number(previous);
+	if (!Number.isFinite(delta)) return null;
+	const sign = delta > 0 ? "+" : "";
+	return `${sign}${formatMetricFigure(String(delta), "EUR")}`;
+}
+
+export function HomePanel() {
+	const { session } = useSession();
+	const router = useProgressRouter();
+	const hasOrg = Boolean(session?.activeOrganizationId);
+	const context = trpc.semforge.context.useQuery(undefined, {
+		enabled: hasOrg,
+	});
+	const definition = trpc.semforge.definition.useQuery(
+		{ domain: "saas_revenue" },
+		{ enabled: hasOrg, retry: false },
+	);
+	const metrics = trpc.semforge.metrics.useQuery(undefined, {
+		enabled: hasOrg,
+		retry: false,
+	});
+	const openTenant = trpc.semforge.openTenant.useMutation();
+	const tenantActive = context.data?.tenantStatus === "active";
+	const period = { from: SERIES_FROM, to: SERIES_TO };
+	const mrr = trpc.semforge.queryMetric.useQuery(
+		{ metric: "mrr", period, target: "live" },
+		{ enabled: hasOrg && tenantActive, retry: false },
+	);
+	const arr = trpc.semforge.queryMetric.useQuery(
+		{ metric: "arr", period, target: "live" },
+		{ enabled: hasOrg && tenantActive, retry: false },
+	);
+	const paying = trpc.semforge.queryMetric.useQuery(
+		{ metric: "paying_accounts", period, target: "live" },
+		{ enabled: hasOrg && tenantActive, retry: false },
+	);
+	const catalog = (metrics.data as MetricCatalog | undefined) ?? [];
+	const signedMetricNames = new Set(
+		catalog.filter((item) => item.signed).map((item) => item.name),
+	);
+	const hasMovements = MOVEMENT_METRICS.every(([name]) =>
+		signedMetricNames.has(name),
+	);
+	const lastPeriodGuess =
+		(mrr.data as MetricResult | undefined)?.rows?.at(-1)?.period ?? SERIES_TO;
+	const movementPeriod = { from: lastPeriodGuess, to: lastPeriodGuess };
+	const movementNew = trpc.semforge.queryMetric.useQuery(
+		{ metric: "mrr_new", period: movementPeriod, target: "live" },
+		{ enabled: hasOrg && tenantActive && hasMovements, retry: false },
+	);
+	const movementExpansion = trpc.semforge.queryMetric.useQuery(
+		{ metric: "mrr_expansion", period: movementPeriod, target: "live" },
+		{ enabled: hasOrg && tenantActive && hasMovements, retry: false },
+	);
+	const movementChurn = trpc.semforge.queryMetric.useQuery(
+		{ metric: "mrr_churn", period: movementPeriod, target: "live" },
+		{ enabled: hasOrg && tenantActive && hasMovements, retry: false },
+	);
+	const movementNrr = trpc.semforge.queryMetric.useQuery(
+		{ metric: "nrr", period: movementPeriod, target: "live" },
+		{ enabled: hasOrg && tenantActive && hasMovements, retry: false },
+	);
+	const [showTable, setShowTable] = useState(false);
+
+	if (!hasOrg) {
+		return <OrganizationsGrid />;
+	}
+
+	if (context.isPending) {
+		return (
+			<div className="space-y-6">
+				<Skeleton className="h-5 w-64" />
+				<div className="grid gap-4 md:grid-cols-3">
+					<Skeleton className="h-32" />
+					<Skeleton className="h-32" />
+					<Skeleton className="h-32" />
+				</div>
+				<Skeleton className="h-64" />
+			</div>
+		);
+	}
+
+	if (context.isError) {
+		return (
+			<Card>
+				<CardContent className="space-y-2 pt-6 text-sm">
+					<p>The workspace could not be loaded.</p>
+					<p className="text-muted-foreground">
+						Retry from this page, or open Organization if the tenant is missing.
+					</p>
+				</CardContent>
+			</Card>
+		);
+	}
+
+	const mrrData = mrr.data as MetricResult | undefined;
+	const arrData = arr.data as MetricResult | undefined;
+	const payingData = paying.data as MetricResult | undefined;
+	const last = mrrData?.rows?.at(-1);
+	const previous = mrrData?.rows?.at(-2);
+	const lastArr = arrData?.rows?.at(-1);
+	const lastPaying = payingData?.rows?.at(-1);
+	const isPendingTenant = context.data?.tenantStatus !== "active";
+	const metricsPending =
+		tenantActive && (mrr.isPending || arr.isPending || paying.isPending);
+	const metricsFailed = tenantActive && (mrr.isError || arr.isError);
+	const chartRows =
+		mrrData?.rows?.map((row) => ({
+			period: row.period ?? "",
+			mrr: Number(row.value),
+		})) ?? [];
+	const signed = (definition.data as DefinitionPayload | undefined)?.signed;
+	const lastPeriod = last?.period ?? SERIES_TO;
+	const variation = monthDelta(last?.value, previous?.value);
+
+	const copyHash = async (value?: string) => {
+		if (!value) return;
+		await navigator.clipboard.writeText(value);
+		toast.success("Hash copied.");
+	};
+
+	const openMonth = (month?: string) => {
+		if (!month) return;
+		router.push(`/dashboard/reports?from=${month}&to=${month}`);
+	};
+
+	return (
+		<div className="space-y-6">
+			<div className="flex flex-wrap items-center gap-3">
+				<p className="text-sm text-muted-foreground">
+					{context.data?.organizationName ?? "Organization"}
+				</p>
+				{context.data?.canSign && isPendingTenant ? (
+					<Button
+						onClick={() => openTenant.mutate()}
+						disabled={openTenant.isPending}
+					>
+						Open workspace
+					</Button>
+				) : null}
+			</div>
+			{isPendingTenant ? (
+				<Card>
+					<CardContent className="space-y-2 pt-6 text-sm text-muted-foreground">
+						<p>
+							The workspace is pending. Open it, connect sources, then sign a
+							draft before signed figures appear.
+						</p>
+						{context.data?.canIntegrate ? (
+							<Link href="/dashboard/setup?step=sources" className="underline">
+								Open Setup
+							</Link>
+						) : (
+							<p>A signed definition will appear here after publication.</p>
+						)}
+					</CardContent>
+				</Card>
+			) : null}
+			{metricsPending ? (
+				<div className="grid gap-4 md:grid-cols-3">
+					<Skeleton className="h-32" />
+					<Skeleton className="h-32" />
+					<Skeleton className="h-32" />
+				</div>
+			) : null}
+			{metricsFailed ? (
+				<Card>
+					<CardContent className="space-y-2 pt-6 text-sm">
+						<p>Signed figures could not be loaded.</p>
+						<p className="text-muted-foreground">
+							The data plane may be unavailable. Open Activity to check
+							freshness, then retry.
+						</p>
+						{context.data?.canIntegrate ? (
+							<Link href="/dashboard/activity" className="underline">
+								Open Activity
+							</Link>
+						) : null}
+					</CardContent>
+				</Card>
+			) : null}
+			{last && !metricsPending ? (
+				<div className="grid gap-4 sm:grid-cols-1 md:grid-cols-3">
+					<Card>
+						<CardHeader>
+							<CardTitle>MRR · {last.period ?? "latest"}</CardTitle>
+						</CardHeader>
+						<CardContent className="space-y-2">
+							<MetricFigure
+								value={last.value}
+								citation={mrrData?.citation.version ?? ""}
+								unit="EUR"
+							/>
+							{variation && previous?.period ? (
+								<p className="text-xs text-muted-foreground">
+									{variation} vs {previous.period}
+								</p>
+							) : null}
+						</CardContent>
+					</Card>
+					<Card>
+						<CardHeader>
+							<CardTitle>
+								ARR · {lastArr?.period ?? last.period ?? "latest"}
+							</CardTitle>
+						</CardHeader>
+						<CardContent>
+							{lastArr ? (
+								<MetricFigure
+									value={lastArr.value}
+									citation={arrData?.citation.version ?? ""}
+									unit="EUR"
+								/>
+							) : null}
+						</CardContent>
+					</Card>
+					<Card>
+						<CardHeader>
+							<CardTitle>
+								Paying accounts ·{" "}
+								{lastPaying?.period ?? last.period ?? "latest"}
+							</CardTitle>
+						</CardHeader>
+						<CardContent>
+							{lastPaying ? (
+								<MetricFigure
+									value={lastPaying.value}
+									citation={payingData?.citation.version ?? ""}
+								/>
+							) : null}
+						</CardContent>
+					</Card>
+				</div>
+			) : null}
+			{last && !metricsPending ? (
+				<div className="flex flex-wrap items-center gap-3">
+					<p className="text-xs text-muted-foreground">
+						As of {formatParisDate(mrrData?.citation.data_as_of)} · quality{" "}
+						{mrrData?.citation.quality ?? "—"}
+					</p>
+					<Link
+						href={`/dashboard/reports?from=${lastPeriod}&to=${lastPeriod}`}
+						className="text-sm underline"
+					>
+						Open report for {lastPeriod}
+					</Link>
+				</div>
+			) : null}
+			{hasMovements && last && !metricsPending ? (
+				<Card>
+					<CardHeader>
+						<CardTitle>Board movements · {lastPeriod}</CardTitle>
+					</CardHeader>
+					<CardContent className="grid gap-4 sm:grid-cols-2 md:grid-cols-4">
+						{(
+							[
+								["New MRR", movementNew.data, "EUR"],
+								["Expansion", movementExpansion.data, "EUR"],
+								["Churn", movementChurn.data, "EUR"],
+								["NRR", movementNrr.data, undefined],
+							] as const
+						).map(([label, result, unit]) => {
+							const row = (result as MetricResult | undefined)?.rows[0];
+							return (
+								<div key={label}>
+									<p className="text-xs text-muted-foreground">{label}</p>
+									{row ? (
+										<MetricFigure
+											value={row.value}
+											citation={mrrData?.citation.version ?? ""}
+											unit={unit}
+										/>
+									) : (
+										<p>—</p>
+									)}
+								</div>
+							);
+						})}
+					</CardContent>
+				</Card>
+			) : null}
+			{signed ? (
+				<Card>
+					<CardHeader>
+						<CardTitle>Signed definition</CardTitle>
+					</CardHeader>
+					<CardContent className="space-y-2 text-sm">
+						<p>
+							saas_revenue version {signed.version}
+							{signed.pack_version ? ` · pack ${signed.pack_version}` : ""}
+						</p>
+						{Object.entries(signed.parameters ?? {}).map(([key, value]) => (
+							<p key={key} className="text-muted-foreground">
+								{key}: {textValue(value)}
+							</p>
+						))}
+						<div className="flex flex-wrap items-center gap-2">
+							<p className="text-muted-foreground" title={signed.content_hash}>
+								Fingerprint {truncateHash(signed.content_hash, 16)}
+							</p>
+							<Button
+								size="sm"
+								variant="outline"
+								onClick={() => void copyHash(signed.content_hash)}
+							>
+								Copy hash
+							</Button>
+						</div>
+						{context.data?.canIntegrate ? (
+							<Link href="/dashboard/setup?step=sign" className="underline">
+								Review signature
+							</Link>
+						) : (
+							<Link href="/dashboard/setup" className="underline">
+								View signed definition
+							</Link>
+						)}
+					</CardContent>
+				</Card>
+			) : null}
+			{!isPendingTenant && !metricsPending && !last && !metricsFailed ? (
+				<Card>
+					<CardContent className="space-y-3 pt-6 text-sm text-muted-foreground">
+						{context.data?.canIntegrate ? (
+							<>
+								<p>No signed batch yet. Follow Setup through signature.</p>
+								<ol className="list-decimal space-y-1 pl-5">
+									<li>Connect sources</li>
+									<li>Read the pack</li>
+									<li>Bind streams and parameters</li>
+									<li>Check the draft</li>
+									<li>Sign</li>
+								</ol>
+								<Link
+									href="/dashboard/setup?step=sources"
+									className="underline"
+								>
+									Open Setup
+								</Link>
+							</>
+						) : (
+							<p>No signed batch yet. A signed definition will appear here.</p>
+						)}
+					</CardContent>
+				</Card>
+			) : null}
+			{mrrData?.rows?.length && !metricsPending ? (
+				<Card>
+					<CardHeader>
+						<CardTitle>Monthly signed series</CardTitle>
+					</CardHeader>
+					<CardContent className="space-y-3">
+						<ChartContainer
+							className="aspect-[3/1] w-full"
+							config={chartConfig}
+						>
+							<LineChart
+								data={chartRows}
+								onClick={(state) => {
+									const label = state?.activeLabel;
+									if (typeof label === "string") openMonth(label);
+								}}
+							>
+								<XAxis dataKey="period" tickLine={false} axisLine={false} />
+								<YAxis tickLine={false} axisLine={false} width={72} />
+								<ChartTooltip content={<ChartTooltipContent />} />
+								<Line
+									type="monotone"
+									dataKey="mrr"
+									stroke="var(--color-mrr)"
+									dot={false}
+									activeDot={{ r: 4 }}
+								/>
+							</LineChart>
+						</ChartContainer>
+						<p className="text-xs text-muted-foreground">
+							Click a month to open its report.
+						</p>
+						<Collapsible open={showTable} onOpenChange={setShowTable}>
+							<CollapsibleTrigger className="text-sm underline">
+								{showTable ? "Hide monthly table" : "Show monthly table"}
+							</CollapsibleTrigger>
+							<CollapsibleContent>
+								<Table>
+									<TableHeader>
+										<TableRow>
+											<TableHead>Month</TableHead>
+											<TableHead>MRR</TableHead>
+											<TableHead>ARR</TableHead>
+											<TableHead>Paying</TableHead>
+										</TableRow>
+									</TableHeader>
+									<TableBody>
+										{mrrData.rows.map((row, index) => (
+											<TableRow key={row.period ?? index}>
+												<TableCell>
+													{row.period ? (
+														<Link
+															href={`/dashboard/reports?from=${row.period}&to=${row.period}`}
+														>
+															{row.period}
+														</Link>
+													) : (
+														"—"
+													)}
+												</TableCell>
+												<TableCell>
+													<MetricFigure
+														className="[&_.metric-figure]:text-base"
+														value={row.value}
+														citation={mrrData.citation.version}
+														unit="EUR"
+														hideCitation
+													/>
+												</TableCell>
+												<TableCell>
+													{arrData?.rows[index] ? (
+														<MetricFigure
+															className="[&_.metric-figure]:text-base"
+															value={arrData.rows[index].value}
+															citation={arrData.citation.version}
+															unit="EUR"
+															hideCitation
+														/>
+													) : null}
+												</TableCell>
+												<TableCell>
+													{payingData?.rows[index] ? (
+														<MetricFigure
+															className="[&_.metric-figure]:text-base"
+															value={payingData.rows[index].value}
+															citation={payingData.citation.version}
+															hideCitation
+														/>
+													) : null}
+												</TableCell>
+											</TableRow>
+										))}
+									</TableBody>
+								</Table>
+							</CollapsibleContent>
+						</Collapsible>
+						<p className="text-xs text-muted-foreground">
+							Citation {mrrData.citation.version}
+						</p>
+					</CardContent>
+				</Card>
+			) : null}
+		</div>
+	);
+}

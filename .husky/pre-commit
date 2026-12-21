@@ -1,0 +1,6 @@
+#!/bin/sh
+set -e
+
+# Run Oxlint and Oxfmt on staged files only
+echo "Running Oxlint and Oxfmt on staged files..."
+npx lint-staged --allow-empty

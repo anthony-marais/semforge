@@ -1,0 +1,48 @@
+[project]
+name = "data-plane"
+version = "1.0.0"
+description = "Semforge data plane"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+	"fastapi>=0.115",
+	"uvicorn[standard]>=0.32",
+	"psycopg[binary]>=3.2",
+	"pyarrow>=18",
+	"duckdb>=1.1",
+	"dbt-core>=1.9",
+	"dbt-duckdb>=1.9",
+	"pydantic>=2.10",
+	"pydantic-settings>=2.6",
+	"pyjwt[crypto]>=2.10",
+	"cryptography>=44",
+	"httpx>=0.28",
+	"boto3>=1.35",
+	"python-multipart>=0.0.17",
+	"pyyaml>=6.0",
+	"orjson>=3.10",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8", "ruff>=0.8"]
+
+[project.scripts]
+plane-admin = "data_plane.cli:main"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["data_plane"]
+
+[tool.hatch.build.targets.wheel.sources]
+"src/data_plane" = "data_plane"
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+src = ["src"]

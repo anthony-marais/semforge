@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24" role="img" aria-labelledby="title">
+  <title id="title">Semforge, symbole couleur sur #101013</title>
+  <defs><linearGradient id="eclat" gradientUnits="userSpaceOnUse" x1="19.5" y1="21" x2="19.5" y2="3">
+      <stop offset="0" stop-color="#3D2BFF"/>
+      <stop offset="0.5" stop-color="#C026D3"/>
+      <stop offset="1" stop-color="#FF2438"/>
+    </linearGradient></defs><rect x="3" y="13" width="3" height="8" rx="1.5" fill="#FAFAF4" opacity="0.42"/><rect x="8" y="8" width="3" height="13" rx="1.5" fill="#FAFAF4" opacity="0.42"/><rect x="13" y="11" width="3" height="10" rx="1.5" fill="#FAFAF4" opacity="0.42"/><rect x="18" y="3" width="3" height="18" rx="1.5" fill="url(#eclat)"/>
+</svg>

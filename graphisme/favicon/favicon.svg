@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" width="16" height="16" role="img" aria-labelledby="title">
+  <title id="title">Semforge</title>
+  <rect width="16" height="16" fill="#101013"/><defs><linearGradient id="eclat" gradientUnits="userSpaceOnUse" x1="14" y1="15" x2="14" y2="1">
+      <stop offset="0" stop-color="#3D2BFF"/>
+      <stop offset="0.5" stop-color="#C026D3"/>
+      <stop offset="1" stop-color="#FF2438"/>
+    </linearGradient></defs><rect x="1" y="9" width="2" height="6" rx="1" fill="#727271"/><rect x="5" y="5" width="2" height="10" rx="1" fill="#727271"/><rect x="9" y="7" width="2" height="8" rx="1" fill="#727271"/><rect x="13" y="1" width="2" height="14" rx="1" fill="url(#eclat)"/>
+</svg>

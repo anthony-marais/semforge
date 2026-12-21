@@ -1,0 +1,189 @@
+<!doctype html>
+<html lang="fr">
+	<head>
+		<meta charset="utf-8" />
+		<title>Semforge — à ne pas faire</title>
+		<style>
+			@font-face {
+				font-family: Geist;
+				src: url("../../control-plane/node_modules/geist/dist/fonts/geist-sans/Geist-Medium.ttf")
+					format("truetype");
+				font-weight: 500;
+				font-style: normal;
+			}
+			* {
+				box-sizing: border-box;
+			}
+			html,
+			body {
+				margin: 0;
+			}
+			body {
+				width: 1280px;
+				padding: 56px 64px 64px;
+				font-family: Geist, sans-serif;
+				background: #101013;
+				color: #fafaf4;
+			}
+			header {
+				display: flex;
+				align-items: baseline;
+				justify-content: space-between;
+				margin-bottom: 32px;
+			}
+			h1 {
+				margin: 0;
+				font-size: 28px;
+				font-weight: 500;
+				letter-spacing: -0.04em;
+			}
+			header p {
+				margin: 0;
+				font-size: 11px;
+				font-weight: 500;
+				letter-spacing: 0.14em;
+				text-transform: uppercase;
+				color: #a8a597;
+			}
+			.grid {
+				display: grid;
+				grid-template-columns: 1fr 1fr;
+				gap: 16px;
+			}
+			figure {
+				margin: 0;
+				background: #1a1a1e;
+				border: 1px solid #27272b;
+				border-radius: 8px;
+				overflow: hidden;
+			}
+			.stage {
+				height: 220px;
+				display: flex;
+				align-items: center;
+				justify-content: center;
+				padding: 32px;
+			}
+			figcaption {
+				margin: 0;
+				padding: 14px 20px 16px;
+				border-top: 1px solid #27272b;
+				font-size: 14px;
+				color: #a8a597;
+			}
+			figcaption strong {
+				display: block;
+				margin-bottom: 2px;
+				color: #fafaf4;
+				font-weight: 500;
+			}
+			.bad-btn {
+				height: 48px;
+				padding: 0 20px;
+				border: 0;
+				border-radius: 6px;
+				font-family: inherit;
+				font-size: 14px;
+				font-weight: 500;
+				color: #fff;
+				background: linear-gradient(
+					100deg,
+					#3d2bff 0%,
+					#c026d3 50%,
+					#ff2438 100%
+				);
+			}
+			.bad-title {
+				margin: 0;
+				font-size: 40px;
+				font-weight: 500;
+				letter-spacing: -0.04em;
+				line-height: 0.95;
+				text-align: center;
+				background-image: linear-gradient(
+					100deg,
+					#6d5bff 0%,
+					#e045e8 50%,
+					#ff4d5e 100%
+				);
+				-webkit-background-clip: text;
+				background-clip: text;
+				color: transparent;
+			}
+			.bad-card {
+				width: 280px;
+				padding: 24px;
+				border-radius: 16px;
+				background: #1a1a1e;
+				box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
+			}
+			.bad-card p {
+				margin: 0;
+				font-size: 16px;
+				letter-spacing: -0.025em;
+			}
+			.split {
+				display: flex;
+				width: 100%;
+				height: 100%;
+			}
+			.split div {
+				flex: 1;
+				display: flex;
+				align-items: flex-end;
+				padding: 20px;
+				font-size: 13px;
+				color: #a8a597;
+			}
+			.split .night {
+				background: #121426;
+			}
+		</style>
+	</head>
+	<body>
+		<header>
+			<h1>À ne pas faire</h1>
+			<p>Semforge</p>
+		</header>
+		<div class="grid">
+			<figure>
+				<div class="stage">
+					<button class="bad-btn" type="button">Ouvrir</button>
+				</div>
+				<figcaption>
+					<strong>Éclat en aplat de bouton</strong>Le bouton reste ivoire, ou
+					encre.
+				</figcaption>
+			</figure>
+			<figure>
+				<div class="stage">
+					<p class="bad-title">Data products with semantics you own.</p>
+				</div>
+				<figcaption>
+					<strong>Dégradé sur tout un titre</strong>L’éclat tient sur un mot,
+					pas sur la phrase.
+				</figcaption>
+			</figure>
+			<figure>
+				<div class="stage" style="background: #101013">
+					<div class="bad-card"><p>Une carte avec une ombre douce.</p></div>
+				</div>
+				<figcaption>
+					<strong>Ombre portée</strong>Surface plate, filet 1 px, rayon 8 px.
+				</figcaption>
+			</figure>
+			<figure>
+				<div class="stage" style="padding: 0">
+					<div class="split">
+						<div>#101013</div>
+						<div class="night">#121426</div>
+					</div>
+				</div>
+				<figcaption>
+					<strong>Noir neutre et bleu nuit</strong>Une seule famille. Le relevé
+					est #1A1A1E.
+				</figcaption>
+			</figure>
+		</div>
+	</body>
+</html>

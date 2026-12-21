@@ -1,0 +1,76 @@
+id: saas_revenue
+version: 1.0.0
+title: { en: SaaS revenue, fr: Revenus SaaS }
+description:
+  en: Signed month-end MRR from the application database or Stripe.
+  fr: MRR signé de fin de mois depuis la base applicative ou Stripe.
+inputs:
+  subscription_month:
+    required: true
+    methods:
+      table:
+        connectors: [postgres, csv]
+        stream_hints: [subscription_month, subscriptions_monthly, mrr_input]
+      stripe:
+        connectors: [stripe]
+        streams: [subscription_month, customer]
+    columns:
+      account_id:
+        { type: string, required: true, synonyms: [customer_id, account] }
+      month: { type: date, required: true, synonyms: [period, month_start] }
+      is_active: { type: boolean, required: true, synonyms: [active] }
+      seats: { type: integer, required: true, synonyms: [quantity] }
+      unit_price_cents:
+        { type: integer, required: true, synonyms: [seat_cents, unit_amount] }
+      billing_interval: { type: string, required: true, synonyms: [interval] }
+      currency: { type: string, required: true, synonyms: [] }
+      discount_rate: { type: decimal, required: false, synonyms: [discount] }
+      is_trial: { type: boolean, required: false, synonyms: [in_trial] }
+      is_paused: { type: boolean, required: false, synonyms: [paused] }
+      billing_anchor_month:
+        { type: integer, required: false, synonyms: [billing_month] }
+      plan_id: { type: string, required: false, synonyms: [] }
+    constants:
+      annual_billed_months: { type: integer, default: 12 }
+  account:
+    required: false
+    methods:
+      table:
+        connectors: [postgres, csv]
+        stream_hints: [accounts, customers]
+    columns:
+      account_id: { type: string, required: true, synonyms: [id] }
+      name: { type: string, required: false, synonyms: [] }
+      plan_id: { type: string, required: false, synonyms: [] }
+  plan:
+    required: false
+    methods:
+      table:
+        connectors: [postgres, csv]
+        stream_hints: [plans]
+    columns:
+      plan_id: { type: string, required: true, synonyms: [id] }
+      name: { type: string, required: true, synonyms: [] }
+parameters:
+  annual_normalization:
+    default: divide_by_12
+    options: [divide_by_12, full_in_billing_month]
+  discount:
+    default: deduct_while_active
+    options: [deduct_while_active, ignore]
+  trial:
+    default: exclude_until_paid
+    options: [exclude_until_paid, include_at_planned_price]
+  paused:
+    default: exclude
+    options: [exclude, include]
+  unpaid:
+    default: include_until_cancel
+    options: [include_until_cancel, exclude_from_first_failure]
+  currency_conversion:
+    default: { method: fixed_rates, rates: {} }
+metrics: [mrr, arr, paying_accounts]
+reports: [signed_mrr]
+suggestions:
+  - What was MRR in March?
+  - Quel est le MRR de mars ?

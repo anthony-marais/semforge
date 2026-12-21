@@ -1,0 +1,6 @@
+{
+	"alg": "EdDSA",
+	"aud": "data-plane",
+	"ttl_max_s": 300,
+	"roles": ["admin", "editor", "reader"]
+}

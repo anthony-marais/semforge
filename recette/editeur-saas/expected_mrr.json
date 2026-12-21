@@ -1,0 +1,136 @@
+{
+	"divergences": {
+		"absent_from_hubspot": 14,
+		"accounts_without_stripe": 19,
+		"annual": 69,
+		"cancellations": 29,
+		"discount": 50,
+		"hubspot_domain_mismatch": 20,
+		"pauses": 6,
+		"trials": 70,
+		"usd": 24
+	},
+	"months": {
+		"2024-11": {
+			"cfo_sheet_mrr": "1939.00",
+			"mrr_eur": "1939.00",
+			"paying_accounts": 12
+		},
+		"2024-12": {
+			"cfo_sheet_mrr": "19159.00",
+			"mrr_eur": "4044.90",
+			"paying_accounts": 28
+		},
+		"2025-01": {
+			"cfo_sheet_mrr": "9010.00",
+			"mrr_eur": "4977.00",
+			"paying_accounts": 33
+		},
+		"2025-02": {
+			"cfo_sheet_mrr": "12094.00",
+			"mrr_eur": "7783.43",
+			"paying_accounts": 51
+		},
+		"2025-03": {
+			"cfo_sheet_mrr": "18261.91",
+			"mrr_eur": "16536.41",
+			"paying_accounts": 57
+		},
+		"2025-04": {
+			"cfo_sheet_mrr": "31078.91",
+			"mrr_eur": "18869.64",
+			"paying_accounts": 71
+		},
+		"2025-05": {
+			"cfo_sheet_mrr": "25221.91",
+			"mrr_eur": "20770.24",
+			"paying_accounts": 78
+		},
+		"2025-06": {
+			"cfo_sheet_mrr": "23700.91",
+			"mrr_eur": "23234.21",
+			"paying_accounts": 86
+		},
+		"2025-07": {
+			"cfo_sheet_mrr": "25774.91",
+			"mrr_eur": "24044.51",
+			"paying_accounts": 94
+		},
+		"2025-08": {
+			"cfo_sheet_mrr": "31741.91",
+			"mrr_eur": "27058.21",
+			"paying_accounts": 106
+		},
+		"2025-09": {
+			"cfo_sheet_mrr": "37973.91",
+			"mrr_eur": "28474.44",
+			"paying_accounts": 114
+		},
+		"2025-10": {
+			"cfo_sheet_mrr": "41421.91",
+			"mrr_eur": "31789.21",
+			"paying_accounts": 129
+		},
+		"2025-11": {
+			"cfo_sheet_mrr": "34824.91",
+			"mrr_eur": "34052.54",
+			"paying_accounts": 140
+		},
+		"2025-12": {
+			"cfo_sheet_mrr": "52401.91",
+			"mrr_eur": "35092.48",
+			"paying_accounts": 147
+		},
+		"2026-01": {
+			"cfo_sheet_mrr": "55264.91",
+			"mrr_eur": "34944.81",
+			"paying_accounts": 139
+		},
+		"2026-02": {
+			"cfo_sheet_mrr": "33855.91",
+			"mrr_eur": "35949.31",
+			"paying_accounts": 147
+		},
+		"2026-03": {
+			"cfo_sheet_mrr": "52382.84",
+			"mrr_eur": "57448.41",
+			"paying_accounts": 155
+		},
+		"2026-04": {
+			"cfo_sheet_mrr": "67019.84",
+			"mrr_eur": "58029.54",
+			"paying_accounts": 161
+		},
+		"2026-05": {
+			"cfo_sheet_mrr": "74230.84",
+			"mrr_eur": "60621.21",
+			"paying_accounts": 173
+		},
+		"2026-06": {
+			"cfo_sheet_mrr": "65102.84",
+			"mrr_eur": "63149.84",
+			"paying_accounts": 186
+		},
+		"2026-07": {
+			"cfo_sheet_mrr": "56982.84",
+			"mrr_eur": "63307.84",
+			"paying_accounts": 187
+		},
+		"2026-08": {
+			"cfo_sheet_mrr": "59582.84",
+			"mrr_eur": "63473.84",
+			"paying_accounts": 190
+		},
+		"2026-09": {
+			"cfo_sheet_mrr": "64562.84",
+			"mrr_eur": "63473.84",
+			"paying_accounts": 190
+		},
+		"2026-10": {
+			"cfo_sheet_mrr": "65545.59",
+			"mrr_eur": "63696.59",
+			"paying_accounts": 191
+		}
+	},
+	"rule": "Sum, at the last day of the month, of the subscriptions active that day: seats \u00d7 monthly seat price \u00d7 (1 \u2212 discount); an annual plan counts its yearly price / 12; a trial or a paused subscription counts 0; USD converted at 0.92 EUR. In EUR."
+}

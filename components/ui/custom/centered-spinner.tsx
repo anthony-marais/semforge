@@ -1,0 +1,28 @@
+import type * as React from "react";
+
+import { Spinner, type SpinnerProps } from "@/components/ui/spinner";
+import { cn } from "@/lib/utils";
+
+export type CenteredSpinnerElement = React.ComponentRef<"div">;
+export type CenteredSpinnerProps = React.ComponentPropsWithoutRef<"div"> &
+	SpinnerProps & {
+		containerClassName?: React.HTMLAttributes<HTMLDivElement>["className"];
+	};
+
+function CenteredSpinner({
+	containerClassName,
+	...props
+}: CenteredSpinnerProps): React.JSX.Element {
+	return (
+		<div
+			className={cn(
+				"pointer-events-none absolute inset-0 flex items-center justify-center opacity-65 select-none",
+				containerClassName,
+			)}
+		>
+			<Spinner {...props} />
+		</div>
+	);
+}
+
+export { CenteredSpinner };

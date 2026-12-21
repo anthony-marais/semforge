@@ -1,0 +1,201 @@
+"use client";
+
+import { useState } from "react";
+
+import Link from "@/components/routing/link";
+import { LineageGraph } from "@/components/semforge/lineage-graph";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+	Collapsible,
+	CollapsibleContent,
+	CollapsibleTrigger,
+} from "@/components/ui/collapsible";
+import { Skeleton } from "@/components/ui/skeleton";
+import {
+	Table,
+	TableBody,
+	TableCell,
+	TableHead,
+	TableHeader,
+	TableRow,
+} from "@/components/ui/table";
+import { trpc } from "@/trpc/client";
+
+type Metric = {
+	name: string;
+	label: string;
+	unit: string;
+	version: number | null;
+	signed: boolean;
+	dimensions: string[];
+};
+
+type Schema = {
+	built: boolean;
+	tables: Array<{
+		name: string;
+		row_count: number | null;
+		columns: Array<{ name: string; type: string; key?: string }>;
+		relations: Array<{ to: string; on: string }>;
+	}>;
+};
+
+type Lineage = {
+	nodes: Array<{ id: string; kind: string; label?: string }>;
+	edges: Array<{ from: string; to: string }>;
+};
+
+export function CatalogPanel({
+	section = "all",
+}: {
+	section?: "all" | "metrics" | "gold";
+} = {}) {
+	const context = trpc.semforge.context.useQuery();
+	const metrics = trpc.semforge.metrics.useQuery();
+	const schema = trpc.semforge.domainSchema.useQuery({
+		domain: "saas_revenue",
+		target: "live",
+	});
+	const lineage = trpc.semforge.lineage.useQuery({
+		domain: "saas_revenue",
+		target: "live",
+	});
+	const metricRows = (metrics.data as Metric[] | undefined) ?? [];
+	const schemaData = schema.data as Schema | undefined;
+	const lineageData = lineage.data as Lineage | undefined;
+
+	if (schema.isPending || lineage.isPending || metrics.isPending) {
+		return (
+			<div className="space-y-3">
+				<Skeleton className="h-40" />
+				<Skeleton className="h-40" />
+				<Skeleton className="h-40" />
+			</div>
+		);
+	}
+
+	return (
+		<div className="space-y-4">
+			{section === "gold" ? null : (
+				<Card>
+					<CardHeader>
+						<CardTitle>Signed metrics</CardTitle>
+					</CardHeader>
+					<CardContent>
+						<Table>
+							<TableHeader>
+								<TableRow>
+									<TableHead>Metric</TableHead>
+									<TableHead>Unit</TableHead>
+									<TableHead>Version</TableHead>
+									<TableHead>Dimensions</TableHead>
+								</TableRow>
+							</TableHeader>
+							<TableBody>
+								{metricRows.map((metric) => (
+									<TableRow key={metric.name}>
+										<TableCell>
+											<Link href="/dashboard/reports" className="underline">
+												{metric.label}
+											</Link>
+										</TableCell>
+										<TableCell>{metric.unit}</TableCell>
+										<TableCell>
+											{metric.signed
+												? `${metric.name}@${metric.version}`
+												: "unsigned"}
+										</TableCell>
+										<TableCell>{metric.dimensions.join(", ")}</TableCell>
+									</TableRow>
+								))}
+							</TableBody>
+						</Table>
+						<p className="mt-2 text-xs text-muted-foreground">
+							Catalog lists definitions only. Amounts stay on Revenue, Reports
+							and Assistant.
+						</p>
+					</CardContent>
+				</Card>
+			)}
+			{section === "metrics" ? null : (
+				<>
+					<Card>
+						<CardHeader>
+							<CardTitle>Warehouse schema</CardTitle>
+						</CardHeader>
+						<CardContent className="space-y-4">
+							{schemaData?.built ? (
+								schemaData.tables.map((table) => (
+									<GoldTable key={table.name} table={table} />
+								))
+							) : (
+								<p className="text-sm text-muted-foreground">
+									No signed warehouse schema yet.
+								</p>
+							)}
+						</CardContent>
+					</Card>
+					<Card>
+						<CardHeader>
+							<CardTitle>Lineage</CardTitle>
+						</CardHeader>
+						<CardContent className="space-y-2 text-sm">
+							<LineageGraph
+								nodes={lineageData?.nodes ?? []}
+								edges={lineageData?.edges ?? []}
+							/>
+							{context.data?.role === "reader" ? (
+								<p className="text-xs text-muted-foreground">
+									Readers see the signed catalog only.
+								</p>
+							) : null}
+						</CardContent>
+					</Card>
+				</>
+			)}
+		</div>
+	);
+}
+
+function GoldTable({ table }: { table: Schema["tables"][number] }) {
+	const [open, setOpen] = useState(false);
+	return (
+		<Collapsible open={open} onOpenChange={setOpen}>
+			<CollapsibleTrigger className="flex w-full items-center justify-between text-left text-sm font-medium">
+				<span>
+					{table.name}
+					{table.row_count !== null ? ` · ${table.row_count} rows` : ""}
+				</span>
+				<span className="text-xs font-normal text-muted-foreground">
+					{open ? "Hide" : "Show"}
+				</span>
+			</CollapsibleTrigger>
+			<CollapsibleContent className="mt-2 space-y-2">
+				<Table>
+					<TableHeader>
+						<TableRow>
+							<TableHead>Column</TableHead>
+							<TableHead>Type</TableHead>
+							<TableHead>Key</TableHead>
+						</TableRow>
+					</TableHeader>
+					<TableBody>
+						{table.columns.map((column) => (
+							<TableRow key={column.name}>
+								<TableCell>{column.name}</TableCell>
+								<TableCell>{column.type}</TableCell>
+								<TableCell>{column.key ?? ""}</TableCell>
+							</TableRow>
+						))}
+					</TableBody>
+				</Table>
+				<p className="text-xs text-muted-foreground">
+					Relations:{" "}
+					{table.relations
+						.map((relation) => `${relation.on} → ${relation.to}`)
+						.join(" · ") || "none"}
+				</p>
+			</CollapsibleContent>
+		</Collapsible>
+	);
+}

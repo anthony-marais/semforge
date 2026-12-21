@@ -1,0 +1,6 @@
+name: semforge
+version: "1.0.0"
+profile: semforge
+model-paths: ["models"]
+macro-paths: ["macros"]
+target-path: "target"

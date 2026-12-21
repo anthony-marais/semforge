@@ -1,0 +1,443 @@
+import { passkey } from "@better-auth/passkey";
+import { InvitationStatus } from "@prisma/client";
+import { betterAuth } from "better-auth";
+import { prismaAdapter } from "better-auth/adapters/prisma";
+import { APIError, createAuthMiddleware } from "better-auth/api";
+import {
+	admin,
+	captcha,
+	openAPI,
+	organization,
+	twoFactor,
+} from "better-auth/plugins";
+
+import { appConfig } from "@/config/app.config";
+import { authConfig } from "@/config/auth.config";
+import { assertAccountDeletionAllowedForUser } from "@/lib/auth/account-deletion";
+import { accountScope } from "@/lib/auth/account-scope-plugin";
+import { ORGANIZATION_INVITATION_ID_HEADER } from "@/lib/auth/constants";
+import { assertInvitationSignUpAllowed } from "@/lib/auth/invitation-signup";
+import { organizationAccessRoles } from "@/lib/auth/organization-access";
+import { twoFactorChallenge } from "@/lib/auth/two-factor-challenge";
+import { getOrganizationPlanLimits } from "@/lib/billing/guards";
+import { syncOrganizationSeats } from "@/lib/billing/seat-sync";
+import { prisma } from "@/lib/db";
+import {
+	sendConfirmEmailAddressChangeEmail,
+	sendOrganizationInvitationEmail,
+	sendPasswordResetEmail,
+	sendVerifyEmailAddressEmail,
+} from "@/lib/email";
+import { env } from "@/lib/env";
+import { logger } from "@/lib/logger";
+import { getBaseUrl } from "@/lib/utils";
+
+const appUrl = getBaseUrl();
+
+export const auth = betterAuth({
+	baseURL: appUrl,
+	trustedOrigins: authConfig.trustedOrigins,
+	appName: appConfig.appName,
+	database: prismaAdapter(prisma, {
+		provider: "postgresql",
+		usePlural: false,
+		transaction: true,
+	}),
+	advanced: {
+		database: {
+			generateId: false,
+		},
+	},
+	session: {
+		expiresIn: authConfig.sessionCookieMaxAge,
+		freshAge: 0,
+		additionalFields: {
+			activeOrganizationId: {
+				type: "string",
+				required: false,
+				input: false,
+			},
+		},
+	},
+	user: {
+		additionalFields: {
+			twoFactorEnabled: {
+				type: "boolean",
+				required: false,
+				input: false,
+			},
+			onboardingComplete: {
+				type: "boolean",
+				required: false,
+				input: false,
+			},
+			banned: {
+				type: "boolean",
+				required: false,
+				input: false,
+			},
+			banReason: {
+				type: "string",
+				required: false,
+				input: false,
+			},
+			banExpires: {
+				type: "date",
+				required: false,
+				input: false,
+			},
+		},
+		deleteUser: {
+			enabled: true,
+			beforeDelete: async (user) => {
+				await assertAccountDeletionAllowedForUser(user.id);
+			},
+		},
+		changeEmail: {
+			enabled: true,
+			sendChangeEmailConfirmation: async (
+				{ user: { email, name }, url },
+				_request,
+			) => {
+				await sendConfirmEmailAddressChangeEmail({
+					recipient: email,
+					name,
+					confirmLink: url,
+				});
+			},
+		},
+	},
+	account: {
+		accountLinking: {
+			enabled: true,
+			trustedProviders: ["google"],
+		},
+	},
+	emailAndPassword: {
+		enabled: true,
+		// Account recovery must invalidate sessions on every device.
+		revokeSessionsOnPasswordReset: true,
+		// If signup is enabled, we can't auto sign in the user, as the email is not verified yet.
+		autoSignIn: !env.RESEND_API_KEY,
+		requireEmailVerification: Boolean(env.RESEND_API_KEY),
+		minPasswordLength: authConfig.minimumPasswordLength,
+		sendResetPassword: async ({ user, url }, _request) => {
+			await sendPasswordResetEmail({
+				recipient: user.email,
+				appName: appConfig.appName,
+				name: user.name,
+				resetPasswordLink: url,
+			});
+		},
+	},
+	emailVerification: {
+		sendOnSignUp: true,
+		sendOnSignIn: true,
+		autoSignInAfterVerification: true,
+		expiresIn: authConfig.verificationExpiresIn,
+		sendVerificationEmail: async ({ user: { email, name }, url }, _request) => {
+			await sendVerifyEmailAddressEmail({
+				recipient: email,
+				name,
+				verificationLink: url,
+			});
+		},
+	},
+	socialProviders: {
+		google: {
+			prompt: "select_account",
+			clientId: env.GOOGLE_CLIENT_ID ?? "",
+			clientSecret: env.GOOGLE_CLIENT_SECRET ?? "",
+			scope: ["email", "profile"],
+			// Invitation-only signup uses the verified email/password flow.
+			// Existing Google users can still sign in, but OAuth cannot create users.
+			disableSignUp: !authConfig.enableSignup,
+		},
+	},
+	plugins: [
+		accountScope(),
+		admin(),
+		...(env.TURNSTILE_SECRET_KEY
+			? [
+					captcha({
+						provider: "cloudflare-turnstile",
+						secretKey: env.TURNSTILE_SECRET_KEY,
+					}),
+				]
+			: []),
+		organization({
+			roles: organizationAccessRoles,
+			sendInvitationEmail: async (
+				{ email, inviter, id, organization },
+				_request,
+			) => {
+				// Check member limit before allowing invitation
+				// Count current members + pending invitations against plan limit
+				const [currentMembersCount, pendingInvitationsCount, planLimits] =
+					await Promise.all([
+						prisma.member.count({
+							where: { organizationId: organization.id },
+						}),
+						prisma.invitation.count({
+							where: {
+								organizationId: organization.id,
+								status: InvitationStatus.pending,
+							},
+						}),
+						getOrganizationPlanLimits(organization.id),
+					]);
+
+				const totalPotentialMembers =
+					currentMembersCount + pendingInvitationsCount;
+
+				// -1 means unlimited
+				if (
+					planLimits.maxMembers !== -1 &&
+					totalPotentialMembers >= planLimits.maxMembers
+				) {
+					throw new APIError("FORBIDDEN", {
+						message: `You have reached the maximum number of team members (${planLimits.maxMembers}) for your plan. Please upgrade to invite more members.`,
+					});
+				}
+
+				const existingUser = await prisma.user.findFirst({
+					where: { email },
+					select: { id: true },
+				});
+
+				const url = new URL(
+					existingUser ? "/auth/sign-in" : "/auth/sign-up",
+					getBaseUrl(),
+				);
+
+				url.searchParams.set("invitationId", id);
+				url.searchParams.set("email", email);
+
+				const inviterUser = await prisma.user.findFirst({
+					where: { id: inviter.userId },
+					select: { email: true, name: true },
+				});
+
+				await sendOrganizationInvitationEmail({
+					recipient: email,
+					appName: appConfig.appName,
+					organizationName: organization.name,
+					invitedByEmail: inviterUser?.email ?? "",
+					invitedByName: inviterUser?.name ?? "",
+					inviteLink: url.toString(),
+				});
+			},
+			// Organization hooks for seat-based billing synchronization
+			organizationHooks: {
+				// Sync seats after a member is added (via direct add or invitation acceptance)
+				afterAddMember: async ({ organization }) => {
+					try {
+						await syncOrganizationSeats(organization.id);
+						logger.info("Synced seats after member added", {
+							organizationId: organization.id,
+						});
+					} catch (error) {
+						// Log but don't throw - member was added successfully,
+						// seat sync can be retried or will be fixed by next sync
+						logger.error("Failed to sync seats after member added", {
+							organizationId: organization.id,
+							error: error instanceof Error ? error.message : "Unknown error",
+						});
+					}
+				},
+				// Sync seats after a member is removed
+				afterRemoveMember: async ({ organization }) => {
+					try {
+						await syncOrganizationSeats(organization.id);
+						logger.info("Synced seats after member removed", {
+							organizationId: organization.id,
+						});
+					} catch (error) {
+						// Log but don't throw - member was removed successfully,
+						// seat sync can be retried or will be fixed by next sync
+						logger.error("Failed to sync seats after member removed", {
+							organizationId: organization.id,
+							error: error instanceof Error ? error.message : "Unknown error",
+						});
+					}
+				},
+				// Sync seats after invitation is accepted (member joins)
+				afterAcceptInvitation: async ({ organization }) => {
+					try {
+						await syncOrganizationSeats(organization.id);
+						logger.info("Synced seats after invitation accepted", {
+							organizationId: organization.id,
+						});
+					} catch (error) {
+						logger.error("Failed to sync seats after invitation accepted", {
+							organizationId: organization.id,
+							error: error instanceof Error ? error.message : "Unknown error",
+						});
+					}
+				},
+			},
+		}),
+		openAPI(),
+		...(authConfig.enablePasskeys
+			? [
+					passkey({
+						authenticatorSelection: {
+							userVerification: "required",
+						},
+						authentication: {
+							afterVerification: async ({ verification }) => {
+								if (!verification.authenticationInfo.userVerified) {
+									throw new APIError("UNAUTHORIZED", {
+										code: "PASSKEY_USER_VERIFICATION_REQUIRED",
+										message:
+											"Verify your identity with a PIN or biometric to use this passkey.",
+									});
+								}
+							},
+						},
+					}),
+				]
+			: []),
+		twoFactor(),
+		twoFactorChallenge(),
+	],
+	databaseHooks: {
+		session: {
+			create: {
+				async before(session, ctx) {
+					// Check if user is banned when creating a session
+					const targetUser = await prisma.user.findFirst({
+						where: { id: session.userId },
+						select: {
+							id: true,
+							banned: true,
+							banReason: true,
+							banExpires: true,
+						},
+					});
+
+					if (targetUser?.banned) {
+						// Check if ban has expired
+						if (
+							targetUser.banExpires &&
+							new Date(targetUser.banExpires) < new Date()
+						) {
+							// Update user to unban
+							await prisma.user.update({
+								where: { id: targetUser.id },
+								data: {
+									banned: false,
+									banReason: null,
+									banExpires: null,
+								},
+							});
+						} else {
+							// User is still banned
+							let message =
+								targetUser.banReason || "Your account has been suspended";
+							if (targetUser.banExpires) {
+								const expiryDate = new Date(
+									targetUser.banExpires,
+								).toLocaleDateString("en-US", {
+									year: "numeric",
+									month: "long",
+									day: "numeric",
+									hour: "2-digit",
+									minute: "2-digit",
+								});
+								message += `|expires:${expiryDate}`;
+							}
+							throw new APIError("FORBIDDEN", {
+								code: "USER_BANNED",
+								message,
+							});
+						}
+					}
+
+					return { ...ctx, data: session };
+				},
+			},
+		},
+	},
+	hooks: {
+		before: createAuthMiddleware(async (ctx) => {
+			if (ctx.path === "/sign-up/email" || ctx.path === "/sign-in/email") {
+				if (ctx.path === "/sign-up/email") {
+					await assertInvitationSignUpAllowed({
+						publicSignupEnabled: authConfig.enableSignup,
+						invitationId: ctx.getHeader(ORGANIZATION_INVITATION_ID_HEADER),
+						email: ctx.body?.email,
+						findInvitation: async (invitationId) =>
+							prisma.invitation.findUnique({
+								where: { id: invitationId },
+								select: {
+									email: true,
+									status: true,
+									expiresAt: true,
+								},
+							}),
+					});
+				}
+
+				// Check if user is banned when signing in
+				if (ctx.path === "/sign-in/email") {
+					const email = ctx.body?.email;
+					const targetUser = email
+						? await prisma.user.findFirst({
+								where: { email },
+								select: {
+									id: true,
+									banned: true,
+									banReason: true,
+									banExpires: true,
+								},
+							})
+						: null;
+
+					if (targetUser?.banned) {
+						// Check if ban has expired
+						if (
+							targetUser.banExpires &&
+							new Date(targetUser.banExpires) < new Date()
+						) {
+							// Update user to unban
+							await prisma.user.update({
+								where: { id: targetUser.id },
+								data: {
+									banned: false,
+									banReason: null,
+									banExpires: null,
+								},
+							});
+						} else {
+							// User is still banned
+							let message =
+								targetUser.banReason || "Your account has been suspended";
+							if (targetUser.banExpires) {
+								const expiryDate = new Date(
+									targetUser.banExpires,
+								).toLocaleDateString("en-US", {
+									year: "numeric",
+									month: "long",
+									day: "numeric",
+									hour: "2-digit",
+									minute: "2-digit",
+								});
+								message += `|expires:${expiryDate}`;
+							}
+							throw new APIError("FORBIDDEN", {
+								code: "USER_BANNED",
+								message,
+							});
+						}
+					}
+				}
+			}
+		}),
+	},
+	onAPIError: {
+		onError(error, ctx) {
+			logger.error(error, "auth error", ctx);
+		},
+	},
+});

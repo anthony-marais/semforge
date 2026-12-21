@@ -1,0 +1,471 @@
+<!doctype html>
+<html lang="fr">
+	<head>
+		<meta charset="utf-8" />
+		<title>Semforge — planche d’usage</title>
+		<style>
+			@font-face {
+				font-family: Geist;
+				src: url("../../control-plane/node_modules/geist/dist/fonts/geist-sans/Geist-Regular.ttf")
+					format("truetype");
+				font-weight: 400;
+				font-style: normal;
+			}
+			@font-face {
+				font-family: Geist;
+				src: url("../../control-plane/node_modules/geist/dist/fonts/geist-sans/Geist-Medium.ttf")
+					format("truetype");
+				font-weight: 500;
+				font-style: normal;
+			}
+			* {
+				box-sizing: border-box;
+			}
+			html,
+			body {
+				margin: 0;
+			}
+			body {
+				width: 1280px;
+				font-family: Geist, sans-serif;
+				background: #101013;
+				color: #fafaf4;
+			}
+			.dark,
+			.light {
+				padding: 56px 64px 48px;
+			}
+			.light {
+				background: #f5f6fc;
+				color: #111428;
+			}
+			.top {
+				display: flex;
+				align-items: center;
+				justify-content: space-between;
+				margin-bottom: 48px;
+			}
+			.top img {
+				height: 32px;
+				width: auto;
+			}
+			.kicker {
+				font-size: 11px;
+				font-weight: 500;
+				letter-spacing: 0.14em;
+				text-transform: uppercase;
+				color: #a8a597;
+			}
+			.light .kicker {
+				color: #484c5e;
+			}
+			h1 {
+				margin: 0 0 40px;
+				font-weight: 500;
+				font-size: 88px;
+				line-height: 0.9;
+				letter-spacing: -0.04em;
+				text-align: center;
+			}
+			.flare {
+				background-image: linear-gradient(
+					100deg,
+					#6d5bff 0%,
+					#e045e8 50%,
+					#ff4d5e 100%
+				);
+				-webkit-background-clip: text;
+				background-clip: text;
+				color: transparent;
+			}
+			.row {
+				display: grid;
+				grid-template-columns: 1fr 1fr 280px;
+				gap: 16px;
+			}
+			.panel {
+				background: #1a1a1e;
+				border: 1px solid #27272b;
+				border-radius: 8px;
+				padding: 24px;
+				min-height: 220px;
+			}
+			.light .panel {
+				background: #fdfdff;
+				border-color: #dcdde9;
+			}
+			.label {
+				margin: 0 0 20px;
+				font-size: 11px;
+				font-weight: 500;
+				letter-spacing: 0.14em;
+				text-transform: uppercase;
+				color: #7e7a6d;
+			}
+			.light .label {
+				color: #666878;
+			}
+			.actions {
+				display: flex;
+				gap: 12px;
+				align-items: center;
+			}
+			button {
+				height: 48px;
+				padding: 0 16px;
+				border-radius: 6px;
+				border: 0;
+				font-family: inherit;
+				font-size: 14px;
+				font-weight: 500;
+			}
+			.dark .primary {
+				background: #fafaf4;
+				color: #101013;
+			}
+			.dark .ghost {
+				background: color-mix(in srgb, #fafaf4 5%, transparent);
+				color: #fafaf4;
+			}
+			.light .primary {
+				background: #111428;
+				color: #fafaf4;
+			}
+			.light .ghost {
+				background: color-mix(in srgb, #111428 5%, transparent);
+				color: #111428;
+			}
+			.eyebrow {
+				display: flex;
+				align-items: center;
+				gap: 8px;
+				margin: 0;
+				font-size: 11px;
+				font-weight: 500;
+				letter-spacing: 0.14em;
+				text-transform: uppercase;
+				color: #a8a597;
+			}
+			.light .eyebrow {
+				color: #484c5e;
+			}
+			.dot {
+				width: 6.4px;
+				height: 6.4px;
+				border-radius: 999px;
+				background: linear-gradient(
+					100deg,
+					#6d5bff 0%,
+					#e045e8 50%,
+					#ff4d5e 100%
+				);
+			}
+			.light .dot {
+				background: linear-gradient(
+					100deg,
+					#3d2bff 0%,
+					#c026d3 50%,
+					#ff2438 100%
+				);
+			}
+			.phrase {
+				margin: 16px 0 0;
+				font-size: 18px;
+				letter-spacing: -0.025em;
+				line-height: 1.35;
+			}
+			aside {
+				display: flex;
+				flex-direction: column;
+				gap: 4px;
+			}
+			.group {
+				display: flex;
+				align-items: center;
+				gap: 8px;
+				margin: 0 0 8px;
+				font-size: 11px;
+				font-weight: 500;
+				letter-spacing: 0.14em;
+				text-transform: uppercase;
+				color: #a8a597;
+			}
+			.light .group {
+				color: #484c5e;
+			}
+			.item {
+				display: flex;
+				align-items: center;
+				gap: 10px;
+				height: 36px;
+				padding: 0 10px;
+				border-left: 3px solid transparent;
+				color: #a8a597;
+				font-size: 14px;
+			}
+			.light .item {
+				color: #484c5e;
+			}
+			.item svg {
+				display: block;
+			}
+			.item.active {
+				border-left-color: #b9a6ff;
+				color: #fafaf4;
+			}
+			.light .item.active {
+				border-left-color: #3d2bff;
+				color: #111428;
+			}
+			.item.active svg {
+				color: #b9a6ff;
+			}
+			.light .item.active svg {
+				color: #3d2bff;
+			}
+			.swatches {
+				display: grid;
+				grid-template-columns: repeat(6, 1fr);
+				gap: 12px;
+				margin-top: 28px;
+			}
+			.swatch {
+				border-radius: 8px;
+				overflow: hidden;
+				border: 1px solid #27272b;
+			}
+			.light .swatch {
+				border-color: #dcdde9;
+			}
+			.chip {
+				height: 56px;
+			}
+			.swatch p {
+				margin: 0;
+				padding: 8px 10px 10px;
+				font-size: 12px;
+				line-height: 1.35;
+			}
+			.swatch strong {
+				display: block;
+				font-weight: 500;
+			}
+			.swatch span {
+				color: #7e7a6d;
+			}
+			.light .swatch span {
+				color: #666878;
+			}
+		</style>
+	</head>
+	<body>
+		<section class="dark">
+			<div class="top">
+				<img src="../marque/lockup-couleur-sombre.svg" alt="Semforge" />
+				<p class="kicker">Planche d’usage</p>
+			</div>
+			<h1>
+				Data products<br /><span class="flare">with semantics</span><br />you
+				own.
+			</h1>
+			<div class="row">
+				<div class="panel">
+					<p class="label">Bouton</p>
+					<div class="actions">
+						<button class="primary" type="button">Ouvrir</button>
+						<button class="ghost" type="button">Voir</button>
+					</div>
+				</div>
+				<div class="panel">
+					<p class="label">Surtitre</p>
+					<p class="eyebrow"><span class="dot"></span>Produit</p>
+					<p class="phrase">
+						La data de votre entreprise, sans avoir besoin de construire une
+						équipe Data.
+					</p>
+				</div>
+				<div class="panel">
+					<p class="label">Barre latérale</p>
+					<aside>
+						<p class="group"><span class="dot"></span>Produit</p>
+						<div class="item">
+							<svg
+								width="16"
+								height="16"
+								viewBox="0 0 16 16"
+								fill="none"
+								stroke="currentColor"
+								stroke-width="1.5"
+							>
+								<rect x="2" y="2" width="5" height="5" rx="1" />
+								<rect x="9" y="2" width="5" height="5" rx="1" />
+								<rect x="2" y="9" width="5" height="5" rx="1" />
+								<rect x="9" y="9" width="5" height="5" rx="1" />
+							</svg>
+							Sources
+						</div>
+						<div class="item active">
+							<svg
+								width="16"
+								height="16"
+								viewBox="0 0 16 16"
+								fill="none"
+								stroke="currentColor"
+								stroke-width="1.5"
+							>
+								<path d="M2 12V4h5l1 2h6v6z" />
+							</svg>
+							Domaines
+						</div>
+						<div class="item">
+							<svg
+								width="16"
+								height="16"
+								viewBox="0 0 16 16"
+								fill="none"
+								stroke="currentColor"
+								stroke-width="1.5"
+							>
+								<path d="M2 13h12M4 13V8M8 13V4M12 13V6" />
+							</svg>
+							Indicateurs
+						</div>
+					</aside>
+				</div>
+			</div>
+			<div class="swatches">
+				<div class="swatch">
+					<div
+						class="chip"
+						style="background: #101013; border-bottom: 1px solid #27272b"
+					></div>
+					<p><strong>Fond</strong><span>#101013</span></p>
+				</div>
+				<div class="swatch">
+					<div class="chip" style="background: #1a1a1e"></div>
+					<p><strong>Relevé</strong><span>#1A1A1E</span></p>
+				</div>
+				<div class="swatch">
+					<div class="chip" style="background: #fafaf4"></div>
+					<p><strong>Ivoire</strong><span>#FAFAF4</span></p>
+				</div>
+				<div class="swatch">
+					<div class="chip" style="background: #b9a6ff"></div>
+					<p><strong>Signal</strong><span>#B9A6FF</span></p>
+				</div>
+				<div class="swatch">
+					<div
+						class="chip"
+						style="
+							background: linear-gradient(100deg, #6d5bff, #e045e8, #ff4d5e);
+						"
+					></div>
+					<p><strong>Éclat</strong><span>texte sombre</span></p>
+				</div>
+				<div class="swatch">
+					<div class="chip" style="background: #27272b"></div>
+					<p><strong>Filet</strong><span>#27272B</span></p>
+				</div>
+			</div>
+		</section>
+		<section class="light">
+			<div class="top">
+				<img src="../marque/lockup-couleur.svg" alt="Semforge" />
+				<p class="kicker">Fond clair</p>
+			</div>
+			<div class="row">
+				<div class="panel">
+					<p class="label">Bouton</p>
+					<div class="actions">
+						<button class="primary" type="button">Ouvrir</button>
+						<button class="ghost" type="button">Voir</button>
+					</div>
+				</div>
+				<div class="panel">
+					<p class="label">Surtitre</p>
+					<p class="eyebrow"><span class="dot"></span>Produit</p>
+					<p class="phrase">Data products with semantics you own.</p>
+				</div>
+				<div class="panel">
+					<p class="label">Barre latérale</p>
+					<aside>
+						<p class="group"><span class="dot"></span>Produit</p>
+						<div class="item">
+							<svg
+								width="16"
+								height="16"
+								viewBox="0 0 16 16"
+								fill="none"
+								stroke="currentColor"
+								stroke-width="1.5"
+							>
+								<rect x="2" y="2" width="5" height="5" rx="1" />
+								<rect x="9" y="2" width="5" height="5" rx="1" />
+								<rect x="2" y="9" width="5" height="5" rx="1" />
+								<rect x="9" y="9" width="5" height="5" rx="1" />
+							</svg>
+							Sources
+						</div>
+						<div class="item active">
+							<svg
+								width="16"
+								height="16"
+								viewBox="0 0 16 16"
+								fill="none"
+								stroke="currentColor"
+								stroke-width="1.5"
+							>
+								<path d="M2 12V4h5l1 2h6v6z" />
+							</svg>
+							Domaines
+						</div>
+						<div class="item">
+							<svg
+								width="16"
+								height="16"
+								viewBox="0 0 16 16"
+								fill="none"
+								stroke="currentColor"
+								stroke-width="1.5"
+							>
+								<path d="M2 13h12M4 13V8M8 13V4M12 13V6" />
+							</svg>
+							Indicateurs
+						</div>
+					</aside>
+				</div>
+			</div>
+			<div class="swatches">
+				<div class="swatch">
+					<div class="chip" style="background: #f5f6fc"></div>
+					<p><strong>Fond</strong><span>#F5F6FC</span></p>
+				</div>
+				<div class="swatch">
+					<div class="chip" style="background: #fdfdff"></div>
+					<p><strong>Relevé</strong><span>#FDFDFF</span></p>
+				</div>
+				<div class="swatch">
+					<div class="chip" style="background: #111428"></div>
+					<p><strong>Encre</strong><span>#111428</span></p>
+				</div>
+				<div class="swatch">
+					<div class="chip" style="background: #3d2bff"></div>
+					<p><strong>Signal</strong><span>#3D2BFF</span></p>
+				</div>
+				<div class="swatch">
+					<div
+						class="chip"
+						style="
+							background: linear-gradient(100deg, #3d2bff, #c026d3, #ff2438);
+						"
+					></div>
+					<p><strong>Éclat</strong><span>texte clair</span></p>
+				</div>
+				<div class="swatch">
+					<div class="chip" style="background: #dcdde9"></div>
+					<p><strong>Filet</strong><span>#DCDDE9</span></p>
+				</div>
+			</div>
+		</section>
+	</body>
+</html>

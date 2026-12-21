@@ -1,0 +1,5 @@
+{
+	"header": "X-Semforge-Signature",
+	"alg": "EdDSA",
+	"fields": ["event_id", "tenant", "type"]
+}

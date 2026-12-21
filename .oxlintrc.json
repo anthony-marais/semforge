@@ -1,0 +1,81 @@
+{
+	"$schema": "./node_modules/oxlint/configuration_schema.json",
+	"plugins": ["typescript", "react", "import", "jsx-a11y", "oxc"],
+	"ignorePatterns": [
+		"**/.content-collections/**",
+		"**/.next/**",
+		"**/.source/**",
+		"**/coverage/**",
+		"**/dist/**",
+		"**/lib/db/migrations/**",
+		"**/node_modules/**",
+		"**/playwright-report/**",
+		"**/src/routeTree.gen.ts",
+		"**/test-results/**",
+		"next-env.d.ts"
+	],
+	"options": {
+		"denyWarnings": true,
+		"typeAware": true
+	},
+	"rules": {
+		"jsx-a11y/prefer-tag-over-role": "off"
+	},
+	"overrides": [
+		{
+			"files": ["components/marketing/sections/contact-section.tsx"],
+			"rules": {
+				"jsx-a11y/autocomplete-valid": "off"
+			}
+		},
+		{
+			"files": ["components/ui/custom/input-number.tsx"],
+			"rules": {
+				"jsx-a11y/role-supports-aria-props": "off"
+			}
+		},
+		{
+			"files": ["components/ui/pagination.tsx"],
+			"rules": {
+				"jsx-a11y/anchor-has-content": "off"
+			}
+		},
+		{
+			"files": ["tests/trpc/sentry-scope-isolation.test.ts"],
+			"rules": {
+				"typescript/no-redundant-type-constituents": "off"
+			}
+		},
+		{
+			"files": [
+				"components/organization/organization-invitations-table.tsx",
+				"components/organization/organization-members-table.tsx",
+				"components/ui/custom/data-table.tsx"
+			],
+			"rules": {
+				"react/incompatible-library": "off"
+			}
+		},
+		{
+			"files": [
+				"components/auth/email-verification-card.tsx",
+				"components/auth/otp-card.tsx"
+			],
+			"rules": {
+				"react/refs": "off"
+			}
+		},
+		{
+			"files": ["src/components/client-session-provider.tsx"],
+			"rules": {
+				"react/set-state-in-effect": "off"
+			}
+		},
+		{
+			"files": ["lib/marketing/docs/source.ts"],
+			"rules": {
+				"import/namespace": "off"
+			}
+		}
+	]
+}

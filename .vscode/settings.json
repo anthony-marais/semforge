@@ -1,0 +1,51 @@
+{
+	"css.lint.unknownAtRules": "ignore",
+	"scss.lint.unknownAtRules": "ignore",
+	"editor.formatOnSave": true,
+	"editor.formatOnSaveMode": "file",
+	"editor.defaultFormatter": "oxc.oxc-vscode",
+	"editor.codeActionsOnSave": {
+		"source.fixAll.oxc": "always"
+	},
+	"oxc.fmt.configPath": ".oxfmtrc.json",
+	"oxc.fixKind": "safe_fix_or_suggestion",
+	"oxc.typeAware": true,
+	"search.exclude": {
+		"**/.next": true
+	},
+	"tailwindCSS.experimental.configFile": "app/globals.css",
+	"typescript.preferences.autoImportSpecifierExcludeRegexes": [
+		"radix-ui",
+		"next/dist",
+		"next/document",
+		"next/head",
+		"next/router"
+	],
+	"[javascript]": {
+		"editor.defaultFormatter": "oxc.oxc-vscode"
+	},
+	"[typescript]": {
+		"editor.defaultFormatter": "oxc.oxc-vscode"
+	},
+	"[javascriptreact]": {
+		"editor.defaultFormatter": "oxc.oxc-vscode"
+	},
+	"[typescriptreact]": {
+		"editor.defaultFormatter": "oxc.oxc-vscode"
+	},
+	"[json]": {
+		"editor.defaultFormatter": "oxc.oxc-vscode"
+	},
+	"[jsonc]": {
+		"editor.defaultFormatter": "oxc.oxc-vscode"
+	},
+	"[css]": {
+		"editor.defaultFormatter": "oxc.oxc-vscode"
+	},
+	"[graphql]": {
+		"editor.defaultFormatter": "oxc.oxc-vscode"
+	},
+	"typescript.tsdk": "node_modules/typescript/lib",
+	"editor.formatOnPaste": true,
+	"emmet.showExpandedAbbreviation": "never"
+}

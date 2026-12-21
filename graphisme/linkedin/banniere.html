@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<title>Semforge — bannière LinkedIn</title>
+		<style>
+			@font-face {
+				font-family: Geist;
+				src: url("../../control-plane/node_modules/geist/dist/fonts/geist-sans/Geist-Medium.ttf")
+					format("truetype");
+				font-weight: 500;
+				font-style: normal;
+			}
+			* {
+				box-sizing: border-box;
+				margin: 0;
+			}
+			html,
+			body {
+				width: 1584px;
+				height: 396px;
+				overflow: hidden;
+				background: #101013;
+			}
+			body {
+				display: flex;
+				align-items: center;
+				justify-content: flex-start;
+				gap: 72px;
+				padding: 0 0 12px 760px;
+				font-family: Geist, sans-serif;
+				color: #fafaf4;
+			}
+			.mark {
+				height: 112px;
+				width: auto;
+				flex: none;
+			}
+			.word {
+				font-size: 22px;
+				font-weight: 500;
+				letter-spacing: -0.04em;
+				line-height: 1;
+			}
+			h1 {
+				margin-top: 12px;
+				font-size: 40px;
+				font-weight: 500;
+				letter-spacing: -0.04em;
+				line-height: 0.95;
+			}
+			.flare {
+				background-image: linear-gradient(
+					100deg,
+					#6d5bff 0%,
+					#e045e8 50%,
+					#ff4d5e 100%
+				);
+				-webkit-background-clip: text;
+				background-clip: text;
+				color: transparent;
+			}
+			.site {
+				margin-top: 16px;
+				font-size: 15px;
+				font-weight: 500;
+				letter-spacing: -0.02em;
+				color: #7e7a6d;
+			}
+		</style>
+	</head>
+	<body>
+		<div>
+			<p class="word">Semforge</p>
+			<h1>
+				Data products<br />with <span class="flare">semantics</span> you own.
+			</h1>
+			<p class="site">semforge.ai</p>
+		</div>
+		<img class="mark" src="../marque/symbole-couleur-sombre.svg" alt="" />
+	</body>
+</html>
