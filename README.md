@@ -1,58 +1,93 @@
 # Semforge
 
-Semforge is an end-to-end data platform. Disparate sources become signed reads: connect, propose a pack, Bronze, build, Gold, signature, then dashboard, PDF, Power BI, and assistant. Today an integrator connects Postgres, Stripe, HubSpot, or CSV. The SaaS revenue pack is the first activation. Recette live stays signed on `saas_revenue` 1.0.0. Pack 1.1.0 opens as a draft; movements and NRR appear after a 1.1.0 signature.
+**Projet en cours de développement.** Semforge tourne en local, avec une recette de bout en bout. Ce n’est pas encore un produit fini, ni un déploiement client.
 
-A figure leaves the data plane only through `query_metric`. The SQL editor and the pack proposer never write an amount.
+Semforge est une plateforme data. Elle sert quand plusieurs sources racontent la même activité, et que les chiffres ne concordent pas. La facturation dit une chose, la base produit une autre, le CRM encore une autre. Semforge relie ces sources, fixe une définition métier, et ne publie un indicateur qu’après signature.
+
+Aujourd’hui, la première activation est le pack revenus SaaS. Un éditeur branche Postgres, Stripe, HubSpot ou un CSV. Semforge calcule notamment le MRR selon des choix écrits. Le tableau de bord, le PDF, Power BI et l’assistant lisent ensuite la même version.
+
+## Ce que fait Semforge
+
+1. **Connecter les sources.** Postgres, Stripe, HubSpot et CSV. HubSpot sert surtout à rapprocher les sociétés.
+2. **Relier les domaines métier.** Les données brutes sont copiées, puis transformées jusqu’à un modèle lisible.
+3. **Fixer le sens des chiffres.** Une ontologie métier décrit les concepts, les dimensions et les métriques. Les règles de calcul sont écrites, versionnées, puis signées.
+4. **Publier seulement après signature.** Un brouillon peut être comparé au chiffre déjà en ligne. Rien n’est publié sans cette signature.
+5. **Lire un chiffre cité.** Chaque montant indique sa définition, sa version, sa fraîcheur et sa qualité. On peut remonter jusqu’à la source.
+
+## Où se trouve l’IA
+
+L’assistant sert à poser une question en langage courant, par exemple le MRR d’un mois donné.
+
+Le modèle de langage **ne calcule pas** le chiffre. Il comprend la question. Le code lit ensuite le montant déjà signé, et compose la réponse. Si le chiffre ne peut pas être cité avec sa définition, sa version et sa qualité, l’assistant s’arrête.
+
+Un modèle local peut être branché. Un mode règles reste disponible, y compris pour les tests.
+
+## État actuel
+
+Ce dépôt montre une plateforme en construction :
+
+- le parcours sources → construction → signature → lecture fonctionne en atelier ;
+- la recette de référence reste signée en `saas_revenue` 1.0.0 ;
+- le pack 1.1.0 s’ouvre en brouillon ; mouvements et NRR n’apparaissent en lecture live qu’après une signature 1.1.0 ;
+- un seul pack est publié ;
+- il n’y a pas encore de MRR signé chez un vrai client.
+
+Hors périmètre pour l’instant : LTV, CAC, SQL libre pour les lecteurs, facturation Semforge, autres packs métier.
 
 ## Stack
 
-| Layer         | Technologies                                                |
-| ------------- | ----------------------------------------------------------- |
-| Control plane | TanStack Start, React 19, tRPC, Prisma, Better Auth         |
-| Data plane    | Python 3.12, FastAPI, Parquet, Postgres Gold, SeaweedFS     |
-| Sources       | Connector contract: Postgres, Stripe, HubSpot, CSV          |
-| Packs         | Released `saas_revenue` 1.0.0 and 1.1.0 plus a tenant draft |
+| Couche      | Technologies                                                       |
+| ----------- | ------------------------------------------------------------------ |
+| Application | TanStack Start, React 19, tRPC, Prisma, Better Auth                |
+| Data plane  | Python 3.12, FastAPI, Parquet, dbt, DuckDB, Postgres, SeaweedFS    |
+| Sources     | Postgres, Stripe, HubSpot, CSV                                     |
+| Assistant   | Modèle local optionnel, mode règles, lecture des métriques signées |
 
-## Quick start
+## Démarrer en local
+
+Prérequis : Docker, Node.js 22, Python 3.12, `uv`.
 
 ```bash
 make up
 npm run dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000). Atelier login lives in the local seed, not in this README.
+Ouvrir [http://localhost:3000](http://localhost:3000). Les identifiants d’atelier restent dans le seed local.
 
-The recette example is documented in [examples/editeur-saas](examples/editeur-saas/README.md). The oracle stays in `recette/editeur-saas`.
+La recette charge une entreprise fictive, construit, signe, puis vérifie le MRR contre un oracle calculé hors pipeline :
 
 ```bash
 make recette
 ```
 
-## Product screens
+Détail : [examples/editeur-saas](examples/editeur-saas/README.md).
 
-Home, Sources, Packs, Domains, Atelier, Catalog, Monitor, Reports, Assistant.
+## Écrans
 
-Readers see Home, Catalog, Reports, Assistant and the signed domain. Sources, drafts and the atelier stay with integrator, admin and owner.
+Accueil, Sources, Packs, Domaines, Atelier, Catalogue, Suivi, Rapports, Assistant.
+
+Un lecteur voit l’accueil, le catalogue, les rapports, l’assistant et le domaine signé. Les sources, les brouillons et l’atelier restent réservés à l’intégrateur, à l’admin et au owner.
 
 ## Documentation
 
-| Document                                                 | Description                    |
-| -------------------------------------------------------- | ------------------------------ |
-| [docs/README.md](docs/README.md)                         | Product and architecture notes |
-| [docs/connecteur.md](docs/connecteur.md)                 | Connector contract             |
-| [docs/pack.md](docs/pack.md)                             | Pack format                    |
-| [examples/editeur-saas](examples/editeur-saas/README.md) | Recette example                |
+| Document                                                               | Contenu                          |
+| ---------------------------------------------------------------------- | -------------------------------- |
+| [docs/README.md](docs/README.md)                                       | Promesse, pile, ordre de lecture |
+| [docs/structure-et-methodologie.md](docs/structure-et-methodologie.md) | Architecture et méthode          |
+| [docs/connecteur.md](docs/connecteur.md)                               | Contrat des connecteurs          |
+| [docs/pack.md](docs/pack.md)                                           | Format d’un pack métier          |
+| [examples/editeur-saas](examples/editeur-saas/README.md)               | Recette éditeur SaaS             |
 
-## Commands
+## Commandes
 
-| Command             | Description                                    |
-| ------------------- | ---------------------------------------------- |
-| `make up`           | Start atelier services                         |
-| `make recette`      | Empty tenant to signed MRR equal to the oracle |
-| `npm run dev`       | Start the app                                  |
-| `npm run lint`      | Oxlint                                         |
-| `npm run typecheck` | Type check                                     |
+| Commande            | Rôle                                             |
+| ------------------- | ------------------------------------------------ |
+| `make up`           | Démarre les services d’atelier                   |
+| `make recette`      | Va d’un tenant vide au MRR signé égal à l’oracle |
+| `npm run dev`       | Démarre l’application                            |
+| `npm run lint`      | Oxlint                                           |
+| `npm run typecheck` | Vérification des types                           |
 
-## License
+## Licence
 
-See [LICENSE](./LICENSE). The source is published for review. All rights reserved.
+Voir [LICENSE](./LICENSE). Le code est publié pour être lu. Tous droits réservés.
