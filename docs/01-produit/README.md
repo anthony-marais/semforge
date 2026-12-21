@@ -1,6 +1,6 @@
-# Produit
+# Product
 
-- [Parcours nominal](parcours-nominal.md)
-- [Rôles](roles.md)
-- [Identité visuelle](identite-visuelle.md)
-- Écrans : [auth](ecrans/auth.md), [revenue](ecrans/accueil.md), [setup](ecrans/setup.md), [sources](ecrans/sources.md), [packs](ecrans/packs.md), [domaines](ecrans/domaines.md), [build](ecrans/atelier-dbt.md), [activité](ecrans/surveillance.md), [rapports](ecrans/rapports.md), [assistant](ecrans/assistant.md), [réglages](ecrans/reglages.md), [admin](ecrans/admin.md)
+- [Nominal journey](parcours-nominal.md)
+- [Roles](roles.md)
+- [Visual identity](identite-visuelle.md)
+- Screens: [auth](ecrans/auth.md), [revenue](ecrans/accueil.md), [setup](ecrans/setup.md), [sources](ecrans/sources.md), [packs](ecrans/packs.md), [domains](ecrans/domaines.md), [build](ecrans/atelier-dbt.md), [activity](ecrans/surveillance.md), [reports](ecrans/rapports.md), [assistant](ecrans/assistant.md), [settings](ecrans/reglages.md), [admin](ecrans/admin.md)

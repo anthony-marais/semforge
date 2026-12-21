@@ -1,8 +1,8 @@
-# Contrats
+# Contracts
 
 - JWT EdDSA, claims `iss`, `aud=data-plane`, `sub`, `tenant`, `role`, `act?`, `iat`, `exp` ≤ 300 s, `jti`
-- `pack.yaml`, Ossie, rapport JSON, événements signés
-- `contracts/plane-api.openapi.json` exporté depuis FastAPI
-- Vecteurs `contracts/vectors/jwt.json` et `events.json`
+- `pack.yaml`, Ossie, JSON report, signed events
+- `contracts/plane-api.openapi.json` exported from FastAPI
+- Vectors `contracts/vectors/jwt.json` and `events.json`
 
-`make contracts` régénère ; un écart casse la CI.
+`make contracts` regenerates; a mismatch breaks CI.

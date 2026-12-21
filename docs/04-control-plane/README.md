@@ -1,7 +1,7 @@
 # Control plane
 
-TanStack Start. Modules : auth et organisations, passerelle, sources, domaines et signature, surveillance, lecture et exports, assistant, notifications, admin.
+TanStack Start. Modules: auth and organizations, gateway, sources, domains and signature, monitoring, reads and exports, assistant, notifications, admin.
 
-- [Modèle de données](modele-de-donnees.md)
-- [Passerelle](passerelle.md)
+- [Data model](modele-de-donnees.md)
+- [Gateway](passerelle.md)
 - [Structure](structure.md)

@@ -1,19 +1,19 @@
 # Data plane
 
-Service Python. Capacités : `core`, `tenants`, `connections`, `extract`, `runs`, `packs`, `build`, `semantic`, `identity`, `assistant`, `exports`, `status`.
+Python service. Capabilities: `core`, `tenants`, `connections`, `extract`, `runs`, `packs`, `build`, `semantic`, `identity`, `assistant`, `exports`, `status`.
 
-- [Socle](socle.md)
+- [Foundation](socle.md)
 - [API](api.md)
-- [Stockage](stockage.md)
+- [Storage](stockage.md)
 - [Runs](runs.md)
 - [Extraction](extraction.md)
-- [Construction et publication](construction.md)
-- [Packs, détection, liaisons](packs.md)
-- [Sémantique, query_metric, signature](semantique.md)
-- [Identité](identite.md)
-- [Explain et reconcile](explain.md)
-- [Atelier dbt / build](build.md)
+- [Build and publication](construction.md)
+- [Packs, detection, bindings](packs.md)
+- [Semantics, query_metric, signature](semantique.md)
+- [Identity](identite.md)
+- [Explain and reconcile](explain.md)
+- [dbt workshop / build](build.md)
 - [Assistant](assistant.md)
 - [Exports](exports.md)
 
-Chemin unique : Parquet → dbt/DuckDB → Postgres Gold.
+Single path: Parquet → dbt/DuckDB → Postgres Gold.

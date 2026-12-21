@@ -1,9 +1,9 @@
 # Architecture
 
-- [Structure, pile et méthodologie](../structure-et-methodologie.md)
-- [Vue d’ensemble](vue-d-ensemble.md)
-- [Dépôt TanStack](depot.md)
-- [Frontière control / data](frontiere.md)
+- [Structure, stack, and methodology](../structure-et-methodologie.md)
+- [Overview](vue-d-ensemble.md)
+- [TanStack repository](depot.md)
+- [Control / data boundary](frontiere.md)
 - [Placements](placements.md)
-- [Sécurité](securite.md)
-- [Décisions](decisions/README.md)
+- [Security](securite.md)
+- [Decisions](decisions/README.md)

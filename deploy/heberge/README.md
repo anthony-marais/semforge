@@ -1,11 +1,11 @@
-# Hébergé
+# Hosted
 
-Deux machines : control plane (app + Postgres control) et data plane (API, worker, Postgres plane, lac).
+Two machines: control plane (app + control Postgres) and data plane (API, worker, plane Postgres, lake).
 
-- TLS et reverse proxy : Caddy
-- Postgres plane ouvert aux seuls rôles BI `g_<tenant>_bi`
-- Clés d’atelier refusées (`DATA_PLANE_PLACEMENT=heberge`)
-- Sauvegarde : `plane-admin backup` puis `plane-admin restore --stamp <stamp>`
-- Effacement : `DELETE /v1/tenant` avec `X-Confirm-Tenant`
+- TLS and reverse proxy: Caddy
+- Plane Postgres open only to BI roles `g_<tenant>_bi`
+- Workshop keys refused (`DATA_PLANE_PLACEMENT=heberge`)
+- Backup: `plane-admin backup` then `plane-admin restore --stamp <stamp>`
+- Erasure: `DELETE /v1/tenant` with `X-Confirm-Tenant`
 
-L’atelier local reste `make up`.
+The local workshop remains `make up`.

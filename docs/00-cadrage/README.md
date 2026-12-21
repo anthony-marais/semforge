@@ -1,6 +1,6 @@
-# Cadrage
+# Framing
 
-- [Pourquoi reconstruire](pourquoi-reconstruire.md)
-- [Périmètre v1 élargie](perimetre.md)
+- [Why rebuild](pourquoi-reconstruire.md)
+- [Expanded v1 scope](perimetre.md)
 - [Invariants](invariants.md)
-- [Glossaire](glossaire.md)
+- [Glossary](glossaire.md)

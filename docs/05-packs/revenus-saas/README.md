@@ -1,29 +1,29 @@
-# Pack Revenus SaaS
+# SaaS Revenue Pack
 
-Deux versions publiées : `1.0.0` (référence recette live) et `1.1.0` (brouillon tant qu’il n’est pas signé).
+Two published versions: `1.0.0` (live recipe reference) and `1.1.0` (draft until signed).
 
 ## 1.0.0
 
-- Entrées : `subscription_month` (`table` et `stripe`), `account`, `plan`
-- Six paramètres signés
-- SQL dbt à la main
-- Métriques `mrr`, `arr`, `paying_accounts`
-- Rapport `signed_mrr`
-- Fixtures et questions d’évaluation
+- Inputs: `subscription_month` (`table` and `stripe`), `account`, `plan`
+- Six signed parameters
+- Hand-written dbt SQL
+- Metrics `mrr`, `arr`, `paying_accounts`
+- Report `signed_mrr`
+- Fixtures and evaluation questions
 
 ## 1.1.0
 
-- Entrée supplémentaire `crm_company` (HubSpot ou table)
-- Métriques de mouvement, `nrr`, `grr`
-- S’ouvre en brouillon. La recette live reste 1.0.0 tant qu’on ne signe pas.
-- Mouvements et NRR n’apparaissent en lecture live qu’après signature.
+- Extra input `crm_company` (HubSpot or table)
+- Movement metrics, `nrr`, `grr`
+- Opens as a draft. The live recipe stays 1.0.0 until signed.
+- Movements and NRR appear in live reads only after signature.
 
-## Règle de référence
+## Reference rule
 
-Somme, au dernier jour du mois, des abonnements actifs : sièges × prix mensuel × (1 − remise) ; un annuel compte `annual_billed_months / 12` ; essai ou pause exclus par défaut ; USD × 0,92. Arrondi une fois au centime sur le total du mois.
+Sum, on the last day of the month, of active subscriptions: seats × monthly price × (1 − discount); an annual plan counts `annual_billed_months / 12`; trial or pause excluded by default; USD × 0.92. Round once to the cent on the month total.
 
-Définition recette : divide_by_12, deduct_while_active, exclude_until_paid, paused exclude, unpaid include_until_cancel, USD 0.92, `annual_billed_months = 10`.
+Recipe definition: divide_by_12, deduct_while_active, exclude_until_paid, paused exclude, unpaid include_until_cancel, USD 0.92, `annual_billed_months = 10`.
 
-Choix CFO : full_in_billing_month, ignore discount, include trial, include paused, USD 1. Colonne `billing_month` (1–12, mois de création) ajoutée au générateur sans toucher l’oracle de référence.
+CFO choices: full_in_billing_month, ignore discount, include trial, include paused, USD 1. Column `billing_month` (1–12, creation month) added to the generator without touching the reference oracle.
 
-Repères : 1 939,00 € nov. 2024 ; **16 536,41 €** mars 2025 ; **57 448,41 €** mars 2026 ; 63 696,59 € oct. 2026.
+Landmarks: €1,939.00 Nov 2024; **€16,536.41** March 2025; **€57,448.41** March 2026; €63,696.59 Oct 2026.

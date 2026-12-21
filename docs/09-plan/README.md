@@ -1,18 +1,18 @@
 # Plan
 
-Une tranche à la fois, fermée par une preuve. R4 peut avancer avec R5.
+One slice at a time, closed by a proof. R4 can move with R5.
 
-| Tranche | Livrable                  | Preuve                                     |
-| ------- | ------------------------- | ------------------------------------------ |
-| D0      | `docs/`                   | lecture sans `doc_rework/` ni `graphisme/` |
-| R0      | fondations, juges, marque | `make up`, healthz, oracle, favicon sombre |
-| R1      | comptes, tenant, JWT      | inscription → tenant `active`              |
-| R2      | Bronze                    | recette 1–4                                |
-| R3      | pack, brouillon, atelier  | brouillon = oracle 24 mois                 |
-| R4      | Stripe                    | oracle Stripe                              |
-| R5      | signature, identité, diff | recette 7, 8, 12                           |
-| R6      | lecture, explain, PDF     | 16 536,41 € mars 2025 cité                 |
-| R7      | assistant, PBIP, purge    | recette 9 et 10, eval 100 % règles         |
-| R8      | exploitation              | parcours atelier de bout en bout           |
+| Slice | Deliverable                | Proof                                          |
+| ----- | -------------------------- | ---------------------------------------------- |
+| D0    | `docs/`                    | readable without `doc_rework/` or `graphisme/` |
+| R0    | foundations, judges, brand | `make up`, healthz, oracle, dark favicon       |
+| R1    | accounts, tenant, JWT      | signup → tenant `active`                       |
+| R2    | Bronze                     | recipe 1–4                                     |
+| R3    | pack, draft, workshop      | draft = 24-month oracle                        |
+| R4    | Stripe                     | Stripe oracle                                  |
+| R5    | signature, identity, diff  | recipe 7, 8, 12                                |
+| R6    | read, explain, PDF         | €16,536.41 March 2025 cited                    |
+| R7    | assistant, PBIP, purge     | recipe 9 and 10, 100% rules eval               |
+| R8    | operations                 | end-to-end workshop journey                    |
 
-HubSpot, pack 1.1.0 en brouillon, mouvements, PDF serveur, seuils et écart Stripe expliqué sont déjà dans le dépôt. La recette live reste signée en 1.0.0. Les mouvements et le NRR n’apparaissent en lecture live qu’après une signature 1.1.0.
+HubSpot, pack 1.1.0 as a draft, movements, server PDF, thresholds, and the explained Stripe gap are already in the repository. The live recipe stays signed on 1.0.0. Movements and NRR appear in live reads only after a 1.1.0 signature.
