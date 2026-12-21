@@ -11,115 +11,115 @@
 
 # Semforge
 
-**Projet en cours de développement.** Semforge tourne en local, avec une recette de bout en bout. Ce n’est pas encore un produit fini, ni un déploiement client.
+**Still in development.** Semforge runs locally, with an end-to-end recipe. It is not a finished product, and it is not a client deployment.
 
-Semforge est une plateforme data. Elle sert quand plusieurs sources racontent la même activité, et que les chiffres ne concordent pas. La facturation dit une chose, la base produit une autre, le CRM encore une autre. Semforge relie ces sources, fixe une définition métier, et ne publie un indicateur qu’après signature.
+Semforge is a data platform. It is useful when several sources describe the same activity and the figures do not match. Billing says one thing, the product database says another, the CRM says a third. Semforge connects those sources, fixes a business definition, and publishes a metric only after it is signed.
 
-Aujourd’hui, la première activation est le pack revenus SaaS. Un éditeur branche Postgres, Stripe, HubSpot ou un CSV. Semforge calcule notamment le MRR selon des choix écrits. Le tableau de bord, le PDF, Power BI et l’assistant lisent ensuite la même version.
+The first activation today is the SaaS revenue pack. A publisher connects Postgres, Stripe, HubSpot, or a CSV. Semforge computes MRR from written choices. The dashboard, PDF, Power BI, and assistant then read the same version.
 
-## Ce que fait Semforge
+## What Semforge does
 
-1. **Connecter les sources.** Postgres, Stripe, HubSpot et CSV. HubSpot sert surtout à rapprocher les sociétés.
-2. **Relier les domaines métier.** Les données brutes sont copiées, puis transformées jusqu’à un modèle lisible.
-3. **Fixer le sens des chiffres.** Une ontologie métier décrit les concepts, les dimensions et les métriques. Les règles de calcul sont écrites, versionnées, puis signées.
-4. **Publier seulement après signature.** Un brouillon peut être comparé au chiffre déjà en ligne. Rien n’est publié sans cette signature.
-5. **Lire un chiffre cité.** Chaque montant indique sa définition, sa version, sa fraîcheur et sa qualité. On peut remonter jusqu’à la source.
+1. **Connect the sources.** Postgres, Stripe, HubSpot, and CSV. HubSpot is mainly used to match companies.
+2. **Link the business domains.** Raw data is copied, then transformed into a readable model.
+3. **Fix the meaning of the figures.** A business ontology describes concepts, dimensions, and metrics. Calculation rules are written, versioned, then signed.
+4. **Publish only after signature.** A draft can be compared with the figure already live. Nothing is published without that signature.
+5. **Read a cited figure.** Each amount states its definition, version, freshness, and quality. You can trace it back to the source.
 
-## Où se trouve l’IA
+## Where the AI sits
 
-L’assistant sert à poser une question en langage courant, par exemple le MRR d’un mois donné.
+The assistant is there to ask a question in ordinary language, for example the MRR for a given month.
 
-Le modèle de langage **ne calcule pas** le chiffre. Il comprend la question. Le code lit ensuite le montant déjà signé, et compose la réponse. Si le chiffre ne peut pas être cité avec sa définition, sa version et sa qualité, l’assistant s’arrête.
+The language model **does not calculate** the figure. It understands the question. The code then reads the signed amount and composes the answer. If the figure cannot be cited with its definition, version, and quality, the assistant stops.
 
-Un modèle local peut être branché. Un mode règles reste disponible, y compris pour les tests.
+A local model can be connected. A rules mode remains available, including for tests.
 
-## État actuel
+## Current state
 
-Ce dépôt montre une plateforme en construction :
+This repository shows a platform under construction:
 
-- le parcours sources → construction → signature → lecture fonctionne en atelier ;
-- la recette de référence reste signée en `saas_revenue` 1.0.0 ;
-- le pack 1.1.0 s’ouvre en brouillon ; mouvements et NRR n’apparaissent en lecture live qu’après une signature 1.1.0 ;
-- un seul pack est publié ;
-- il n’y a pas encore de MRR signé chez un vrai client.
+- the path from sources to build, signature, and read works in the workshop;
+- the reference recipe stays signed on `saas_revenue` 1.0.0;
+- pack 1.1.0 opens as a draft; movements and NRR appear in live reads only after a 1.1.0 signature;
+- one pack is published;
+- there is no signed MRR at a real client yet.
 
-Hors périmètre pour l’instant : LTV, CAC, SQL libre pour les lecteurs, facturation Semforge, autres packs métier.
+Out of scope for now: LTV, CAC, free SQL for readers, Semforge billing, other business packs.
 
 ## Stack
 
-| Couche      | Technologies                                                       |
-| ----------- | ------------------------------------------------------------------ |
-| Application | TanStack Start, React 19, tRPC, Prisma, Better Auth                |
-| Data plane  | Python 3.12, FastAPI, Parquet, dbt, DuckDB, Postgres, SeaweedFS    |
-| Sources     | Postgres, Stripe, HubSpot, CSV                                     |
-| Assistant   | Modèle local optionnel, mode règles, lecture des métriques signées |
+| Layer       | Technologies                                                    |
+| ----------- | --------------------------------------------------------------- |
+| Application | TanStack Start, React 19, tRPC, Prisma, Better Auth             |
+| Data plane  | Python 3.12, FastAPI, Parquet, dbt, DuckDB, Postgres, SeaweedFS |
+| Sources     | Postgres, Stripe, HubSpot, CSV                                  |
+| Assistant   | Optional local model, rules mode, reads of signed metrics       |
 
-## Démarrer en local
+## Run locally
 
-Prérequis : Docker, Node.js 22, Python 3.12, `uv`.
+Requirements: Docker, Node.js 22, Python 3.12, `uv`.
 
 ```bash
 make up
 npm run dev
 ```
 
-Ouvrir [http://localhost:3000](http://localhost:3000). Les identifiants d’atelier restent dans le seed local.
+Open [http://localhost:3000](http://localhost:3000). Workshop credentials stay in the local seed.
 
-La recette charge une entreprise fictive, construit, signe, puis vérifie le MRR contre un oracle calculé hors pipeline :
+The recipe loads a fictional company, builds, signs, then checks MRR against an oracle computed outside the pipeline:
 
 ```bash
 make recette
 ```
 
-Détail : [examples/editeur-saas](examples/editeur-saas/README.md).
+Details: [examples/editeur-saas](examples/editeur-saas/README.md).
 
-## Écrans
+## Screens
 
-Accueil, Sources, Packs, Domaines, Atelier, Catalogue, Suivi, Rapports, Assistant.
+Home, Sources, Packs, Domains, Workshop, Catalog, Tracking, Reports, Assistant.
 
-Un lecteur voit l’accueil, le catalogue, les rapports, l’assistant et le domaine signé. Les sources, les brouillons et l’atelier restent réservés à l’intégrateur, à l’admin et au owner.
+A reader sees Home, Catalog, Reports, Assistant, and the signed domain. Sources, drafts, and the workshop stay reserved for the integrator, admin, and owner.
 
-## Marque
+## Brand
 
 <p align="center">
-  <img src="public/icon-512.png" alt="Symbole Semforge" width="96">
+  <img src="public/icon-512.png" alt="Semforge symbol" width="96">
 </p>
 
-Le logo est un lockup : quatre barres, dont la dernière porte l’éclat, plus le mot Semforge. Les fichiers maîtres sont dans [`graphisme/`](graphisme/systeme.md).
+The logo is a lockup: four bars, the last one carrying the gradient, plus the word Semforge. Master files live in [`graphisme/`](graphisme/systeme.md).
 
-| Fichier                                                                              | Usage                                  |
-| ------------------------------------------------------------------------------------ | -------------------------------------- |
-| [`public/marque/lockup-couleur.svg`](public/marque/lockup-couleur.svg)               | Lockup sur fond clair                  |
-| [`public/marque/lockup-couleur-sombre.svg`](public/marque/lockup-couleur-sombre.svg) | Lockup sur fond sombre                 |
-| [`public/icon-512.png`](public/icon-512.png)                                         | Symbole, fond `#101013`                |
-| [`public/favicon.svg`](public/favicon.svg)                                           | Favicon                                |
-| [`graphisme/linkedin/banniere.png`](graphisme/linkedin/banniere.png)                 | Bannière                               |
-| [`graphisme/planches/usage.png`](graphisme/planches/usage.png)                       | Planche d’usage, fonds clair et sombre |
+| File                                                                                 | Use                                 |
+| ------------------------------------------------------------------------------------ | ----------------------------------- |
+| [`public/marque/lockup-couleur.svg`](public/marque/lockup-couleur.svg)               | Lockup on a light background        |
+| [`public/marque/lockup-couleur-sombre.svg`](public/marque/lockup-couleur-sombre.svg) | Lockup on a dark background         |
+| [`public/icon-512.png`](public/icon-512.png)                                         | Symbol, background `#101013`        |
+| [`public/favicon.svg`](public/favicon.svg)                                           | Favicon                             |
+| [`graphisme/linkedin/banniere.png`](graphisme/linkedin/banniere.png)                 | Banner                              |
+| [`graphisme/planches/usage.png`](graphisme/planches/usage.png)                       | Usage board, light and dark grounds |
 
 <p align="center">
-  <img src="graphisme/planches/usage.png" alt="Planche d’usage Semforge, fonds sombre et clair" width="100%">
+  <img src="graphisme/planches/usage.png" alt="Semforge usage board, dark and light backgrounds" width="100%">
 </p>
 
 ## Documentation
 
-| Document                                                               | Contenu                          |
-| ---------------------------------------------------------------------- | -------------------------------- |
-| [docs/README.md](docs/README.md)                                       | Promesse, pile, ordre de lecture |
-| [docs/structure-et-methodologie.md](docs/structure-et-methodologie.md) | Architecture et méthode          |
-| [docs/connecteur.md](docs/connecteur.md)                               | Contrat des connecteurs          |
-| [docs/pack.md](docs/pack.md)                                           | Format d’un pack métier          |
-| [examples/editeur-saas](examples/editeur-saas/README.md)               | Recette éditeur SaaS             |
+| Document                                                               | Content                       |
+| ---------------------------------------------------------------------- | ----------------------------- |
+| [docs/README.md](docs/README.md)                                       | Promise, stack, reading order |
+| [docs/structure-et-methodologie.md](docs/structure-et-methodologie.md) | Architecture and method       |
+| [docs/connecteur.md](docs/connecteur.md)                               | Connector contract            |
+| [docs/pack.md](docs/pack.md)                                           | Business pack format          |
+| [examples/editeur-saas](examples/editeur-saas/README.md)               | SaaS publisher recipe         |
 
-## Commandes
+## Commands
 
-| Commande            | Rôle                                             |
-| ------------------- | ------------------------------------------------ |
-| `make up`           | Démarre les services d’atelier                   |
-| `make recette`      | Va d’un tenant vide au MRR signé égal à l’oracle |
-| `npm run dev`       | Démarre l’application                            |
-| `npm run lint`      | Oxlint                                           |
-| `npm run typecheck` | Vérification des types                           |
+| Command             | Role                                                      |
+| ------------------- | --------------------------------------------------------- |
+| `make up`           | Start workshop services                                   |
+| `make recette`      | Go from an empty tenant to signed MRR equal to the oracle |
+| `npm run dev`       | Start the application                                     |
+| `npm run lint`      | Oxlint                                                    |
+| `npm run typecheck` | Type check                                                |
 
-## Licence
+## License
 
-Voir [LICENSE](./LICENSE). Le code est publié pour être lu. Tous droits réservés.
+See [LICENSE](./LICENSE). The code is published to be read. All rights reserved.
