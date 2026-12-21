@@ -1,3 +1,14 @@
+<p align="center">
+  <img src="graphisme/linkedin/banniere.png" alt="Semforge — Data products with semantics you own." width="100%">
+</p>
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="public/marque/lockup-couleur-sombre.svg">
+    <img src="public/marque/lockup-couleur.svg" alt="Semforge" width="220">
+  </picture>
+</p>
+
 # Semforge
 
 **Projet en cours de développement.** Semforge tourne en local, avec une recette de bout en bout. Ce n’est pas encore un produit fini, ni un déploiement client.
@@ -67,6 +78,27 @@ Détail : [examples/editeur-saas](examples/editeur-saas/README.md).
 Accueil, Sources, Packs, Domaines, Atelier, Catalogue, Suivi, Rapports, Assistant.
 
 Un lecteur voit l’accueil, le catalogue, les rapports, l’assistant et le domaine signé. Les sources, les brouillons et l’atelier restent réservés à l’intégrateur, à l’admin et au owner.
+
+## Marque
+
+<p align="center">
+  <img src="public/icon-512.png" alt="Symbole Semforge" width="96">
+</p>
+
+Le logo est un lockup : quatre barres, dont la dernière porte l’éclat, plus le mot Semforge. Les fichiers maîtres sont dans [`graphisme/`](graphisme/systeme.md).
+
+| Fichier                                                                              | Usage                                  |
+| ------------------------------------------------------------------------------------ | -------------------------------------- |
+| [`public/marque/lockup-couleur.svg`](public/marque/lockup-couleur.svg)               | Lockup sur fond clair                  |
+| [`public/marque/lockup-couleur-sombre.svg`](public/marque/lockup-couleur-sombre.svg) | Lockup sur fond sombre                 |
+| [`public/icon-512.png`](public/icon-512.png)                                         | Symbole, fond `#101013`                |
+| [`public/favicon.svg`](public/favicon.svg)                                           | Favicon                                |
+| [`graphisme/linkedin/banniere.png`](graphisme/linkedin/banniere.png)                 | Bannière                               |
+| [`graphisme/planches/usage.png`](graphisme/planches/usage.png)                       | Planche d’usage, fonds clair et sombre |
+
+<p align="center">
+  <img src="graphisme/planches/usage.png" alt="Planche d’usage Semforge, fonds sombre et clair" width="100%">
+</p>
 
 ## Documentation
 
