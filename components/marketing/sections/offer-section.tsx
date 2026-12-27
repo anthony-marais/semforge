@@ -10,8 +10,8 @@ const COPY: Localized<{
 	kicker: string;
 	title: string;
 	lead: string;
-	price: string;
-	detail: string;
+	ctaTitle: string;
+	ctaLead: string;
 	items: string[];
 	cta: string;
 	more: string;
@@ -19,32 +19,34 @@ const COPY: Localized<{
 	en: {
 		kicker: "Offer",
 		title: "SaaS pack first.",
-		lead: "The sold unit is an activated domain. SaaS pack first. Reference range, excluding tax. No free trial. Design partners get setup on us.",
-		price: "From €490 / month",
-		detail: "setup €1,500–3,000 · ~2 weeks",
+		lead: "The sold unit is an activated domain. The SaaS revenue pack is the first commercial domain. No free trial. Design partners get setup on us.",
+		ctaTitle: "Talk about your first domain.",
+		ctaLead:
+			"A 30-minute call is enough to see if the platform and a first signed figure fit.",
 		items: [
-			"Postgres, Stripe, HubSpot, or CSV",
+			"Postgres, MySQL, Stripe, HubSpot, CSV, or documents",
 			"Six definition choices signed by the CFO",
 			"Board report: dashboard, PDF, Power BI",
-			"Assistant with a proof folder",
+			"Assistant on the signed Ossie model",
 		],
-		cta: "Talk about your MRR",
-		more: "See the offer",
+		cta: "Talk about your project",
+		more: "How it works",
 	},
 	fr: {
 		kicker: "Offre",
 		title: "Le pack SaaS d’abord.",
-		lead: "L’unité vendue est un domaine activé. Le pack SaaS d’abord. Fourchette de référence, hors taxes. Pas d’essai gratuit. Mise en route offerte aux partenaires de conception.",
-		price: "Dès 490 € / mois",
-		detail: "mise en route 1 500–3 000 € · ~2 semaines",
+		lead: "L’unité vendue est un domaine activé. Le pack revenus SaaS est le premier domaine commercial. Pas d’essai gratuit. Mise en route offerte aux partenaires de conception.",
+		ctaTitle: "Parler de votre premier domaine.",
+		ctaLead:
+			"Un appel de 30 minutes suffit pour voir si la plateforme et un premier chiffre signé conviennent.",
 		items: [
-			"Postgres, Stripe, HubSpot ou CSV",
+			"Postgres, MySQL, Stripe, HubSpot, CSV ou documents",
 			"Six choix de définition signés par le DAF",
 			"Reporting board : tableau de bord, PDF, Power BI",
-			"Assistant avec dossier de preuve",
+			"Assistant sur le modèle Ossie signé",
 		],
-		cta: "Parler de votre MRR",
-		more: "Voir l’offre",
+		cta: "Parler de votre projet",
+		more: "Comment ça marche",
 	},
 };
 
@@ -64,10 +66,10 @@ export function OfferTeaser({ locale = "en" }: { locale?: MarketingLocale }) {
 				</div>
 				<div className="marketing-surface p-6 lg:col-span-7 lg:p-8">
 					<p className="font-display text-3xl text-marketing-fg">
-						{copy.price}
+						{copy.ctaTitle}
 					</p>
-					<p className="mt-2 font-mono text-xs text-marketing-fg-subtle">
-						{copy.detail}
+					<p className="mt-3 text-sm leading-6 text-marketing-fg-muted">
+						{copy.ctaLead}
 					</p>
 					<ul className="mt-6 space-y-3 text-sm leading-6 text-marketing-fg">
 						{copy.items.map((item) => (
@@ -82,7 +84,7 @@ export function OfferTeaser({ locale = "en" }: { locale?: MarketingLocale }) {
 							{copy.cta}
 						</Link>
 						<Link
-							href={localizeHref("/pricing", locale)}
+							href={localizeHref("/#path", locale)}
 							className="marketing-btn marketing-btn-ghost"
 						>
 							{copy.more}

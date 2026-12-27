@@ -1,0 +1,25 @@
+version: 1.0.0
+name: ops_health
+description: Minimal event count pack.
+ai_context:
+  instructions: Answer only with signed metrics. Never invent a figure.
+datasets:
+  - name: fact_event_month
+    source: fact_event_month
+    primary_key: [month]
+    description: Event counts by month.
+    fields:
+      - name: month
+        datatype: date
+        expression: { dialect: ANSI_SQL, sql: month }
+      - name: event_count
+        datatype: integer
+        expression: { dialect: ANSI_SQL, sql: event_count }
+metrics:
+  - name: event_count
+    description: Number of events in the month.
+    datatype: integer
+    expression: { dialect: ANSI_SQL, sql: SUM(event_count) }
+    custom_extensions:
+      - vendor_name: Semforge
+        data: '{"format":"integer","unit":"events","time_dimension":"fact_event_month.month","time_aggregation":"sum","dimensions":[],"label":{"en":"Event count","fr":"Nombre d evenements"}}'

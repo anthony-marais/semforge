@@ -97,6 +97,76 @@ def test_foreign_tenant_cannot_read_connection():
     assert stolen.status_code == 404
 
 
+def test_foreign_tenant_cannot_read_run_logs():
+    admin_a = _token("tattack00001", "admin")
+    admin_b = _token("tattack00002", "admin")
+    _call("POST", "/v1/tenant", admin_a)
+    _call("POST", "/v1/tenant", admin_b)
+    created = _call(
+        "POST",
+        "/v1/connections",
+        admin_a,
+        json={"connector": "csv", "name": f"logs-{uuid.uuid4().hex[:6]}", "config": {}},
+    )
+    assert created.status_code == 201
+    connection_id = created.json()["id"]
+    _call(
+        "POST",
+        "/v1/runs",
+        admin_a,
+        json={"kind": "load", "connection_id": connection_id},
+    )
+    runs = _call("GET", "/v1/runs", admin_a)
+    assert runs.status_code == 200
+    items = runs.json()
+    assert items
+    run_id = items[0]["id"]
+    stolen = _call("GET", f"/v1/runs/{run_id}/logs", admin_b)
+    assert stolen.status_code == 404
+    own = _call("GET", f"/v1/runs/{run_id}/logs", admin_a)
+    assert own.status_code == 200
+
+
+def test_live_build_without_signature_is_refused():
+    token = _token("tattack00001", "admin")
+    _call("POST", "/v1/tenant", token)
+    response = _call(
+        "POST",
+        "/v1/runs",
+        token,
+        json={"kind": "build", "domain": "saas_revenue", "target": "live"},
+    )
+    assert response.status_code == 400
+    assert response.json()["code"] == "VALIDATION_FAILED"
+
+
+def test_reports_and_pbip_require_token():
+    reports = _call("GET", "/v1/reports", None)
+    assert reports.status_code == 401
+    pbip = _call("GET", "/v1/exports/pbip", None)
+    assert pbip.status_code == 401
+
+
+def test_foreign_tenant_reports_are_empty_without_signature():
+    admin_a = _token("tattack00001", "admin")
+    admin_b = _token("tattack00002", "admin")
+    _call("POST", "/v1/tenant", admin_a)
+    _call("POST", "/v1/tenant", admin_b)
+    listed = _call("GET", "/v1/reports", admin_b)
+    assert listed.status_code == 200
+    assert listed.json() == []
+
+
+def test_reader_cannot_read_ontology_draft():
+    admin = _token("tattack00001", "admin")
+    reader = _token("tattack00001", "reader")
+    _call("POST", "/v1/tenant", admin)
+    denied = _call("GET", "/v1/ontology", reader)
+    assert denied.status_code == 403
+    allowed = _call("GET", "/v1/ontology", admin)
+    assert allowed.status_code == 200
+
+
 def test_impersonation_cannot_sign():
     token = _token("tattack00001", "admin", act="support-user")
     response = _call(

@@ -330,6 +330,20 @@ export const semforgeRouter = createTRPCRouter({
 	proposals: protectedOrganizationProcedure.query(({ ctx }) =>
 		withPlane(ctx, (plane) => plane.request("GET", "/v1/domains/proposals")),
 	),
+	ontology: protectedOrganizationProcedure.query(({ ctx }) => {
+		if (!canIntegrate(ctx.membership.role)) {
+			throw new TRPCError({ code: "FORBIDDEN" });
+		}
+		return withPlane(ctx, (plane) => plane.request("GET", "/v1/ontology"));
+	}),
+	proposeOntology: protectedOrganizationProcedure.mutation(({ ctx }) => {
+		if (!canIntegrate(ctx.membership.role)) {
+			throw new TRPCError({ code: "FORBIDDEN" });
+		}
+		return withPlane(ctx, (plane) =>
+			plane.request("POST", "/v1/ontology/runs", {}),
+		);
+	}),
 	domains: protectedOrganizationProcedure.query(({ ctx }) =>
 		withPlane(ctx, (plane) => plane.request("GET", "/v1/domains")),
 	),
@@ -540,21 +554,28 @@ export const semforgeRouter = createTRPCRouter({
 				}),
 			);
 		}),
-	exportPbip: protectedOrganizationProcedure.mutation(({ ctx }) => {
-		if (!canIntegrate(ctx.membership.role)) {
-			throw new TRPCError({ code: "FORBIDDEN" });
-		}
-		if (ctx.session.impersonatedBy) {
-			throw new TRPCError({
-				code: "FORBIDDEN",
-				message: "Forbidden under impersonation",
+	exportPbip: protectedOrganizationProcedure
+		.input(z.object({ domain: z.string().optional() }).optional())
+		.mutation(({ ctx, input }) => {
+			if (!canIntegrate(ctx.membership.role)) {
+				throw new TRPCError({ code: "FORBIDDEN" });
+			}
+			if (ctx.session.impersonatedBy) {
+				throw new TRPCError({
+					code: "FORBIDDEN",
+					message: "Forbidden under impersonation",
+				});
+			}
+			const domain = input?.domain;
+			const query = domain ? `?domain=${encodeURIComponent(domain)}` : "";
+			return withPlane(ctx, async (plane) => {
+				const zip = await plane.request<ArrayBuffer>(
+					"GET",
+					`/v1/exports/pbip${query}`,
+				);
+				return { zipBase64: Buffer.from(zip).toString("base64") };
 			});
-		}
-		return withPlane(ctx, async (plane) => {
-			const zip = await plane.request<ArrayBuffer>("GET", "/v1/exports/pbip");
-			return { zipBase64: Buffer.from(zip).toString("base64") };
-		});
-	}),
+		}),
 	sign: protectedOrganizationProcedure
 		.input(z.object({ domain: z.string(), contentHash: z.string() }))
 		.mutation(({ ctx, input }) => {
@@ -602,6 +623,7 @@ export const semforgeRouter = createTRPCRouter({
 		.input(
 			z.object({
 				metric: z.string(),
+				domain: z.string().optional(),
 				period: z.object({ from: z.string(), to: z.string() }),
 				target: z.enum(["draft", "live"]).default("live"),
 				group_by: z.array(z.string()).optional(),
@@ -618,6 +640,7 @@ export const semforgeRouter = createTRPCRouter({
 		.input(
 			z.object({
 				metric: z.string(),
+				domain: z.string().optional(),
 				period: z.object({ from: z.string(), to: z.string() }),
 				target: z.enum(["draft", "live"]).default("live"),
 				plan: z.string().optional(),
@@ -643,6 +666,7 @@ export const semforgeRouter = createTRPCRouter({
 		.input(
 			z.object({
 				metric: z.string(),
+				domain: z.string().optional(),
 				period: z.object({ from: z.string(), to: z.string() }),
 			}),
 		)
@@ -651,9 +675,14 @@ export const semforgeRouter = createTRPCRouter({
 				plane.request("POST", "/v1/metrics/reconcile", input),
 			),
 		),
+	reports: protectedOrganizationProcedure.query(({ ctx }) =>
+		withPlane(ctx, (plane) => plane.request("GET", "/v1/reports")),
+	),
 	report: protectedOrganizationProcedure
 		.input(
 			z.object({
+				reportId: z.string().optional(),
+				domain: z.string().optional(),
 				period: z.object({ from: z.string(), to: z.string() }),
 				target: z.enum(["draft", "live"]).default("live"),
 				plan: z.string().optional(),
@@ -662,7 +691,11 @@ export const semforgeRouter = createTRPCRouter({
 		)
 		.query(({ ctx, input }) =>
 			withPlane(ctx, (plane) =>
-				plane.request("POST", "/v1/reports/signed_mrr/data", input),
+				plane.request(
+					"POST",
+					`/v1/reports/${input.reportId ?? "signed_mrr"}/data`,
+					input,
+				),
 			),
 		),
 	ask: protectedOrganizationProcedure

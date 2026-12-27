@@ -7,6 +7,7 @@ import { MetricFigure } from "@/components/semforge/metric-figure";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { useActiveDomain } from "@/hooks/use-active-domain";
 import {
 	formatParisDate,
 	textValue,
@@ -127,10 +128,11 @@ function ProofDossier({
 }
 
 export function AssistantPanel() {
-	const pack = trpc.semforge.pack.useQuery({ id: "saas_revenue" });
+	const domain = useActiveDomain();
+	const pack = trpc.semforge.pack.useQuery({ id: domain });
 	const metrics = trpc.semforge.metrics.useQuery(undefined, { retry: false });
 	const definition = trpc.semforge.definition.useQuery(
-		{ domain: "saas_revenue" },
+		{ domain },
 		{ retry: false },
 	);
 	const signedDefinition = (

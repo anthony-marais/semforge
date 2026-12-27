@@ -5,22 +5,45 @@ const COPY: Localized<{
 	saas: string;
 	saasItems: readonly string[];
 	door: string;
+	doorBody: string;
 	plane: string;
 	planeItems: readonly string[];
 }> = {
 	en: {
 		saas: "SaaS · control plane",
-		saasItems: ["Accounts", "Roles", "Audit", "No customer row"],
+		saasItems: [
+			"Accounts and roles",
+			"Audit of activation and signature",
+			"Dashboard, PDF, assistant",
+			"No customer row stored",
+		],
 		door: "One JWT door",
+		doorBody: "query_metric · signed Ossie · citation required",
 		plane: "Data plane",
-		planeItems: ["Sources", "Secrets", "Bronze", "Gold"],
+		planeItems: [
+			"Postgres, MySQL, Stripe, HubSpot, CSV, documents",
+			"Secrets and extracts",
+			"dbt medallion · Bronze, Silver, Gold",
+			"Signed Ossie · RAG on documents only",
+		],
 	},
 	fr: {
 		saas: "SaaS · control plane",
-		saasItems: ["Comptes", "Rôles", "Audit", "Aucune ligne client"],
+		saasItems: [
+			"Comptes et rôles",
+			"Audit de l’activation et de la signature",
+			"Tableau de bord, PDF, assistant",
+			"Aucune ligne client stockée",
+		],
 		door: "Une porte JWT",
+		doorBody: "query_metric · Ossie signé · citation obligatoire",
 		plane: "Data plane",
-		planeItems: ["Sources", "Secrets", "Bronze", "Gold"],
+		planeItems: [
+			"Postgres, MySQL, Stripe, HubSpot, CSV, documents",
+			"Secrets et extraits",
+			"Médaillon dbt · Bronze, Silver, Gold",
+			"Ossie signé · RAG sur les documents seulement",
+		],
 	},
 };
 
@@ -31,9 +54,12 @@ export function TwoPlanes({ locale = "en" }: { locale?: MarketingLocale }) {
 		<Figure>
 			<div className="grid lg:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]">
 				<PlaneCard title={copy.saas} items={copy.saasItems} />
-				<div className="flex items-center justify-center border-y border-marketing-border px-4 py-3 lg:border-x lg:border-y-0">
+				<div className="flex flex-col items-center justify-center gap-2 border-y border-marketing-border px-4 py-4 lg:border-x lg:border-y-0">
 					<p className="font-mono text-xs tracking-[0.12em] text-marketing-signal uppercase">
 						{copy.door}
+					</p>
+					<p className="max-w-[12rem] text-center text-xs leading-5 text-marketing-fg-muted">
+						{copy.doorBody}
 					</p>
 				</div>
 				<PlaneCard title={copy.plane} items={copy.planeItems} />

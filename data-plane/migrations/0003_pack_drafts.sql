@@ -9,6 +9,12 @@ CREATE TABLE IF NOT EXISTS plane.pack_drafts (
 );
 
 GRANT SELECT, INSERT, UPDATE, DELETE ON plane.pack_drafts TO plane_api, plane_worker;
+DO $$
+BEGIN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'plane_runtime') THEN
+    GRANT SELECT, INSERT, UPDATE, DELETE ON plane.pack_drafts TO plane_runtime;
+  END IF;
+END$$;
 GRANT SELECT ON plane.pack_drafts TO plane_backup;
 
 INSERT INTO plane.schema_migrations(version) VALUES ('0003_pack_drafts') ON CONFLICT DO NOTHING;

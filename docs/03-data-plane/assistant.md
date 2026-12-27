@@ -1,7 +1,9 @@
 # Assistant
 
-Question → catalogue des métriques signées → intention (modèle local ou règles) → validation → outils → gabarit.
+Question → catalogue Ossie signé (`ai_context`, synonymes, dimensions) → intention (modèle si `ASSISTANT_MODEL_URL`, sinon règles) → `query_metric` → gabarit cité.
 
-La réponse porte `{text, intent, citations, refused, dossier}` où `dossier` contient définition, contrôles et citations.
+Le modèle ne voit que le catalogue signé. Il ne voit pas le Bronze. Le code lit le chiffre. Citation obligatoire.
 
-Mode règles obligatoire. `make eval-assistant` à 100 % sur les questions principales.
+La réponse porte `{text, intent, citations, refused, dossier, mode}`.
+
+Mode règles obligatoire en CI. `make eval-assistant` à 100 % sur les questions principales. `/api/ai/chat` hérité répond 410.

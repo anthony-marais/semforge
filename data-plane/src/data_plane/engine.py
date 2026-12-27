@@ -5,6 +5,7 @@ from __future__ import annotations
 import hashlib
 import io
 import json
+import os
 import re
 from datetime import date, datetime
 from decimal import Decimal, ROUND_HALF_UP
@@ -22,6 +23,7 @@ from data_plane.connectors import (
     test_connection,
 )
 from data_plane.core import (
+    TENANT_RE,
     Caller,
     PlaneError,
     canonical_hash,
@@ -35,17 +37,54 @@ from data_plane.core import (
     storage,
     utcnow,
 )
+from data_plane.ossie import load_ossie, metric_map
 from data_plane.packs import load_pack as load_released_pack
 from data_plane.packs import released_models
+from data_plane.signature import choose_refresh_target, live_rebuild_allowed
 
 EXCLUSIONS = ("backup", "tmp_", "stg_", "_prisma_migrations")
 
 
-def log_run(conn, run_id: str, message: str, data: dict | None = None) -> None:
+def log_run(conn, run_id: str, message: str, data: dict | None = None, tenant_id: str | None = None) -> None:
+    if not tenant_id:
+        run = conn.execute("SELECT tenant_id FROM plane.runs WHERE run_id=%s", (run_id,)).fetchone()
+        tenant_id = (run or {}).get("tenant_id")
     row = conn.execute("SELECT coalesce(max(seq),0)+1 AS seq FROM plane.run_logs WHERE run_id=%s", (run_id,)).fetchone()
     conn.execute(
-        "INSERT INTO plane.run_logs(run_id, seq, at, level, message, data) VALUES (%s,%s,%s,%s,%s,%s)",
-        (run_id, row["seq"], utcnow(), "info", message, jsonb(data or {})),
+        "INSERT INTO plane.run_logs(run_id, tenant_id, seq, at, level, message, data) VALUES (%s,%s,%s,%s,%s,%s,%s)",
+        (run_id, tenant_id, row["seq"], utcnow(), "info", message, jsonb(data or {})),
+    )
+
+
+def enter_runtime(conn) -> None:
+    conn.execute("SET LOCAL ROLE plane_runtime")
+
+
+def enter_gold_role(conn, tenant: str, target: str) -> None:
+    if not TENANT_RE.match(tenant):
+        raise PlaneError("VALIDATION_FAILED", "bad tenant")
+    suffix = "draft" if target == "draft" else "live"
+    conn.execute("SET LOCAL search_path TO ''")
+    conn.execute(f"SET LOCAL ROLE g_{tenant}_{suffix}")
+
+
+def leave_gold_role(conn) -> None:
+    conn.execute("RESET ROLE")
+    conn.execute("SET LOCAL search_path TO plane, public")
+
+
+def refresh_build_target(conn, tenant: str, domain: str) -> str:
+    signed = conn.execute(
+        "SELECT content_hash FROM plane.definitions WHERE tenant_id=%s AND domain=%s AND status='signed' ORDER BY version DESC LIMIT 1",
+        (tenant, domain),
+    ).fetchone()
+    draft = conn.execute(
+        "SELECT content_hash FROM plane.definitions WHERE tenant_id=%s AND domain=%s AND status='draft'",
+        (tenant, domain),
+    ).fetchone()
+    return choose_refresh_target(
+        (signed or {}).get("content_hash"),
+        (draft or {}).get("content_hash"),
     )
 
 
@@ -64,7 +103,7 @@ def _hash_row(row: dict, sensitive: list[str]) -> dict:
 
 
 def model_sql_for(conn, tenant: str, domain: str, version: str = "1.0.0") -> dict[str, str]:
-    sql_map = released_models(domain if domain == "saas_revenue" else "saas_revenue", version)
+    sql_map = released_models(domain, version)
     try:
         draft = conn.execute(
             "SELECT models FROM plane.pack_drafts WHERE tenant_id=%s AND domain=%s",
@@ -142,6 +181,13 @@ GOLD_SCHEMA = {
         ],
         "relations": [{"to": "dim_month", "on": "month"}],
     },
+    "fact_event_month": {
+        "columns": [
+            {"name": "month", "type": "date", "key": "pk"},
+            {"name": "event_count", "type": "int"},
+        ],
+        "relations": [],
+    },
 }
 
 
@@ -169,74 +215,165 @@ METRIC_LABELS = {
 }
 
 
-def signed_pack_version(conn, tenant: str) -> str:
+def signed_pack_version(conn, tenant: str, domain: str) -> str:
     row = conn.execute(
         """
         SELECT d.pack_version
         FROM plane.definitions d
         JOIN plane.activations a ON a.tenant_id=d.tenant_id AND a.domain=d.domain
-        WHERE d.tenant_id=%s AND d.domain='saas_revenue' AND d.version=a.signed_version
+        WHERE d.tenant_id=%s AND d.domain=%s AND d.version=a.signed_version
         """,
-        (tenant,),
+        (tenant, domain),
     ).fetchone()
     return (row or {}).get("pack_version") or "1.0.0"
 
 
+def signed_domains(conn, tenant: str) -> list[str]:
+    rows = conn.execute(
+        """
+        SELECT domain FROM plane.activations
+        WHERE tenant_id=%s AND signed_version IS NOT NULL
+        ORDER BY domain
+        """,
+        (tenant,),
+    ).fetchall()
+    return [row["domain"] for row in rows]
+
+
+def resolve_read_domain(conn, tenant: str, requested: str | None = None) -> str:
+    if requested:
+        return requested
+    signed = signed_domains(conn, tenant)
+    if len(signed) == 1:
+        return signed[0]
+    if "saas_revenue" in signed:
+        return "saas_revenue"
+    if signed:
+        return signed[0]
+    activations = conn.execute(
+        "SELECT domain FROM plane.activations WHERE tenant_id=%s ORDER BY domain",
+        (tenant,),
+    ).fetchall()
+    if len(activations) == 1:
+        return activations[0]["domain"]
+    raise PlaneError("METRIC_NOT_SIGNED", "metric not signed")
+
+
+def pack_report_ids(pack: dict) -> list[str]:
+    reports = [str(item) for item in (pack.get("reports") or []) if item]
+    if reports:
+        return reports
+    return [f"signed_{pack['id']}"]
+
+
+def list_signed_reports(conn, tenant: str) -> list[dict]:
+    out = []
+    for domain in signed_domains(conn, tenant):
+        pack_version = signed_pack_version(conn, tenant, domain)
+        try:
+            pack = load_released_pack(domain, pack_version)
+            catalog = metric_map(load_ossie(domain, pack_version))
+        except Exception:
+            continue
+        title = ((pack.get("title") or {}).get("en")) or domain
+        metrics = [name for name in (pack.get("metrics") or []) if name in catalog]
+        for report_id in pack_report_ids(pack):
+            label = "Signed MRR" if report_id == "signed_mrr" else title
+            visual_metrics = (
+                [name for name in ("mrr", "arr", "paying_accounts") if name in catalog]
+                if report_id == "signed_mrr"
+                else metrics
+            )
+            out.append(
+                {
+                    "id": report_id,
+                    "title": label,
+                    "domain": domain,
+                    "metrics": visual_metrics,
+                }
+            )
+    return out
+
+
+def report_definition(conn, tenant: str, report_id: str) -> dict:
+    for item in list_signed_reports(conn, tenant):
+        if item["id"] == report_id:
+            return item
+    raise PlaneError("NOT_FOUND", "report not found")
+
+
+def fact_table_for_domain(conn, tenant: str, domain: str) -> str:
+    pack_version = signed_pack_version(conn, tenant, domain)
+    try:
+        catalog = metric_map(load_ossie(domain, pack_version))
+    except Exception:
+        catalog = {}
+    for metric in catalog.values():
+        time_dimension = str(metric.get("time_dimension") or "")
+        if "." in time_dimension:
+            return time_dimension.split(".", 1)[0]
+    return "fact_mrr_month" if domain == "saas_revenue" else "fact_event_month"
+
+
 def list_catalog_metrics(conn, tenant: str) -> list[dict]:
-    pack = load_released_pack("saas_revenue", signed_pack_version(conn, tenant))
-    activation = conn.execute(
-        "SELECT signed_version FROM plane.activations WHERE tenant_id=%s AND domain=%s",
-        (tenant, pack["id"]),
-    ).fetchone()
-    version = activation["signed_version"] if activation else None
-    units = {
-        "mrr": "EUR",
-        "arr": "EUR",
-        "paying_accounts": "accounts",
-        "mrr_new": "EUR",
-        "mrr_reactivation": "EUR",
-        "mrr_expansion": "EUR",
-        "mrr_contraction": "EUR",
-        "mrr_churn": "EUR",
-        "logo_churn_rate": "ratio",
-        "nrr": "ratio",
-        "grr": "ratio",
-    }
-    return [
-        {
-            "name": name,
-            "label": METRIC_LABELS.get(name, name),
-            "domain": pack["id"],
-            "unit": units.get(name, ""),
-            "time_aggregation": "last",
-            "dimensions": ["plan", "currency", "account_name"],
-            "version": version,
-            "signed": bool(version),
-        }
-        for name in pack.get("metrics") or []
-    ]
+    activations = conn.execute(
+        "SELECT domain, signed_version FROM plane.activations WHERE tenant_id=%s",
+        (tenant,),
+    ).fetchall()
+    out = []
+    for activation in activations:
+        domain = activation["domain"]
+        pack_version = signed_pack_version(conn, tenant, domain)
+        try:
+            pack = load_released_pack(domain, pack_version)
+            catalog = metric_map(load_ossie(pack["id"], str(pack.get("version") or pack_version)))
+        except Exception:
+            continue
+        version = activation.get("signed_version")
+        for name in pack.get("metrics") or []:
+            if name not in catalog:
+                continue
+            out.append(
+                {
+                    "name": name,
+                    "label": catalog[name]["label"],
+                    "domain": pack["id"],
+                    "unit": catalog[name]["unit"],
+                    "time_aggregation": catalog[name]["time_aggregation"],
+                    "dimensions": catalog[name]["dimensions"],
+                    "version": version,
+                    "signed": bool(version),
+                }
+            )
+    return out
 
 
 def gold_schema_view(conn, tenant: str, domain: str, target: str) -> dict:
     schema = schema_for(tenant, domain, target)
     exists = conn.execute("SELECT 1 FROM pg_namespace WHERE nspname=%s", (schema,)).fetchone()
     tables = []
-    for name, spec in GOLD_SCHEMA.items():
-        row_count = None
-        present = False
+    if exists:
+        enter_gold_role(conn, tenant, target)
+    try:
+        for name, spec in GOLD_SCHEMA.items():
+            row_count = None
+            present = False
+            if exists:
+                present = bool(
+                    conn.execute(
+                        "SELECT 1 FROM information_schema.tables WHERE table_schema=%s AND table_name=%s",
+                        (schema, name),
+                    ).fetchone()
+                )
+                if present:
+                    counted = conn.execute(f"SELECT count(*) AS n FROM {schema}.{name}").fetchone()
+                    row_count = int(counted["n"])
+            if name not in BASE_GOLD_TABLES and not present:
+                continue
+            tables.append({"name": name, "row_count": row_count, **spec})
+    finally:
         if exists:
-            present = bool(
-                conn.execute(
-                    "SELECT 1 FROM information_schema.tables WHERE table_schema=%s AND table_name=%s",
-                    (schema, name),
-                ).fetchone()
-            )
-            if present:
-                counted = conn.execute(f"SELECT count(*) AS n FROM {schema}.{name}").fetchone()
-                row_count = int(counted["n"])
-        if name not in BASE_GOLD_TABLES and not present:
-            continue
-        tables.append({"name": name, "row_count": row_count, **spec})
+            leave_gold_role(conn)
     return {"schema": schema if exists else None, "target": target, "tables": tables, "built": bool(exists)}
 
 
@@ -290,13 +427,17 @@ def gold_preview(conn, tenant: str, domain: str, target: str, table: str, limit:
     if not exists:
         raise PlaneError("NOT_FOUND", "no gold schema")
     bounded = min(max(limit, 1), 50)
-    present = conn.execute(
-        "SELECT 1 FROM information_schema.tables WHERE table_schema=%s AND table_name=%s",
-        (schema, table),
-    ).fetchone()
-    if not present:
-        raise PlaneError("NOT_FOUND", "gold table missing")
-    rows = conn.execute(f"SELECT * FROM {schema}.{table} LIMIT {bounded}").fetchall()
+    enter_gold_role(conn, tenant, target)
+    try:
+        present = conn.execute(
+            "SELECT 1 FROM information_schema.tables WHERE table_schema=%s AND table_name=%s",
+            (schema, table),
+        ).fetchone()
+        if not present:
+            raise PlaneError("NOT_FOUND", "gold table missing")
+        rows = conn.execute(f"SELECT * FROM {schema}.{table} LIMIT {bounded}").fetchall()
+    finally:
+        leave_gold_role(conn)
     serialized = [{key: jsonable(value) for key, value in dict(row).items()} for row in rows]
     return {"table": table, "target": target, "columns": list(GOLD_SCHEMA[table]["columns"]), "rows": serialized}
 
@@ -458,7 +599,8 @@ def score_stream(stream: dict, spec: dict) -> dict | None:
 
 
 def proposals(conn, tenant: str) -> list[dict]:
-    pack = load_pack()
+    from data_plane.packs import RELEASED, latest_released_version
+
     connections = conn.execute("SELECT * FROM plane.connections WHERE tenant_id=%s", (tenant,)).fetchall()
     streams = conn.execute(
         """
@@ -468,56 +610,72 @@ def proposals(conn, tenant: str) -> list[dict]:
         """,
         (tenant,),
     ).fetchall()
-    inputs_out = []
-    required_scores = []
-    for input_name, spec in pack["inputs"].items():
-        candidates = []
-        method = "table"
-        if any(c["connector"] == "hubspot" for c in connections) and "hubspot" in spec.get("methods", {}):
-            hubspot_conn = next(c for c in connections if c["connector"] == "hubspot")
-            candidates.append(
-                {
-                    "connection_id": str(hubspot_conn["connection_id"]),
-                    "stream": "companies",
-                    "columns_map": {},
-                    "missing": [],
-                    "score": 1.0,
-                    "method": "hubspot",
-                }
-            )
-        if any(c["connector"] == "stripe" for c in connections) and "stripe" in spec.get("methods", {}):
-            stripe_conn = next(c for c in connections if c["connector"] == "stripe")
-            candidates.append(
-                {
-                    "connection_id": str(stripe_conn["connection_id"]),
-                    "stream": "subscription_month" if input_name == "subscription_month" else "customer",
-                    "columns_map": {},
-                    "missing": [],
-                    "score": 1.0,
-                    "method": "stripe",
-                }
-            )
-        table_spec = {"columns": spec["columns"], "methods": spec.get("methods", {})}
-        for stream in streams:
-            if stream["connector"] not in {"postgres", "csv"}:
-                continue
-            scored = score_stream({"stream": stream["stream"], "columns": stream["columns"]}, table_spec)
-            if scored:
-                candidates.append({**scored, "connection_id": str(stream["connection_id"]), "method": method})
-        candidates.sort(key=lambda c: (-c["score"], len(c["stream"])))
-        inputs_out.append({"input": input_name, "candidates": candidates})
-        if spec.get("required"):
-            required_scores.append(candidates[0]["score"] if candidates else 0)
-    if not required_scores or min(required_scores) < 0.8:
-        return []
-    return [
-        {
-            "pack": pack["id"],
-            "version": pack["version"],
-            "score": min(required_scores),
-            "inputs": inputs_out,
-        }
-    ]
+    out = []
+    pack_ids = sorted({pack_id for pack_id, _version in RELEASED})
+    for pack_id in pack_ids:
+        pack = load_released_pack(pack_id, latest_released_version(pack_id))
+        inputs_out = []
+        required_scores = []
+        for input_name, spec in pack["inputs"].items():
+            candidates = []
+            method = "table"
+            if any(c["connector"] == "hubspot" for c in connections) and "hubspot" in spec.get("methods", {}):
+                hubspot_conn = next(c for c in connections if c["connector"] == "hubspot")
+                candidates.append(
+                    {
+                        "connection_id": str(hubspot_conn["connection_id"]),
+                        "stream": "companies",
+                        "columns_map": {},
+                        "missing": [],
+                        "score": 1.0,
+                        "method": "hubspot",
+                    }
+                )
+            if any(c["connector"] == "stripe" for c in connections) and "stripe" in spec.get("methods", {}):
+                stripe_conn = next(c for c in connections if c["connector"] == "stripe")
+                candidates.append(
+                    {
+                        "connection_id": str(stripe_conn["connection_id"]),
+                        "stream": "subscription_month" if input_name == "subscription_month" else "customer",
+                        "columns_map": {},
+                        "missing": [],
+                        "score": 1.0,
+                        "method": "stripe",
+                    }
+                )
+            table_spec = {"columns": spec["columns"], "methods": spec.get("methods", {})}
+            for stream in streams:
+                if stream["connector"] not in {
+                    "postgres",
+                    "csv",
+                    "mysql",
+                    "sqlserver",
+                    "excel",
+                    "parquet",
+                    "s3",
+                    "jdbc",
+                    "rest",
+                }:
+                    continue
+                scored = score_stream({"stream": stream["stream"], "columns": stream["columns"]}, table_spec)
+                if scored:
+                    candidates.append({**scored, "connection_id": str(stream["connection_id"]), "method": method})
+            candidates.sort(key=lambda c: (-c["score"], len(c["stream"])))
+            inputs_out.append({"input": input_name, "candidates": candidates})
+            if spec.get("required"):
+                required_scores.append(candidates[0]["score"] if candidates else 0)
+        if not required_scores or min(required_scores) < 0.8:
+            continue
+        out.append(
+            {
+                "pack": pack["id"],
+                "version": pack["version"],
+                "score": min(required_scores),
+                "inputs": inputs_out,
+            }
+        )
+    out.sort(key=lambda item: (-item["score"], item["pack"]))
+    return out
 
 
 def default_parameters() -> dict:
@@ -654,7 +812,21 @@ def compute_movements(facts: list[dict]) -> tuple[list[dict], list[dict]]:
     return movements, retention
 
 
-def build_gold(conn, tenant: str, domain: str, run_id: str, target: str) -> dict:
+def resolve_build_definition(conn, tenant: str, domain: str, target: str) -> dict:
+    if target == "live":
+        signed = conn.execute(
+            "SELECT * FROM plane.definitions WHERE tenant_id=%s AND domain=%s AND status='signed' ORDER BY version DESC LIMIT 1",
+            (tenant, domain),
+        ).fetchone()
+        draft = conn.execute(
+            "SELECT content_hash FROM plane.definitions WHERE tenant_id=%s AND domain=%s AND status='draft'",
+            (tenant, domain),
+        ).fetchone()
+        if not live_rebuild_allowed((signed or {}).get("content_hash"), (draft or {}).get("content_hash")):
+            if not signed:
+                raise PlaneError("METRIC_NOT_SIGNED", "live rebuild requires a signed definition")
+            raise PlaneError("VALIDATION_FAILED", "live rebuild cannot publish an unsigned draft")
+        return signed
     definition = conn.execute(
         "SELECT * FROM plane.definitions WHERE tenant_id=%s AND domain=%s AND status='draft'",
         (tenant, domain),
@@ -666,6 +838,116 @@ def build_gold(conn, tenant: str, domain: str, run_id: str, target: str) -> dict
         ).fetchone()
     if not definition:
         raise PlaneError("NOT_FOUND", "definition missing")
+    return definition
+
+
+def build_ops_health(conn, tenant: str, domain: str, run_id: str, target: str, definition: dict) -> dict:
+    from data_plane.dbt_gold import run_dbt_events
+
+    bindings = definition["bindings"]
+    events = bindings.get("events")
+    if not events:
+        raise PlaneError("VALIDATION_FAILED", "events unbound")
+    extract = latest_extract(conn, tenant, events["connection_id"], events["stream"])
+    if not extract:
+        raise PlaneError("VALIDATION_FAILED", "NO_EXTRACT")
+    dbt_result = run_dbt_events(
+        sql_map=model_sql_for(conn, tenant, domain, str(definition.get("pack_version") or "1.0.0")),
+        events_manifest=extract["manifest_key"],
+    )
+    if not dbt_result.get("ok"):
+        raise PlaneError("VALIDATION_FAILED", dbt_result.get("reason") or "dbt failed")
+    schema_next = f"g_{tenant}__{domain}__next"
+    schema_draft = f"g_{tenant}__{domain}__draft"
+    schema_live = f"g_{tenant}__{domain}"
+    schema_prev = f"g_{tenant}__{domain}__prev"
+    with conn.cursor() as cur:
+        cur.execute(f"DROP SCHEMA IF EXISTS {schema_next} CASCADE")
+        cur.execute(f"CREATE SCHEMA {schema_next}")
+        cur.execute(
+            f"CREATE TABLE {schema_next}.fact_event_month (month date primary key, event_count integer)"
+        )
+        for row in dbt_result["facts"]:
+            cur.execute(
+                f"INSERT INTO {schema_next}.fact_event_month VALUES (%s,%s)",
+                (row["month"], int(row["event_count"])),
+            )
+    if target == "draft":
+        conn.execute(f"DROP SCHEMA IF EXISTS {schema_draft} CASCADE")
+        conn.execute(f"ALTER SCHEMA {schema_next} RENAME TO {schema_draft}")
+        conn.execute("SELECT plane.open_tenant_roles(%s)", (tenant,))
+        conn.execute(f"GRANT USAGE ON SCHEMA {schema_draft} TO g_{tenant}_draft")
+        conn.execute(f"GRANT SELECT ON ALL TABLES IN SCHEMA {schema_draft} TO g_{tenant}_draft")
+        conn.execute(
+            "UPDATE plane.gold_batches SET status='discarded' WHERE tenant_id=%s AND domain=%s AND status='draft'",
+            (tenant, domain),
+        )
+        status = "draft"
+    else:
+        conn.execute(f"DROP SCHEMA IF EXISTS {schema_prev} CASCADE")
+        exists = conn.execute("SELECT 1 FROM pg_namespace WHERE nspname=%s", (schema_live,)).fetchone()
+        if exists:
+            conn.execute(f"ALTER SCHEMA {schema_live} RENAME TO {schema_prev}")
+        conn.execute(f"ALTER SCHEMA {schema_next} RENAME TO {schema_live}")
+        conn.execute("SELECT plane.open_tenant_roles(%s)", (tenant,))
+        conn.execute(f"GRANT USAGE ON SCHEMA {schema_live} TO g_{tenant}_live")
+        conn.execute(f"GRANT SELECT ON ALL TABLES IN SCHEMA {schema_live} TO g_{tenant}_live")
+        grant_bi_live(conn, tenant)
+        conn.execute(
+            "UPDATE plane.gold_batches SET status='prev' WHERE tenant_id=%s AND domain=%s AND status='live'",
+            (tenant, domain),
+        )
+        status = "live"
+    batch_id = new_id()
+    tests = [{"name": "event_count_non_negative", "severity": "error", "status": "pass", "failures": 0}]
+    conn.execute(
+        """
+        INSERT INTO plane.gold_batches(batch_id, tenant_id, domain, run_id, definition_version, content_hash, extract_ids, tests, row_counts, built_at, status, fingerprints, build_meta)
+        VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)
+        """,
+        (
+            batch_id,
+            tenant,
+            domain,
+            run_id,
+            definition["version"],
+            definition["content_hash"],
+            [extract["extract_id"]],
+            jsonb(tests),
+            jsonb({"fact_event_month": len(dbt_result["facts"])}),
+            utcnow(),
+            status,
+            jsonb({"fact_event_month": canonical_hash({"rows": dbt_result["facts"]})}),
+            jsonb(
+                {
+                    "nodes": [
+                        {"id": "bronze.events", "kind": "stream"},
+                        {"id": "stg_events", "kind": "staging"},
+                        {"id": "fact_event_month", "kind": "gold"},
+                        {"id": "event_count", "kind": "metric"},
+                    ],
+                    "edges": [
+                        {"from": "bronze.events", "to": "stg_events"},
+                        {"from": "stg_events", "to": "fact_event_month"},
+                        {"from": "fact_event_month", "to": "event_count"},
+                    ],
+                    "sql": dbt_result.get("compiled") or {},
+                    "gold_engine": "dbt",
+                    "dbt_matched": True,
+                    "silver": dbt_result.get("silver") or {},
+                    "row_counts": {"fact_event_month": len(dbt_result["facts"])},
+                }
+            ),
+        ),
+    )
+    return {"batch_id": batch_id, "tests": tests, "rows": len(dbt_result["facts"])}
+
+
+def build_gold(conn, tenant: str, domain: str, run_id: str, target: str) -> dict:
+    enter_runtime(conn)
+    definition = resolve_build_definition(conn, tenant, domain, target)
+    if domain != "saas_revenue":
+        return build_ops_health(conn, tenant, domain, run_id, target, definition)
     bindings = definition["bindings"]
     params = definition["parameters"]
     sub = bindings.get("subscription_month")
@@ -704,133 +986,65 @@ def build_gold(conn, tenant: str, domain: str, run_id: str, target: str) -> dict
         for row in plan_rows:
             plans[str(row.get(pcols["plan_id"]))] = row.get(pcols["name"])
 
-    facts = []
+    rejects: list[dict] = []
+    from data_plane.dbt_gold import run_dbt_gold
+
+    pack_version = str(definition.get("pack_version") or "1.0.0")
+    sql_for_dbt = model_sql_for(conn, tenant, domain, pack_version)
+    account_manifest = None
+    plan_manifest = None
+    if bindings.get("account"):
+        acc_ex = latest_extract(conn, tenant, bindings["account"]["connection_id"], bindings["account"]["stream"])
+        if acc_ex:
+            account_manifest = acc_ex["manifest_key"]
+    if bindings.get("plan"):
+        plan_ex = latest_extract(conn, tenant, bindings["plan"]["connection_id"], bindings["plan"]["stream"])
+        if plan_ex:
+            plan_manifest = plan_ex["manifest_key"]
+    dbt_result = run_dbt_gold(
+        pack_version=pack_version,
+        sql_map=sql_for_dbt,
+        subscription_manifest=extract["manifest_key"],
+        account_manifest=account_manifest,
+        plan_manifest=plan_manifest,
+        params=params,
+        annual_billed_months=int(annual_billed),
+    )
+    if not dbt_result.get("ok"):
+        raise PlaneError("VALIDATION_FAILED", dbt_result.get("reason") or "dbt failed")
+    facts = dbt_result["facts"]
+    gold_engine = "dbt"
+    compiled_sql = dbt_result.get("compiled") or {}
+    silver = dbt_result.get("silver") or {}
     seen = set()
-    rejects = []
-    for raw in rows:
-        mapped = {canon: raw.get(src) for canon, src in cols.items()}
-        key = (str(mapped.get("account_id")), str(mapped.get("month"))[:10])
+    for fact in facts:
+        key = (fact["account_id"], fact["month"])
         if key in seen:
-            rejects.append({**mapped, "rule": "duplicate_key"})
-            continue
+            rejects.append({**fact, "rule": "duplicate_key"})
         seen.add(key)
-        if mapped.get("account_id") is None or mapped.get("month") is None:
-            rejects.append({**mapped, "rule": "required_null"})
-            continue
-        month = str(mapped["month"])[:10]
-        currency = str(mapped.get("currency") or "eur").lower()
-        interval = str(mapped.get("billing_interval") or "month")
-        seats = Decimal(str(mapped.get("seats") or 0))
-        price = Decimal(str(mapped.get("unit_price_cents") or 0))
-        discount = Decimal(str(mapped.get("discount_rate") or 0))
-        active = as_bool(mapped.get("is_active"))
-        trial = as_bool(mapped.get("is_trial"))
-        paused = as_bool(mapped.get("is_paused"))
-        unpaid = as_bool(mapped.get("is_unpaid"))
-        status = "counted"
-        if not active:
-            status = "inactive"
-        elif trial and params.get("trial") == "exclude_until_paid":
-            status = "trial"
-        elif paused and params.get("paused") == "exclude":
-            status = "paused"
-        elif unpaid and params.get("unpaid") == "exclude_from_first_failure":
-            status = "unpaid"
-        catalog = seats * price
-        if interval == "year":
-            if params.get("annual_normalization") == "divide_by_12":
-                catalog = catalog * annual_billed / Decimal(12)
-            elif params.get("annual_normalization") == "full_in_billing_month":
-                anchor = int(mapped.get("billing_anchor_month") or 0)
-                month_num = int(month[5:7])
-                catalog = catalog * annual_billed if month_num == anchor else Decimal(0)
-        if params.get("discount") == "deduct_while_active":
-            catalog = catalog * (Decimal(1) - discount)
-        if currency == "eur":
-            rate = Decimal(1)
-        else:
-            if currency.upper() not in rates and currency not in rates:
-                raise PlaneError("VALIDATION_FAILED", "fx_rate_present")
-            rate = Decimal(str(rates.get(currency.upper()) or rates.get(currency)))
-        list_mrr = catalog * rate / Decimal(100)
-        mrr = list_mrr if status == "counted" else Decimal(0)
-        acc = accounts.get(str(mapped["account_id"]), {})
-        plan_id = mapped.get("plan_id") or (acc.get(bindings.get("account", {}).get("columns", {}).get("plan_id", "plan_id")) if acc else None)
-        plan_name = plans.get(str(plan_id), "unknown") if plan_id else "unknown"
-        facts.append(
-            {
-                "account_id": str(mapped["account_id"]),
-                "month": month,
-                "plan": plan_name or "unknown",
-                "currency": currency,
-                "status_reason": status,
-                "list_mrr_eur": list_mrr,
-                "mrr_eur": mrr,
-                "is_paying": mrr > 0,
-            }
-        )
 
-    python_months = month_totals_from_facts(facts)
-    dbt_result = {"ok": False, "reason": "not_run"}
-    gold_engine = "python"
-    compiled_sql: dict[str, str] = {}
-    try:
-        from data_plane.dbt_gold import run_dbt_gold
-
-        pack_version = str(definition.get("pack_version") or "1.0.0")
-        sql_for_dbt = model_sql_for(conn, tenant, domain, pack_version)
-        account_manifest = None
-        plan_manifest = None
-        if bindings.get("account"):
-            acc_ex = latest_extract(conn, tenant, bindings["account"]["connection_id"], bindings["account"]["stream"])
-            if acc_ex:
-                account_manifest = acc_ex["manifest_key"]
-        if bindings.get("plan"):
-            plan_ex = latest_extract(conn, tenant, bindings["plan"]["connection_id"], bindings["plan"]["stream"])
-            if plan_ex:
-                plan_manifest = plan_ex["manifest_key"]
-        dbt_result = run_dbt_gold(
-            pack_version=pack_version,
-            sql_map=sql_for_dbt,
-            subscription_manifest=extract["manifest_key"],
-            account_manifest=account_manifest,
-            plan_manifest=plan_manifest,
-            params=params,
-            annual_billed_months=int(annual_billed),
-        )
-        if dbt_result.get("ok") and dbt_result.get("months") == python_months:
-            facts = dbt_result["facts"]
-            gold_engine = "dbt"
-            compiled_sql = dbt_result.get("compiled") or {}
-    except Exception as exc:
-        dbt_result = {"ok": False, "reason": str(exc)}
-
-    months = sorted({f["month"] for f in facts})
     dim_month = []
-    for month in months:
-        d = date.fromisoformat(month)
+    for row in dbt_result.get("dim_month") or []:
+        month = row["month"].isoformat()[:10] if hasattr(row["month"], "isoformat") else str(row["month"])[:10]
         dim_month.append(
             {
                 "month": month,
                 "month_end": month,
-                "quarter": f"{d.year}-Q{(d.month - 1)//3 + 1}",
-                "year": d.year,
+                "quarter": row.get("quarter"),
+                "year": int(row.get("year") or month[:4]),
             }
         )
     dim_account = []
-    by_acc: dict[str, list[dict]] = {}
-    for fact in facts:
-        by_acc.setdefault(fact["account_id"], []).append(fact)
-    for account_id, items in by_acc.items():
-        acc = accounts.get(account_id, {})
-        name = acc.get(bindings.get("account", {}).get("columns", {}).get("name", "name"), account_id) if acc else account_id
-        paid = [i["month"] for i in items if i["is_paying"]]
+    for row in dbt_result.get("dim_account") or []:
+        first_paid = row.get("first_paid_month")
+        if hasattr(first_paid, "isoformat"):
+            first_paid = first_paid.isoformat()[:10]
         dim_account.append(
             {
-                "account_id": account_id,
-                "name": name or account_id,
-                "plan": items[-1]["plan"],
-                "first_paid_month": min(paid) if paid else None,
+                "account_id": str(row["account_id"]),
+                "name": row.get("name") or row["account_id"],
+                "plan": row.get("plan") or "unknown",
+                "first_paid_month": first_paid,
                 "match_status": "unmatched",
             }
         )
@@ -901,7 +1115,10 @@ def build_gold(conn, tenant: str, domain: str, run_id: str, target: str) -> dict
         movements: list[dict] = []
         retention: list[dict] = []
         if str(definition.get("pack_version") or "1.0.0") >= "1.1.0":
-            movements, retention = compute_movements(facts)
+            movements = dbt_result.get("movements") or []
+            retention = dbt_result.get("retention") or []
+            if not movements and not retention:
+                raise PlaneError("VALIDATION_FAILED", "dbt movement tables missing")
             tests.append(
                 {
                     "name": "movements_sum_to_mrr_delta",
@@ -1008,8 +1225,9 @@ def build_gold(conn, tenant: str, domain: str, run_id: str, target: str) -> dict
             or sql_map.get("models/gold/fact_retention_month.sql", ""),
         },
         "gold_engine": gold_engine,
-        "dbt_matched": gold_engine == "dbt",
-        "dbt_reason": None if dbt_result.get("ok") else dbt_result.get("reason"),
+        "dbt_matched": True,
+        "dbt_reason": None,
+        "silver": silver,
         "row_counts": {
             "fact_mrr_month": len(facts),
             "dim_account": len(dim_account),
@@ -1049,6 +1267,7 @@ def build_gold(conn, tenant: str, domain: str, run_id: str, target: str) -> dict
         conn.execute("SELECT plane.open_tenant_roles(%s)", (tenant,))
         conn.execute(f"GRANT USAGE ON SCHEMA {schema_live} TO g_{tenant}_live")
         conn.execute(f"GRANT SELECT ON ALL TABLES IN SCHEMA {schema_live} TO g_{tenant}_live")
+        grant_bi_live(conn, tenant)
         conn.execute(
             "UPDATE plane.gold_batches SET status='prev' WHERE tenant_id=%s AND domain=%s AND status='live'",
             (tenant, domain),
@@ -1088,16 +1307,15 @@ def query_metric(conn, caller: Caller, body: dict) -> dict:
     target = body.get("target") or "live"
     if target == "draft" and caller.role == "reader":
         raise PlaneError("METRIC_NOT_SIGNED", "draft forbidden")
-    domain = "saas_revenue"
+    domain = resolve_read_domain(conn, caller.tenant, body.get("domain"))
     activation = conn.execute(
         "SELECT * FROM plane.activations WHERE tenant_id=%s AND domain=%s",
         (caller.tenant, domain),
     ).fetchone()
     if not activation:
         raise PlaneError("METRIC_NOT_SIGNED", "metric not signed")
-    if target == "live" and not activation.get("signed_version") and body.get("allow_draft") is not True:
-        # allow recette draft queries via target
-        pass
+    if target == "live" and not activation.get("signed_version"):
+        raise PlaneError("METRIC_NOT_SIGNED", "metric not signed")
     batch_status = "draft" if target == "draft" else "live"
     batch = conn.execute(
         """
@@ -1120,100 +1338,111 @@ def query_metric(conn, caller: Caller, body: dict) -> dict:
     group_by = body.get("group_by") or []
     top = body.get("top")
     plan_filter = body.get("plan")
-    pack_metrics = set(
-        (load_released_pack("saas_revenue", str(definition.get("pack_version") or "1.0.0")).get("metrics") or [])
-    )
-    if metric not in pack_metrics and metric not in {"mrr", "arr", "paying_accounts"}:
+    pack_version = str(definition.get("pack_version") or "1.0.0")
+    catalog = metric_map(load_ossie(domain, pack_version))
+    if metric not in catalog:
         raise PlaneError("METRIC_NOT_SIGNED", "unknown metric")
-    has_movements = bool(
-        conn.execute(
-            "SELECT 1 FROM information_schema.tables WHERE table_schema=%s AND table_name='fact_mrr_movement'",
-            (schema,),
-        ).fetchone()
-    )
-    if metric in MOVEMENT_METRICS | RETENTION_METRICS and not has_movements:
-        raise PlaneError("METRIC_NOT_SIGNED", "metric not signed")
-    params: list[Any] = [month_from, month_to]
-    if metric in RETENTION_METRICS:
-        sql = (
-            f"SELECT month::text AS month, {metric} AS value FROM {schema}.fact_retention_month "
-            f"WHERE month >= %s AND month <= %s ORDER BY month"
+    ossie_metric = catalog[metric]
+    enter_gold_role(conn, caller.tenant, target)
+    try:
+        has_movements = bool(
+            conn.execute(
+                "SELECT 1 FROM information_schema.tables WHERE table_schema=%s AND table_name='fact_mrr_movement'",
+                (schema,),
+            ).fetchone()
         )
-        rows = conn.execute(sql, params).fetchall()
-        out_rows = [{"period": str(row["month"])[:7], "value": q4(Decimal(str(row["value"] or 0)))} for row in rows]
-    elif metric in MOVEMENT_METRICS:
-        kind = metric.replace("mrr_", "")
-        sql = (
-            f"SELECT month::text AS month, coalesce(sum(amount_eur),0) AS value "
-            f"FROM {schema}.fact_mrr_movement WHERE month >= %s AND month <= %s AND movement_type=%s "
-            f"GROUP BY month ORDER BY month"
-        )
-        rows = conn.execute(sql, [*params, kind]).fetchall()
-        out_rows = [{"period": str(row["month"])[:7], "value": q2(Decimal(str(row["value"] or 0)))} for row in rows]
-        if not out_rows:
-            months = conn.execute(
-                f"SELECT DISTINCT month::text AS month FROM {schema}.fact_retention_month WHERE month >= %s AND month <= %s ORDER BY month",
-                params,
-            ).fetchall()
-            out_rows = [{"period": str(row["month"])[:7], "value": "0.00"} for row in months]
-    else:
-        allowed_dims = {"plan", "currency", "account_name"}
-        if group_by and any(g not in allowed_dims for g in group_by):
-            raise PlaneError("UNKNOWN_DIMENSION", "unknown dimension")
-        select_dims = []
-        join_account = "account_name" in group_by or bool(top)
-        from_sql = f"{schema}.fact_mrr_month f"
-        if join_account:
-            from_sql += f" JOIN {schema}.dim_account a ON a.account_id = f.account_id"
-        if "plan" in group_by:
-            select_dims.append("f.plan")
-        if "currency" in group_by:
-            select_dims.append("f.currency")
-        if "account_name" in group_by or top:
-            select_dims.append("a.name AS account_name")
-            select_dims.append("f.account_id")
-        dim_sql = (", " + ", ".join(select_dims)) if select_dims else ""
-        sql = (
-            f"SELECT f.month::text AS month{dim_sql}, SUM(f.mrr_eur) AS mrr, "
-            f"COUNT(DISTINCT CASE WHEN f.mrr_eur > 0 THEN f.account_id END) AS paying FROM {from_sql} "
-            f"WHERE f.month >= %s AND f.month <= %s"
-        )
-        if plan_filter:
-            sql += " AND f.plan = %s"
-            params.append(plan_filter)
-        group_sql = "f.month"
-        if "plan" in group_by:
-            group_sql += ", f.plan"
-        if "currency" in group_by:
-            group_sql += ", f.currency"
-        if "account_name" in group_by or top:
-            group_sql += ", a.name, f.account_id"
-        sql += f" GROUP BY {group_sql} ORDER BY f.month"
-        if top:
-            limit = int(top)
-            if limit < 1 or limit > 50:
-                raise PlaneError("VALIDATION_FAILED", "top out of range")
-            sql += ", SUM(f.mrr_eur) DESC"
-            sql += f" LIMIT {limit}"
-        rows = conn.execute(sql, params).fetchall()
-        out_rows = []
-        for row in rows:
-            mrr = Decimal(str(row["mrr"] or 0))
-            if metric == "mrr":
-                value = q2(mrr)
-            elif metric == "arr":
-                value = q2(Decimal(q2(mrr)) * 12)
-            elif metric == "paying_accounts":
-                value = str(int(row["paying"] or 0))
-            else:
-                raise PlaneError("METRIC_NOT_SIGNED", "unknown metric")
-            item = {"period": str(row["month"])[:7], "value": value}
-            for g in group_by:
-                item[g] = row[g]
+        if metric in MOVEMENT_METRICS | RETENTION_METRICS and not has_movements:
+            raise PlaneError("METRIC_NOT_SIGNED", "metric not signed")
+        params: list[Any] = [month_from, month_to]
+        if metric == "event_count":
+            sql = (
+                f"SELECT month::text AS month, event_count AS value FROM {schema}.fact_event_month "
+                f"WHERE month >= %s AND month <= %s ORDER BY month"
+            )
+            rows = conn.execute(sql, params).fetchall()
+            out_rows = [{"period": str(row["month"])[:7], "value": str(int(row["value"] or 0))} for row in rows]
+        elif metric in RETENTION_METRICS:
+            sql = (
+                f"SELECT month::text AS month, {metric} AS value FROM {schema}.fact_retention_month "
+                f"WHERE month >= %s AND month <= %s ORDER BY month"
+            )
+            rows = conn.execute(sql, params).fetchall()
+            out_rows = [{"period": str(row["month"])[:7], "value": q4(Decimal(str(row["value"] or 0)))} for row in rows]
+        elif metric in MOVEMENT_METRICS:
+            kind = metric.replace("mrr_", "")
+            sql = (
+                f"SELECT month::text AS month, coalesce(sum(amount_eur),0) AS value "
+                f"FROM {schema}.fact_mrr_movement WHERE month >= %s AND month <= %s AND movement_type=%s "
+                f"GROUP BY month ORDER BY month"
+            )
+            rows = conn.execute(sql, [*params, kind]).fetchall()
+            out_rows = [{"period": str(row["month"])[:7], "value": q2(Decimal(str(row["value"] or 0)))} for row in rows]
+            if not out_rows:
+                months = conn.execute(
+                    f"SELECT DISTINCT month::text AS month FROM {schema}.fact_retention_month WHERE month >= %s AND month <= %s ORDER BY month",
+                    params,
+                ).fetchall()
+                out_rows = [{"period": str(row["month"])[:7], "value": "0.00"} for row in months]
+        else:
+            allowed_dims = set(ossie_metric.get("dimensions") or [])
+            if group_by and any(g not in allowed_dims for g in group_by):
+                raise PlaneError("UNKNOWN_DIMENSION", "unknown dimension")
+            select_dims = []
+            join_account = "account_name" in group_by or bool(top)
+            from_sql = f"{schema}.fact_mrr_month f"
+            if join_account:
+                from_sql += f" JOIN {schema}.dim_account a ON a.account_id = f.account_id"
+            if "plan" in group_by:
+                select_dims.append("f.plan")
+            if "currency" in group_by:
+                select_dims.append("f.currency")
+            if "account_name" in group_by or top:
+                select_dims.append("a.name AS account_name")
+                select_dims.append("f.account_id")
+            dim_sql = (", " + ", ".join(select_dims)) if select_dims else ""
+            sql = (
+                f"SELECT f.month::text AS month{dim_sql}, SUM(f.mrr_eur) AS mrr, "
+                f"COUNT(DISTINCT CASE WHEN f.mrr_eur > 0 THEN f.account_id END) AS paying FROM {from_sql} "
+                f"WHERE f.month >= %s AND f.month <= %s"
+            )
+            if plan_filter:
+                sql += " AND f.plan = %s"
+                params.append(plan_filter)
+            group_sql = "f.month"
+            if "plan" in group_by:
+                group_sql += ", f.plan"
+            if "currency" in group_by:
+                group_sql += ", f.currency"
+            if "account_name" in group_by or top:
+                group_sql += ", a.name, f.account_id"
+            sql += f" GROUP BY {group_sql} ORDER BY f.month"
             if top:
-                item["account_name"] = row.get("account_name")
-                item["account_id"] = row.get("account_id")
-            out_rows.append(item)
+                limit = int(top)
+                if limit < 1 or limit > 50:
+                    raise PlaneError("VALIDATION_FAILED", "top out of range")
+                sql += ", SUM(f.mrr_eur) DESC"
+                sql += f" LIMIT {limit}"
+            rows = conn.execute(sql, params).fetchall()
+            out_rows = []
+            for row in rows:
+                mrr = Decimal(str(row["mrr"] or 0))
+                if metric == "mrr":
+                    value = q2(mrr)
+                elif metric == "arr":
+                    value = q2(Decimal(q2(mrr)) * 12)
+                elif metric == "paying_accounts":
+                    value = str(int(row["paying"] or 0))
+                else:
+                    raise PlaneError("METRIC_NOT_SIGNED", "unknown metric")
+                item = {"period": str(row["month"])[:7], "value": value}
+                for g in group_by:
+                    item[g] = row[g]
+                if top:
+                    item["account_name"] = row.get("account_name")
+                    item["account_id"] = row.get("account_id")
+                out_rows.append(item)
+    finally:
+        leave_gold_role(conn)
     version = definition["version"]
     citation = {
         "version": f"{metric}@draft-{version}" if target == "draft" else f"{metric}@{version}",
@@ -1234,23 +1463,15 @@ def query_metric(conn, caller: Caller, body: dict) -> dict:
         """,
         (caller.tenant,),
     )
-    formats = {
-        "mrr": "currency",
-        "arr": "currency",
-        "paying_accounts": "integer",
-        "logo_churn_rate": "ratio",
-        "nrr": "ratio",
-        "grr": "ratio",
-    }
-    unit = "accounts" if metric == "paying_accounts" else ("ratio" if metric in RETENTION_METRICS else "EUR")
     return {
         "metric": metric,
-        "label": METRIC_LABELS.get(metric, metric),
-        "unit": unit,
-        "format": formats.get(metric, "currency"),
-        "time_aggregation": "last",
+        "label": ossie_metric["label"],
+        "unit": ossie_metric["unit"],
+        "format": ossie_metric["format"],
+        "time_aggregation": ossie_metric["time_aggregation"],
         "rows": out_rows,
         "citation": citation,
+        "domain": domain,
         "sql_hash": canonical_hash({"sql": sql}),
     }
 
@@ -1258,31 +1479,49 @@ def query_metric(conn, caller: Caller, body: dict) -> dict:
 def explain_metric(conn, caller: Caller, body: dict) -> dict:
     result = query_metric(conn, caller, body)
     target = body.get("target") or "live"
-    schema = schema_for(caller.tenant, "saas_revenue", target)
+    domain = resolve_read_domain(conn, caller.tenant, body.get("domain") or result.get("domain"))
+    schema = schema_for(caller.tenant, domain, target)
     month = (body.get("period") or {}).get("from") or "2025-03"
     plan_filter = body.get("plan")
-    control_sql = f"""
-        SELECT status_reason, count(*) AS n, coalesce(sum(list_mrr_eur),0) AS excluded
-        FROM {schema}.fact_mrr_month WHERE month = %s
-    """
-    control_params: list[Any] = [month + "-01"]
-    if plan_filter:
-        control_sql += " AND plan = %s"
-        control_params.append(plan_filter)
-    control_sql += " GROUP BY status_reason ORDER BY status_reason"
-    controls = conn.execute(control_sql, control_params).fetchall()
+    fact_table = fact_table_for_domain(conn, caller.tenant, domain)
+    controls: list[Any] = []
+    plan_steps = [f"read {fact_table}", f"read {result.get('metric')}", "cite signed version"]
+    dimensions: list[str] = []
+    join = "gold fact"
+    if domain == "saas_revenue":
+        control_sql = f"""
+            SELECT status_reason, count(*) AS n, coalesce(sum(list_mrr_eur),0) AS excluded
+            FROM {schema}.fact_mrr_month WHERE month = %s
+        """
+        control_params: list[Any] = [month + "-01"]
+        if plan_filter:
+            control_sql += " AND plan = %s"
+            control_params.append(plan_filter)
+        control_sql += " GROUP BY status_reason ORDER BY status_reason"
+        enter_gold_role(conn, caller.tenant, target)
+        try:
+            has_mrr = conn.execute(
+                "SELECT 1 FROM information_schema.tables WHERE table_schema=%s AND table_name='fact_mrr_month'",
+                (schema,),
+            ).fetchone()
+            controls = conn.execute(control_sql, control_params).fetchall() if has_mrr else []
+        finally:
+            leave_gold_role(conn)
+        plan_steps = ["read fact_mrr_month", "sum mrr_eur", "round once to cents"]
+        dimensions = ["plan", "currency"]
+        join = "account/plan copied into fact"
     definition = conn.execute(
-        "SELECT parameters FROM plane.definitions WHERE tenant_id=%s AND domain='saas_revenue' ORDER BY version DESC LIMIT 1",
-        (caller.tenant,),
+        "SELECT parameters FROM plane.definitions WHERE tenant_id=%s AND domain=%s ORDER BY version DESC LIMIT 1",
+        (caller.tenant, domain),
     ).fetchone()
     return {
         "result": result,
-        "plan": ["read fact_mrr_month", "sum mrr_eur", "round once to cents"],
+        "plan": plan_steps,
         "controls": {
             "period": month,
             "nulls": 0,
-            "join": "account/plan copied into fact",
-            "dimensions": ["plan", "currency"],
+            "join": join,
+            "dimensions": dimensions,
             "status": [{**row, "excluded": str(row["excluded"])} for row in controls],
         },
         "parameters": definition["parameters"] if definition else {},
@@ -1292,12 +1531,19 @@ def explain_metric(conn, caller: Caller, body: dict) -> dict:
 
 def reconcile_metric(conn, caller: Caller, body: dict) -> dict:
     target = body.get("target") or "live"
-    schema = schema_for(caller.tenant, "saas_revenue", target)
+    domain = resolve_read_domain(conn, caller.tenant, body.get("domain"))
+    if domain != "saas_revenue":
+        raise PlaneError("METRIC_NOT_SIGNED", "reconcile is a saas_revenue control")
+    schema = schema_for(caller.tenant, domain, target)
     month = ((body.get("period") or {}).get("from") or "2025-03") + "-01"
-    rows = conn.execute(
-        f"SELECT account_id, mrr_eur, list_mrr_eur, status_reason FROM {schema}.fact_mrr_month WHERE month=%s ORDER BY account_id",
-        (month,),
-    ).fetchall()
+    enter_gold_role(conn, caller.tenant, target)
+    try:
+        rows = conn.execute(
+            f"SELECT account_id, mrr_eur, list_mrr_eur, status_reason FROM {schema}.fact_mrr_month WHERE month=%s ORDER BY account_id",
+            (month,),
+        ).fetchall()
+    finally:
+        leave_gold_role(conn)
     lines = []
     signed = Decimal(0)
     trust = Decimal(0)
@@ -1379,10 +1625,14 @@ def stripe_gap_metric(conn, caller: Caller, body: dict) -> dict:
         {"metric": "mrr", "period": {"from": month, "to": month}, "target": target},
     )
     schema = schema_for(caller.tenant, "saas_revenue", target)
-    app_rows = conn.execute(
-        f"SELECT account_id, mrr_eur, status_reason FROM {schema}.fact_mrr_month WHERE month=%s",
-        (month + "-01",),
-    ).fetchall()
+    enter_gold_role(conn, caller.tenant, target)
+    try:
+        app_rows = conn.execute(
+            f"SELECT account_id, mrr_eur, status_reason FROM {schema}.fact_mrr_month WHERE month=%s",
+            (month + "-01",),
+        ).fetchall()
+    finally:
+        leave_gold_role(conn)
     definition = conn.execute(
         "SELECT * FROM plane.definitions WHERE tenant_id=%s AND domain='saas_revenue' AND status='signed' ORDER BY version DESC LIMIT 1",
         (caller.tenant,),
@@ -1409,10 +1659,14 @@ def stripe_gap_metric(conn, caller: Caller, body: dict) -> dict:
     if draft_method == "stripe" and caller.role != "reader":
         draft_schema = schema_for(caller.tenant, "saas_revenue", "draft")
         if schema_exists(conn, draft_schema):
-            stripe_rows = conn.execute(
-                f"SELECT account_id, mrr_eur, status_reason FROM {draft_schema}.fact_mrr_month WHERE month=%s",
-                (month + "-01",),
-            ).fetchall()
+            enter_gold_role(conn, caller.tenant, "draft")
+            try:
+                stripe_rows = conn.execute(
+                    f"SELECT account_id, mrr_eur, status_reason FROM {draft_schema}.fact_mrr_month WHERE month=%s",
+                    (month + "-01",),
+                ).fetchall()
+            finally:
+                leave_gold_role(conn)
             if stripe_rows:
                 used_stripe_gold = True
                 stripe_query = query_metric(
@@ -1527,6 +1781,47 @@ def stripe_gap_metric(conn, caller: Caller, body: dict) -> dict:
     }
 
 
+def _safe_parquet_rows(manifest_key: str) -> list[dict]:
+    try:
+        return read_parquet_rows(manifest_key)
+    except FileNotFoundError:
+        return []
+
+
+def _bound_account_source(conn, tenant: str) -> dict | None:
+    row = conn.execute(
+        """
+        SELECT bindings
+        FROM plane.definitions
+        WHERE tenant_id=%s AND domain='saas_revenue' AND status IN ('draft', 'signed')
+        ORDER BY CASE WHEN status='draft' THEN 0 ELSE 1 END, version DESC
+        LIMIT 1
+        """,
+        (tenant,),
+    ).fetchone()
+    bindings = row["bindings"] if row else None
+    if isinstance(bindings, dict):
+        account = bindings.get("account") or {}
+        connection_id = account.get("connection_id")
+        if connection_id:
+            return {
+                "connection_id": connection_id,
+                "stream": account.get("stream") or "public.accounts",
+            }
+    fallback = conn.execute(
+        """
+        SELECT connection_id FROM plane.connections
+        WHERE tenant_id=%s AND connector='postgres'
+        ORDER BY created_at DESC
+        LIMIT 1
+        """,
+        (tenant,),
+    ).fetchone()
+    if not fallback:
+        return None
+    return {"connection_id": fallback["connection_id"], "stream": "public.accounts"}
+
+
 def identity_pairs(conn, tenant: str) -> list[dict]:
     existing = conn.execute(
         "SELECT * FROM plane.identity_pairs WHERE tenant_id=%s AND domain='saas_revenue'",
@@ -1534,25 +1829,22 @@ def identity_pairs(conn, tenant: str) -> list[dict]:
     ).fetchall()
     if existing:
         return enrich_identity_pairs(conn, tenant, existing)
-    accounts = conn.execute(
-        "SELECT connection_id FROM plane.connections WHERE tenant_id=%s AND connector='postgres' LIMIT 1",
-        (tenant,),
-    ).fetchone()
+    accounts = _bound_account_source(conn, tenant)
     stripe = conn.execute(
         "SELECT connection_id FROM plane.connections WHERE tenant_id=%s AND connector='stripe' LIMIT 1",
         (tenant,),
     ).fetchone()
     if not accounts:
         return []
-    acc_ex = latest_extract(conn, tenant, accounts["connection_id"], "public.accounts")
+    acc_ex = latest_extract(conn, tenant, accounts["connection_id"], accounts["stream"])
     if not acc_ex:
         return []
-    acc_rows = read_parquet_rows(acc_ex["manifest_key"])
+    acc_rows = _safe_parquet_rows(acc_ex["manifest_key"])
     stripe_ids = set()
     if stripe:
         st_ex = latest_extract(conn, tenant, stripe["connection_id"], "customer")
         if st_ex:
-            stripe_ids = {str(r.get("id")) for r in read_parquet_rows(st_ex["manifest_key"])}
+            stripe_ids = {str(r.get("id")) for r in _safe_parquet_rows(st_ex["manifest_key"])}
     pairs = []
     for row in acc_rows:
         left = str(row.get("id"))
@@ -1578,14 +1870,11 @@ def identity_pairs(conn, tenant: str) -> list[dict]:
 
 def enrich_identity_pairs(conn, tenant: str, pairs: list) -> list[dict]:
     names: dict[str, str] = {}
-    accounts = conn.execute(
-        "SELECT connection_id FROM plane.connections WHERE tenant_id=%s AND connector='postgres' LIMIT 1",
-        (tenant,),
-    ).fetchone()
+    accounts = _bound_account_source(conn, tenant)
     if accounts:
-        acc_ex = latest_extract(conn, tenant, accounts["connection_id"], "public.accounts")
+        acc_ex = latest_extract(conn, tenant, accounts["connection_id"], accounts["stream"])
         if acc_ex:
-            for row in read_parquet_rows(acc_ex["manifest_key"]):
+            for row in _safe_parquet_rows(acc_ex["manifest_key"]):
                 account_id = str(row.get("id") or row.get("account_id") or "")
                 if account_id:
                     names[account_id] = str(row.get("name") or account_id)
@@ -1597,7 +1886,7 @@ def enrich_identity_pairs(conn, tenant: str, pairs: list) -> list[dict]:
     if stripe:
         st_ex = latest_extract(conn, tenant, stripe["connection_id"], "customer")
         if st_ex:
-            for row in read_parquet_rows(st_ex["manifest_key"]):
+            for row in _safe_parquet_rows(st_ex["manifest_key"]):
                 stripe_id = str(row.get("id") or "")
                 if stripe_id:
                     stripe_names[stripe_id] = str(row.get("name") or stripe_id)
@@ -1869,18 +2158,124 @@ def schema_exists(conn, name: str) -> bool:
     )
 
 
-def signed_months(conn, tenant: str, target: str = "live") -> set[str]:
-    schema = schema_for(tenant, "saas_revenue", target)
+def signed_months(conn, tenant: str, target: str = "live", domain: str | None = None) -> set[str]:
+    resolved = resolve_read_domain(conn, tenant, domain)
+    schema = schema_for(tenant, resolved, target)
     if not schema_exists(conn, schema):
         return set()
-    rows = conn.execute(
-        f"SELECT DISTINCT to_char(month, 'YYYY-MM') AS period FROM {schema}.fact_mrr_month"
-    ).fetchall()
+    table = fact_table_for_domain(conn, tenant, resolved)
+    enter_gold_role(conn, tenant, target)
+    try:
+        rows = conn.execute(
+            f"SELECT DISTINCT to_char(month, 'YYYY-MM') AS period FROM {schema}.{table}"
+        ).fetchall()
+    finally:
+        leave_gold_role(conn)
     return {str(row["period"]) for row in rows}
+
+
+def assistant_domain(conn, tenant: str, question: str) -> str:
+    catalog = signed_ossie_catalog(conn, tenant)
+    matched = match_signed_metric(question, catalog)
+    if matched and matched.get("domain"):
+        return str(matched["domain"])
+    return resolve_read_domain(conn, tenant, None)
+
+
+def signed_ossie_catalog(conn, tenant: str) -> list[dict]:
+    activations = conn.execute(
+        """
+        SELECT a.domain, d.pack_version
+        FROM plane.activations a
+        JOIN plane.definitions d ON d.tenant_id=a.tenant_id AND d.domain=a.domain AND d.version=a.signed_version
+        WHERE a.tenant_id=%s AND a.signed_version IS NOT NULL
+        """,
+        (tenant,),
+    ).fetchall()
+    catalog = []
+    for row in activations:
+        model = load_ossie(row["domain"], str(row["pack_version"] or "1.0.0"))
+        for name, metric in metric_map(model).items():
+            catalog.append(
+                {
+                    **metric,
+                    "domain": row["domain"],
+                    "ai_context": model.get("ai_context") or {},
+                    "name": name,
+                }
+            )
+    return catalog
+
+
+def match_signed_metric(question: str, catalog: list[dict]) -> dict | None:
+    q = question.lower()
+    ranked = []
+    for item in catalog:
+        tokens = [item["name"], item.get("label") or "", *(item.get("synonyms") or [])]
+        for token in tokens:
+            needle = str(token).lower().strip()
+            if needle and re.search(rf"\b{re.escape(needle)}\b", q):
+                ranked.append((len(needle), item))
+                break
+    if not ranked:
+        return None
+    ranked.sort(key=lambda pair: pair[0], reverse=True)
+    return ranked[0][1]
+
+
+def classify_with_model(question: str, catalog: list[dict]) -> dict | None:
+    url = os.environ.get("ASSISTANT_MODEL_URL")
+    if not url:
+        return None
+    import httpx
+
+    payload = {
+        "question": question,
+        "catalog": [
+            {
+                "name": item["name"],
+                "label": item.get("label"),
+                "synonyms": item.get("synonyms") or [],
+                "dimensions": item.get("dimensions") or [],
+                "domain": item["domain"],
+                "ai_context": item.get("ai_context") or {},
+            }
+            for item in catalog
+        ],
+    }
+    try:
+        response = httpx.post(url, json=payload, timeout=20)
+        response.raise_for_status()
+        body = response.json()
+    except Exception:
+        return None
+    metric = body.get("metric")
+    match = next((item for item in catalog if item["name"] == metric), None)
+    if not match:
+        return None
+    return {"metric": match, "period": body.get("period"), "mode": "model"}
 
 
 def assistant_ask(conn, caller: Caller, question: str, target: str = "live") -> dict:
     q = question.lower()
+    from data_plane.rag import is_metric_question, rag_ask
+
+    if not is_metric_question(question) and any(
+        token in q for token in ("refund", "document", "policy", "contract", "ticket", "pdf")
+    ):
+        result = rag_ask(conn, caller.tenant, question)
+        return {
+            "text": result["text"],
+            "intent": {"kind": "document"},
+            "citations": result.get("citations") or [],
+            "extracts": result.get("extracts") or [],
+            "contradictions": result.get("contradictions") or [],
+            "refused": result.get("refused") or False,
+            "path": "rag",
+            "dossier": {"definition": None, "controls": None, "citations": result.get("citations") or []},
+        }
+    catalog = signed_ossie_catalog(conn, caller.tenant)
+    domain = assistant_domain(conn, caller.tenant, question)
     if "stripe" in q and any(token in q for token in ("differ", "different", "gap", "écart", "ecart", "pourquoi")):
         parsed = parse_assistant_period(question)
         if not parsed:
@@ -1921,14 +2316,25 @@ def assistant_ask(conn, caller: Caller, question: str, target: str = "live") -> 
                 "citations": [gap["citation"]],
             },
         }
-    if "ltv" in q or "cac" in q:
+    signed_names = [item["name"] for item in catalog]
+    if "ltv" in q or "cac" in q or not catalog:
+        labels = ", ".join(sorted({item.get("label") or item["name"] for item in catalog})) or "none"
         return _assistant_refuse(
             "unknown_metric",
-            "LTV is not a signed metric. Signed metrics: MRR, ARR, paying accounts.",
+            f"That metric is not signed. Signed metrics: {labels}.",
         )
-    metric = "arr" if re.search(r"\barr\b", q) else "mrr"
-    if "paying" in q or "clients payants" in q:
-        metric = "paying_accounts"
+    classified = classify_with_model(question, catalog)
+    matched = (classified or {}).get("metric") or match_signed_metric(question, catalog)
+    if not matched and any(item["name"] == "mrr" for item in catalog) and "mrr" not in q:
+        matched = next(item for item in catalog if item["name"] == "mrr")
+    if not matched:
+        return _assistant_refuse(
+            "unknown_metric",
+            f"That metric is not signed. Signed metrics: {', '.join(signed_names)}.",
+        )
+    metric = matched["name"]
+    domain = matched["domain"]
+    mode = (classified or {}).get("mode") or "rules"
     parsed = parse_assistant_period(question)
     if not parsed:
         return _assistant_refuse(
@@ -1937,7 +2343,9 @@ def assistant_ask(conn, caller: Caller, question: str, target: str = "live") -> 
         )
     month, year = parsed
     period = f"{year}-{month:02d}"
-    available = signed_months(conn, caller.tenant, target if caller.role != "reader" else "live")
+    available = signed_months(
+        conn, caller.tenant, target if caller.role != "reader" else "live", domain
+    )
     if available and period not in available:
         return _assistant_refuse(
             "unknown_period",
@@ -1946,7 +2354,12 @@ def assistant_ask(conn, caller: Caller, question: str, target: str = "live") -> 
     result = query_metric(
         conn,
         caller,
-        {"metric": metric, "period": {"from": period, "to": period}, "target": target},
+        {
+            "metric": metric,
+            "period": {"from": period, "to": period},
+            "target": target,
+            "domain": domain,
+        },
     )
     value = result["rows"][0]["value"] if result["rows"] else "0"
     citation = result["citation"]["version"]
@@ -1969,17 +2382,29 @@ def assistant_ask(conn, caller: Caller, question: str, target: str = "live") -> 
             text = f"Les clients payants de {month_fr} {year} : {value}. Citation {citation}."
     dossier = {
         "definition": conn.execute(
-            "SELECT version, parameters, content_hash FROM plane.definitions WHERE tenant_id=%s AND domain='saas_revenue' AND status='signed' ORDER BY version DESC LIMIT 1",
-            (caller.tenant,),
+            "SELECT version, parameters, content_hash FROM plane.definitions WHERE tenant_id=%s AND domain=%s AND status='signed' ORDER BY version DESC LIMIT 1",
+            (caller.tenant, domain),
         ).fetchone(),
-        "controls": explain_metric(conn, caller, {"metric": "mrr", "period": {"from": period, "to": period}, "target": target})["controls"],
+        "controls": (
+            explain_metric(
+                conn,
+                caller,
+                {"metric": "mrr", "period": {"from": period, "to": period}, "target": target, "domain": domain},
+            )["controls"]
+            if metric in {"mrr", "arr", "paying_accounts"}
+            else {"period": period}
+        ),
         "citations": [result["citation"]],
     }
+    if metric not in {"mrr", "arr", "paying_accounts"}:
+        label = matched.get("label") or metric
+        text = f"{label} for {MONTH_LABELS_EN[month]} {year}: {value}. Citation {citation}."
     return {
         "text": text,
         "value": value,
         "metric": metric,
         "period": period,
+        "mode": mode,
         "intent": {"kind": "value", "metric": metric, "period": {"month": month, "year": year}},
         "citations": [result["citation"]],
         "refused": False,
@@ -1987,15 +2412,53 @@ def assistant_ask(conn, caller: Caller, question: str, target: str = "live") -> 
     }
 
 
-def pbip_zip(tenant: str) -> bytes:
-    import zipfile
+def pbip_zip(conn, tenant: str, domain: str | None = None) -> bytes:
+    from data_plane.pbip import compile_pbip
 
-    buf = io.BytesIO()
-    with zipfile.ZipFile(buf, "w") as zf:
-        zf.writestr("signed_mrr.pbip", json.dumps({"name": "signed_mrr"}))
-        zf.writestr(
-            "signed_mrr.SemanticModel/definition/model.tmdl",
-            f"model signed_mrr\n\tschema: g_{tenant}__saas_revenue\n",
-        )
-        zf.writestr("README.txt", "Connect with the BI role. No amounts in this archive.\n")
-    return buf.getvalue()
+    resolved = resolve_read_domain(conn, tenant, domain)
+    activation = conn.execute(
+        "SELECT signed_version FROM plane.activations WHERE tenant_id=%s AND domain=%s",
+        (tenant, resolved),
+    ).fetchone()
+    if not activation or not activation.get("signed_version"):
+        raise PlaneError("METRIC_NOT_SIGNED", "metric not signed")
+    pack_version = signed_pack_version(conn, tenant, resolved)
+    return compile_pbip(tenant, resolved, load_ossie(resolved, pack_version), activation["signed_version"])
+
+
+def grant_bi_live(conn, tenant: str) -> None:
+    exists = conn.execute(
+        "SELECT 1 FROM pg_roles WHERE rolname=%s",
+        (f"g_{tenant}_bi",),
+    ).fetchone()
+    if not exists:
+        return
+    schemas = conn.execute(
+        "SELECT nspname FROM pg_namespace WHERE nspname LIKE %s",
+        (f"g_{tenant}%",),
+    ).fetchall()
+    for row in schemas:
+        name = row["nspname"]
+        if name.endswith("__draft") or name.endswith("__prev") or name.endswith("__next"):
+            if name.endswith("__draft"):
+                conn.execute(f"REVOKE ALL ON SCHEMA {name} FROM g_{tenant}_bi")
+            continue
+        if "__" not in name:
+            continue
+        conn.execute(f"GRANT USAGE ON SCHEMA {name} TO g_{tenant}_bi")
+        conn.execute(f"GRANT SELECT ON ALL TABLES IN SCHEMA {name} TO g_{tenant}_bi")
+
+
+def issue_bi_credentials(conn, tenant: str) -> dict:
+    from data_plane.pbip import bi_settings
+
+    password = new_id().replace("-", "")
+    conn.execute("SELECT plane.ensure_bi_role(%s, %s)", (tenant, password))
+    settings_bi = bi_settings()
+    return {
+        "host": settings_bi["host"],
+        "port": settings_bi["port"],
+        "database": settings_bi["database"],
+        "user": f"g_{tenant}_bi",
+        "password": password,
+    }

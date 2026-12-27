@@ -29,6 +29,7 @@ import {
 	TableHeader,
 	TableRow,
 } from "@/components/ui/table";
+import { useActiveDomain } from "@/hooks/use-active-domain";
 import { useProgressRouter } from "@/hooks/use-progress-router";
 import { useSession } from "@/hooks/use-session";
 import { formatMetricFigure } from "@/lib/semforge/format-metric";
@@ -46,7 +47,13 @@ type MetricResult = {
 	citation: { version: string; data_as_of?: string; quality?: string };
 };
 
-type MetricCatalog = Array<{ name: string; signed: boolean }>;
+type MetricCatalog = Array<{
+	name: string;
+	signed: boolean;
+	domain?: string;
+	label?: string;
+	unit?: string;
+}>;
 
 type DefinitionPayload = {
 	signed?: {
@@ -83,8 +90,9 @@ export function HomePanel() {
 	const context = trpc.semforge.context.useQuery(undefined, {
 		enabled: hasOrg,
 	});
+	const domain = useActiveDomain();
 	const definition = trpc.semforge.definition.useQuery(
-		{ domain: "saas_revenue" },
+		{ domain },
 		{ enabled: hasOrg, retry: false },
 	);
 	const metrics = trpc.semforge.metrics.useQuery(undefined, {
@@ -94,42 +102,71 @@ export function HomePanel() {
 	const openTenant = trpc.semforge.openTenant.useMutation();
 	const tenantActive = context.data?.tenantStatus === "active";
 	const period = { from: SERIES_FROM, to: SERIES_TO };
-	const mrr = trpc.semforge.queryMetric.useQuery(
-		{ metric: "mrr", period, target: "live" },
-		{ enabled: hasOrg && tenantActive, retry: false },
-	);
-	const arr = trpc.semforge.queryMetric.useQuery(
-		{ metric: "arr", period, target: "live" },
-		{ enabled: hasOrg && tenantActive, retry: false },
-	);
-	const paying = trpc.semforge.queryMetric.useQuery(
-		{ metric: "paying_accounts", period, target: "live" },
-		{ enabled: hasOrg && tenantActive, retry: false },
-	);
 	const catalog = (metrics.data as MetricCatalog | undefined) ?? [];
 	const signedMetricNames = new Set(
-		catalog.filter((item) => item.signed).map((item) => item.name),
+		catalog
+			.filter((item) => item.signed && (!item.domain || item.domain === domain))
+			.map((item) => item.name),
+	);
+	const isRevenueDomain = domain === "saas_revenue";
+	const headlineMetric = isRevenueDomain
+		? "mrr"
+		: ([...signedMetricNames][0] ?? "event_count");
+	const mrr = trpc.semforge.queryMetric.useQuery(
+		{ metric: "mrr", domain, period, target: "live" },
+		{
+			enabled: hasOrg && tenantActive && signedMetricNames.has("mrr"),
+			retry: false,
+		},
+	);
+	const arr = trpc.semforge.queryMetric.useQuery(
+		{ metric: "arr", domain, period, target: "live" },
+		{
+			enabled: hasOrg && tenantActive && signedMetricNames.has("arr"),
+			retry: false,
+		},
+	);
+	const paying = trpc.semforge.queryMetric.useQuery(
+		{ metric: "paying_accounts", domain, period, target: "live" },
+		{
+			enabled:
+				hasOrg && tenantActive && signedMetricNames.has("paying_accounts"),
+			retry: false,
+		},
+	);
+	const headline = trpc.semforge.queryMetric.useQuery(
+		{ metric: headlineMetric, domain, period, target: "live" },
+		{
+			enabled:
+				hasOrg &&
+				tenantActive &&
+				!isRevenueDomain &&
+				signedMetricNames.has(headlineMetric),
+			retry: false,
+		},
 	);
 	const hasMovements = MOVEMENT_METRICS.every(([name]) =>
 		signedMetricNames.has(name),
 	);
 	const lastPeriodGuess =
-		(mrr.data as MetricResult | undefined)?.rows?.at(-1)?.period ?? SERIES_TO;
+		(mrr.data as MetricResult | undefined)?.rows?.at(-1)?.period ??
+		(headline.data as MetricResult | undefined)?.rows?.at(-1)?.period ??
+		SERIES_TO;
 	const movementPeriod = { from: lastPeriodGuess, to: lastPeriodGuess };
 	const movementNew = trpc.semforge.queryMetric.useQuery(
-		{ metric: "mrr_new", period: movementPeriod, target: "live" },
+		{ metric: "mrr_new", domain, period: movementPeriod, target: "live" },
 		{ enabled: hasOrg && tenantActive && hasMovements, retry: false },
 	);
 	const movementExpansion = trpc.semforge.queryMetric.useQuery(
-		{ metric: "mrr_expansion", period: movementPeriod, target: "live" },
+		{ metric: "mrr_expansion", domain, period: movementPeriod, target: "live" },
 		{ enabled: hasOrg && tenantActive && hasMovements, retry: false },
 	);
 	const movementChurn = trpc.semforge.queryMetric.useQuery(
-		{ metric: "mrr_churn", period: movementPeriod, target: "live" },
+		{ metric: "mrr_churn", domain, period: movementPeriod, target: "live" },
 		{ enabled: hasOrg && tenantActive && hasMovements, retry: false },
 	);
 	const movementNrr = trpc.semforge.queryMetric.useQuery(
-		{ metric: "nrr", period: movementPeriod, target: "live" },
+		{ metric: "nrr", domain, period: movementPeriod, target: "live" },
 		{ enabled: hasOrg && tenantActive && hasMovements, retry: false },
 	);
 	const [showTable, setShowTable] = useState(false);
@@ -168,16 +205,24 @@ export function HomePanel() {
 	const mrrData = mrr.data as MetricResult | undefined;
 	const arrData = arr.data as MetricResult | undefined;
 	const payingData = paying.data as MetricResult | undefined;
-	const last = mrrData?.rows?.at(-1);
-	const previous = mrrData?.rows?.at(-2);
+	const headlineData = (isRevenueDomain ? mrrData : headline.data) as
+		| MetricResult
+		| undefined;
+	const last = headlineData?.rows?.at(-1);
+	const previous = headlineData?.rows?.at(-2);
 	const lastArr = arrData?.rows?.at(-1);
 	const lastPaying = payingData?.rows?.at(-1);
 	const isPendingTenant = context.data?.tenantStatus !== "active";
 	const metricsPending =
-		tenantActive && (mrr.isPending || arr.isPending || paying.isPending);
-	const metricsFailed = tenantActive && (mrr.isError || arr.isError);
+		tenantActive &&
+		(isRevenueDomain
+			? mrr.isLoading || arr.isLoading || paying.isLoading
+			: headline.isLoading);
+	const metricsFailed =
+		tenantActive &&
+		(isRevenueDomain ? mrr.isError || arr.isError : headline.isError);
 	const chartRows =
-		mrrData?.rows?.map((row) => ({
+		headlineData?.rows?.map((row) => ({
 			period: row.period ?? "",
 			mrr: Number(row.value),
 		})) ?? [];
@@ -251,7 +296,7 @@ export function HomePanel() {
 					</CardContent>
 				</Card>
 			) : null}
-			{last && !metricsPending ? (
+			{last && !metricsPending && isRevenueDomain ? (
 				<div className="grid gap-4 sm:grid-cols-1 md:grid-cols-3">
 					<Card>
 						<CardHeader>
@@ -304,11 +349,38 @@ export function HomePanel() {
 					</Card>
 				</div>
 			) : null}
+			{last && !metricsPending && !isRevenueDomain ? (
+				<div className="grid gap-4 sm:grid-cols-1 md:grid-cols-3">
+					<Card>
+						<CardHeader>
+							<CardTitle>
+								{catalog.find((item) => item.name === headlineMetric)?.label ??
+									headlineMetric}{" "}
+								· {last.period ?? "latest"}
+							</CardTitle>
+						</CardHeader>
+						<CardContent className="space-y-2">
+							<MetricFigure
+								value={last.value}
+								citation={headlineData?.citation.version ?? ""}
+								unit={
+									catalog.find((item) => item.name === headlineMetric)?.unit
+								}
+							/>
+							{variation && previous?.period ? (
+								<p className="text-xs text-muted-foreground">
+									{variation} vs {previous.period}
+								</p>
+							) : null}
+						</CardContent>
+					</Card>
+				</div>
+			) : null}
 			{last && !metricsPending ? (
 				<div className="flex flex-wrap items-center gap-3">
 					<p className="text-xs text-muted-foreground">
-						As of {formatParisDate(mrrData?.citation.data_as_of)} · quality{" "}
-						{mrrData?.citation.quality ?? "—"}
+						As of {formatParisDate(headlineData?.citation.data_as_of)} · quality{" "}
+						{headlineData?.citation.quality ?? "—"}
 					</p>
 					<Link
 						href={`/dashboard/reports?from=${lastPeriod}&to=${lastPeriod}`}
@@ -358,7 +430,7 @@ export function HomePanel() {
 					</CardHeader>
 					<CardContent className="space-y-2 text-sm">
 						<p>
-							saas_revenue version {signed.version}
+							{domain} version {signed.version}
 							{signed.pack_version ? ` · pack ${signed.pack_version}` : ""}
 						</p>
 						{Object.entries(signed.parameters ?? {}).map(([key, value]) => (
@@ -398,7 +470,8 @@ export function HomePanel() {
 								<p>No signed batch yet. Follow Setup through signature.</p>
 								<ol className="list-decimal space-y-1 pl-5">
 									<li>Connect sources</li>
-									<li>Read the pack</li>
+									<li>Propose the ontology</li>
+									<li>Install a pack</li>
 									<li>Bind streams and parameters</li>
 									<li>Check the draft</li>
 									<li>Sign</li>

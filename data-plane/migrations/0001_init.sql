@@ -37,7 +37,7 @@ CREATE TABLE IF NOT EXISTS plane.tenants (
 CREATE TABLE IF NOT EXISTS plane.connections (
   connection_id uuid PRIMARY KEY,
   tenant_id text NOT NULL REFERENCES plane.tenants,
-  connector text NOT NULL CHECK (connector IN ('postgres','stripe','csv','hubspot')),
+  connector text NOT NULL CHECK (connector IN ('postgres','stripe','csv','hubspot','mysql','documents')),
   name text NOT NULL,
   config jsonb NOT NULL,
   secret bytea,
@@ -225,6 +225,10 @@ BEGIN
   END IF;
   EXECUTE format('GRANT %I TO plane_api', 'g_' || p_tenant || '_live');
   EXECUTE format('GRANT %I TO plane_api', 'g_' || p_tenant || '_draft');
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'plane_runtime') THEN
+    EXECUTE format('GRANT %I TO plane_runtime', 'g_' || p_tenant || '_live');
+    EXECUTE format('GRANT %I TO plane_runtime', 'g_' || p_tenant || '_draft');
+  END IF;
 END$$;
 
 CREATE OR REPLACE FUNCTION plane.drop_tenant_roles(p_tenant text) RETURNS void
@@ -241,8 +245,8 @@ END$$;
 
 GRANT CREATE ON DATABASE plane TO plane_api, plane_worker;
 GRANT USAGE, CREATE ON SCHEMA plane TO plane_api, plane_worker, plane_backup;
-ALTER ROLE plane_api WITH SUPERUSER;
-ALTER ROLE plane_worker WITH SUPERUSER;
+ALTER ROLE plane_api WITH NOSUPERUSER;
+ALTER ROLE plane_worker WITH NOSUPERUSER;
 GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA plane TO plane_api, plane_worker;
 GRANT SELECT ON ALL TABLES IN SCHEMA plane TO plane_backup;
 GRANT EXECUTE ON FUNCTION plane.open_tenant_roles(text) TO plane_api, plane_worker;

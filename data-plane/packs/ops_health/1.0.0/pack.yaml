@@ -1,0 +1,20 @@
+id: ops_health
+version: 1.0.0
+title: { en: Ops health, fr: Sante ops }
+description:
+  en: Minimal second pack used to prove multi-pack activation.
+  fr: Pack minimal pour prouver l activation multi-packs.
+inputs:
+  events:
+    required: true
+    methods:
+      table:
+        connectors: [postgres, csv, mysql, sqlserver, excel, parquet, s3, jdbc, rest]
+        stream_hints: [events, ops_events]
+    columns:
+      event_id: { type: string, required: true, synonyms: [id] }
+      month: { type: date, required: true, synonyms: [period] }
+metrics: [event_count]
+reports: [signed_events]
+suggestions:
+  - How many events in March?

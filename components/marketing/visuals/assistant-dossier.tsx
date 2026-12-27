@@ -13,6 +13,9 @@ const COPY: Localized<{
 	period: string;
 	quality: string;
 	refuse: string;
+	catalog: string;
+	objects: readonly string[];
+	rag: string;
 }> = {
 	en: {
 		window: "Assistant · proof folder",
@@ -26,6 +29,9 @@ const COPY: Localized<{
 		period: "Period 2025-03 · quality pass",
 		quality: "mrr@1 · freshness 2 h",
 		refuse: "If the metric is unsigned, the assistant stays quiet.",
+		catalog: "Signed Ossie catalogue",
+		objects: ["mrr", "arr", "paying_accounts"],
+		rag: "RAG cites documents. A document never produces an amount.",
 	},
 	fr: {
 		window: "Assistant · dossier de preuve",
@@ -39,6 +45,9 @@ const COPY: Localized<{
 		period: "Période 2025-03 · qualité ok",
 		quality: "mrr@1 · fraîcheur 2 h",
 		refuse: "Si la métrique n’est pas signée, l’assistant se tait.",
+		catalog: "Catalogue Ossie signé",
+		objects: ["mrr", "arr", "paying_accounts"],
+		rag: "Le RAG cite des documents. Un document ne produit aucun montant.",
 	},
 };
 
@@ -53,22 +62,42 @@ export function AssistantDossier({
 		<Figure caption={recetteCaption(locale)}>
 			<div className="bg-marketing-bg">
 				<WindowChrome title={copy.window} />
-				<div className="space-y-4 p-5">
-					<p className="border border-marketing-border p-3 text-sm text-marketing-fg">
-						{copy.question}
-					</p>
-					<p className="text-sm leading-6 text-marketing-fg-muted">
-						{copy.answer}
-					</p>
-					<p className="metric-figure font-display text-3xl text-marketing-fg">
-						{RECETTE.signedMrr}
-					</p>
-					<div className="grid gap-3 sm:grid-cols-3">
-						<DossierCard title={copy.definition} body={copy.version} />
-						<DossierCard title={copy.controls} body={copy.period} />
-						<DossierCard title={copy.citation} body={copy.quality} />
+				<div className="grid lg:grid-cols-[minmax(0,1fr)_16rem]">
+					<div className="space-y-4 p-5">
+						<p className="ml-6 border border-marketing-border p-3 text-sm text-marketing-fg">
+							{copy.question}
+						</p>
+						<div className="mr-6 border border-marketing-border p-3">
+							<p className="text-sm leading-6 text-marketing-fg-muted">
+								{copy.answer}
+							</p>
+							<p className="metric-figure mt-3 font-display text-3xl text-marketing-fg">
+								{RECETTE.signedMrr}
+							</p>
+						</div>
+						<div className="grid gap-3 sm:grid-cols-3">
+							<DossierCard title={copy.definition} body={copy.version} />
+							<DossierCard title={copy.controls} body={copy.period} />
+							<DossierCard title={copy.citation} body={copy.quality} />
+						</div>
+						<p className="text-sm text-marketing-fg-muted">{copy.refuse}</p>
+						<p className="text-sm text-marketing-fg-muted">{copy.rag}</p>
 					</div>
-					<p className="text-sm text-marketing-fg-muted">{copy.refuse}</p>
+					<aside className="border-t border-marketing-border p-5 lg:border-t-0 lg:border-l">
+						<p className="font-mono text-[11px] tracking-[0.12em] text-marketing-fg-subtle uppercase">
+							{copy.catalog}
+						</p>
+						<ul className="mt-3 space-y-2">
+							{copy.objects.map((item) => (
+								<li
+									key={item}
+									className="border border-marketing-border px-3 py-2 font-mono text-xs text-marketing-fg"
+								>
+									{item}
+								</li>
+							))}
+						</ul>
+					</aside>
 				</div>
 			</div>
 		</Figure>

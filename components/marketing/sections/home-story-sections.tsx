@@ -21,28 +21,28 @@ const PROBLEM: Localized<{
 		kicker: "The problem",
 		title: (
 			<>
-				Three MRRs before the board. Due diligence finds a{" "}
-				<span className="marketing-flare-text">fourth</span>.
+				Sources disagree. Due diligence finds another{" "}
+				<span className="marketing-flare-text">figure</span>.
 			</>
 		),
 		before: "Today",
 		after: "With Semforge",
 		rows: [
 			[
-				"Stripe says one MRR, the product database another, the CFO spreadsheet a third.",
-				"One MRR definition, signed by the founder or CFO — versioned.",
+				"Stripe says one figure, the product database another, the spreadsheet a third.",
+				"One definition, signed by a named owner — versioned.",
 			],
 			[
 				"Someone rebuilds the board pack from exports every month.",
 				"Board report, dashboard, PDF, and Power BI all read the signed figure.",
 			],
 			[
-				"Annual plans, trials, and discounts are reinvented in each tool.",
-				"Six choices are written once. Changing them needs a new signature.",
+				"Each tool reinvents the calculation choices.",
+				"Choices are written once. Changing them needs a new signature.",
 			],
 			[
-				"An AI assistant on raw exports invents a fourth MRR.",
-				"The assistant cites the signed metric — or stays quiet.",
+				"An AI assistant on raw exports invents another figure.",
+				"The assistant cites the signed Ossie metric. RAG stays on documents.",
 			],
 		],
 	},
@@ -50,28 +50,28 @@ const PROBLEM: Localized<{
 		kicker: "Le problème",
 		title: (
 			<>
-				Trois MRR avant le board. La due diligence en trouve un{" "}
-				<span className="marketing-flare-text">quatrième</span>.
+				Les sources divergent. La due diligence trouve un autre{" "}
+				<span className="marketing-flare-text">chiffre</span>.
 			</>
 		),
 		before: "Aujourd’hui",
 		after: "Avec Semforge",
 		rows: [
 			[
-				"Stripe dit un MRR, la base produit un autre, le tableur du DAF un troisième.",
-				"Une seule définition de MRR, signée par le fondateur ou le DAF — versionnée.",
+				"Stripe dit un chiffre, la base produit un autre, le tableur un troisième.",
+				"Une seule définition, signée par un responsable nommé — versionnée.",
 			],
 			[
 				"Quelqu’un reconstruit le pack board à partir d’exports chaque mois.",
 				"Reporting board, tableau de bord, PDF et Power BI lisent le chiffre signé.",
 			],
 			[
-				"Plans annuels, essais et remises sont réinventés dans chaque outil.",
-				"Six choix sont écrits une fois. Les changer demande une nouvelle signature.",
+				"Chaque outil réinvente les choix de calcul.",
+				"Les choix sont écrits une fois. Les changer demande une nouvelle signature.",
 			],
 			[
-				"Un assistant IA sur des exports invente un quatrième MRR.",
-				"L’assistant cite la métrique signée — ou se tait.",
+				"Un assistant IA sur des exports invente un autre chiffre.",
+				"L’assistant cite la métrique Ossie signée. Le RAG reste sur les documents.",
 			],
 		],
 	},
@@ -143,11 +143,11 @@ const SEGMENTS: Localized<{
 	items: readonly Segment[];
 }> = {
 	en: {
-		kicker: "Who it is for — now",
+		kicker: "Who it is for",
 		title: (
 			<>
-				SaaS teams who need one MRR before the next{" "}
-				<span className="marketing-flare-text">board</span>.
+				Any organization that must{" "}
+				<span className="marketing-flare-text">sign</span> a figure.
 			</>
 		),
 		items: [
@@ -155,41 +155,40 @@ const SEGMENTS: Localized<{
 				who: "SaaS founders & CFOs",
 				pain: "MRR in Stripe, MRR in the product database, MRR in the spreadsheet — and a board or fundraise in the next weeks.",
 				promise:
-					"One signed MRR, ARR, and paying accounts — from €490 / month.",
+					"The first commercial domain: signed MRR, ARR, and paying accounts.",
 				cta: "For SaaS teams",
 				href: "/saas",
 			},
 			{
-				who: "Design partners",
-				pain: "The pack is being built. Your billing source and disputed choices shape the defaults.",
+				who: "Other domains",
+				pain: "The sources allow more than one pack. The ontology proposes. A person activates.",
 				promise:
-					"Setup on us, price locked twelve months, monthly feedback call.",
+					"ops_health is a second published pack. A second business pack signed at a live client is still ahead.",
+				cta: "See the platform",
+				href: "/#platform",
+			},
+			{
+				who: "Design partners",
+				pain: "The first live setups shape the defaults. Your sources and disputed choices matter.",
+				promise: "Setup on us, monthly feedback call.",
 				cta: "Become a design partner",
 				href: "/design-partners",
 			},
 			{
-				who: "Already on a MRR dashboard?",
-				pain: "It computes Stripe's MRR well. It does not say which number the board can sign when the sources disagree.",
-				promise:
-					"Keep it. Semforge notarises the figure across sources — signed, not just charted.",
-				cta: "How a number is signed",
-				href: "/#path",
-			},
-			{
 				who: "Hosting & compliance",
-				pain: "Most MRR tools run in someone else’s cloud. You need your files in the EU, or on your own network.",
-				promise: "Two planes, one door. The SaaS never stores a customer row.",
+				pain: "You need your files in the EU, or on your own network. The SaaS must never store a customer row.",
+				promise: "Two planes, one door. Secrets stay in the data plane.",
 				cta: "Security & placement",
 				href: "/security",
 			},
 		],
 	},
 	fr: {
-		kicker: "Pour qui — maintenant",
+		kicker: "Pour qui",
 		title: (
 			<>
-				Les éditeurs SaaS qui ont besoin d’un seul MRR avant le prochain{" "}
-				<span className="marketing-flare-text">board</span>.
+				Toute organisation qui doit{" "}
+				<span className="marketing-flare-text">signer</span> un chiffre.
 			</>
 		),
 		items: [
@@ -197,31 +196,30 @@ const SEGMENTS: Localized<{
 				who: "Fondateurs & DAF SaaS",
 				pain: "Un MRR dans Stripe, un autre dans la base produit, un troisième dans le tableur — et un board ou une levée dans les semaines qui viennent.",
 				promise:
-					"Un seul MRR, ARR et comptes payants signés — dès 490 € / mois.",
+					"Le premier domaine commercial : MRR, ARR et comptes payants signés.",
 				cta: "Pour les éditeurs SaaS",
 				href: "/saas",
 			},
 			{
-				who: "Partenaires de conception",
-				pain: "Le pack est en construction. Votre source de facturation et vos choix contestés fixent les défauts.",
+				who: "Autres domaines",
+				pain: "Les sources permettent plus d’un pack. L’ontologie propose. Une personne active.",
 				promise:
-					"Mise en route offerte, prix bloqué douze mois, point de retour mensuel.",
+					"ops_health est un second pack publié. Un second pack métier signé chez un client réel reste devant nous.",
+				cta: "Voir la plateforme",
+				href: "/#platform",
+			},
+			{
+				who: "Partenaires de conception",
+				pain: "Les premières mises en route réelles fixent les défauts. Vos sources et vos choix contestés comptent.",
+				promise: "Mise en route offerte, point de retour mensuel.",
 				cta: "Devenir partenaire de conception",
 				href: "/design-partners",
 			},
 			{
-				who: "Déjà un dashboard MRR ?",
-				pain: "Il calcule bien le MRR de Stripe. Il ne dit pas quel chiffre le board peut signer quand les sources divergent.",
-				promise:
-					"Gardez-le. Semforge notarie le chiffre entre les sources — signé, pas seulement affiché.",
-				cta: "Comment un chiffre est signé",
-				href: "/#path",
-			},
-			{
 				who: "Hébergement et conformité",
-				pain: "La plupart des outils MRR tournent dans le cloud de quelqu’un d’autre. Il vous faut vos fichiers dans l’UE, ou sur votre propre réseau.",
+				pain: "Il vous faut vos fichiers dans l’UE, ou sur votre propre réseau. Le SaaS ne doit jamais stocker une ligne client.",
 				promise:
-					"Deux plans, une porte. Le SaaS ne stocke jamais une ligne client.",
+					"Deux plans, une porte. Les secrets restent dans le data plane.",
 				cta: "Sécurité et placement",
 				href: "/security",
 			},
@@ -293,8 +291,8 @@ const STATUS: Localized<{
 			{
 				label: "Runs today",
 				items: [
-					"Connecting Postgres, Stripe, HubSpot, or CSV, and proposing the saas_revenue pack from the streams",
-					"Bronze Parquet, dbt build, signed Gold 1.0.0 on the recette, and cited reads",
+					"Connecting Postgres, MySQL, Stripe, HubSpot, CSV, or documents, then proposing packs from the ontology",
+					"dbt medallion, signed Ossie on Gold, cited reads, documentary RAG, and PBIP compiled from Ossie",
 					"The recette oracle and the signed read return 16 536,41 € for March 2025",
 				],
 			},
@@ -303,13 +301,13 @@ const STATUS: Localized<{
 				items: [
 					"Design-partner setups on live billing",
 					"Hosted placement named in the contract",
-					"The SaaS revenue pack with sponsors who sign",
+					"A first live sponsor who signs saas_revenue",
 				],
 			},
 			{
 				label: "Not yet",
 				items: [
-					"Other published packs",
+					"A second business pack signed at a live client",
 					"A MRR signed on a live customer's Stripe",
 					"ISO 27001 or SOC 2 certificates",
 				],
@@ -331,8 +329,8 @@ const STATUS: Localized<{
 			{
 				label: "Tourne aujourd’hui",
 				items: [
-					"Brancher Postgres, Stripe, HubSpot ou un CSV, et proposer le pack saas_revenue depuis les streams",
-					"Bronze Parquet, construction dbt, Gold 1.0.0 signé sur la recette, et lectures citées",
+					"Brancher Postgres, MySQL, Stripe, HubSpot, un CSV ou des documents, puis proposer des packs depuis l’ontologie",
+					"Médaillon dbt, Ossie signé sur le Gold, lectures citées, RAG documentaire, et PBIP compilé depuis Ossie",
 					"L’oracle de recette et la lecture signée rendent 16 536,41 € pour mars 2025",
 				],
 			},
@@ -341,13 +339,13 @@ const STATUS: Localized<{
 				items: [
 					"Mises en route partenaires sur une facturation réelle",
 					"Placement hébergé nommé dans le contrat",
-					"Le pack revenus SaaS avec des sponsors qui signent",
+					"Un premier sponsor live qui signe saas_revenue",
 				],
 			},
 			{
 				label: "Pas encore",
 				items: [
-					"D’autres packs publiés",
+					"Un second pack métier signé chez un client réel",
 					"Un MRR signé sur le Stripe d’un vrai client",
 					"Les certificats ISO 27001 ou SOC 2",
 				],

@@ -18,4 +18,46 @@ jobs:
       - run: npm run lint
       - run: npm run typecheck
       - run: python3 recette/editeur-saas/generate.py --check
+      - run: pip install -e ./data-plane pytest && PYTHONPATH=data-plane/src python3 -m pytest -q data-plane/tests/unit
       - run: test -f docs/README.md && test -f graphisme/systeme.md
+  plane:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: atelier-plane
+          POSTGRES_DB: plane
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d plane"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -e ./data-plane pytest
+      - name: Migrate and start plane-api
+        run: |
+          set -a
+          source deploy/atelier/atelier.env
+          set +a
+          export PLANE_LAKE_DIR=/tmp/semforge-lake
+          export PLANE_BOOTSTRAP_DATABASE_URL=postgresql://postgres:atelier-plane@localhost:5432/plane
+          export PLANE_DATABASE_URL=postgresql://plane_api:atelier-plane-api@localhost:5432/plane
+          export PLANE_OWNER_DATABASE_URL=postgresql://plane_owner:atelier-plane-owner@localhost:5432/plane
+          PYTHONPATH=data-plane/src python3 -m data_plane.cli migrate
+          PYTHONPATH=data-plane/src python3 -m uvicorn data_plane.app:app --host 127.0.0.1 --port 8080 &
+          for i in $(seq 1 30); do curl -fsS http://127.0.0.1:8080/healthz && break; sleep 1; done
+          curl -fsS http://127.0.0.1:8080/healthz
+      - name: Unit and attack tests
+        run: |
+          set -a
+          source deploy/atelier/atelier.env
+          set +a
+          export PLANE_API_URL=http://127.0.0.1:8080
+          PYTHONPATH=data-plane/src python3 -m pytest -q data-plane/tests/unit data-plane/tests/attack

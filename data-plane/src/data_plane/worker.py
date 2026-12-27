@@ -6,7 +6,7 @@ import time
 import traceback
 
 from data_plane.core import connect, emit_event, jsonb, new_id, utcnow
-from data_plane.engine import build_gold, extract_stream, log_run
+from data_plane.engine import build_gold, extract_stream, log_run, refresh_build_target
 
 
 def process_run(run_id: str) -> None:
@@ -75,6 +75,11 @@ def _load(run: dict) -> None:
                 ),
             )
             log_run(conn, str(run["run_id"]), "landed", {"stream": landed["stream"], "rows": landed["row_count"]})
+    if connection and connection.get("connector") == "documents":
+        from data_plane.rag import index_tenant_documents
+
+        with connect() as conn:
+            index_tenant_documents(conn, run["tenant_id"])
 
 
 def _build(run: dict) -> None:
@@ -92,12 +97,19 @@ def enqueue_due_schedules() -> None:
             """
         ).fetchall()
         for row in due:
+            target = refresh_build_target(conn, row["tenant_id"], row["domain"])
             conn.execute(
                 """
                 INSERT INTO plane.runs(run_id, tenant_id, kind, domain, target, payload, status, requested_by)
-                VALUES (%s,%s,'build',%s,'live',%s,'queued','scheduler')
+                VALUES (%s,%s,'build',%s,%s,%s,'queued','scheduler')
                 """,
-                (new_id(), row["tenant_id"], row["domain"], jsonb({"domain": row["domain"], "target": "live"})),
+                (
+                    new_id(),
+                    row["tenant_id"],
+                    row["domain"],
+                    target,
+                    jsonb({"domain": row["domain"], "target": target, "signed_rebuild": target == "live"}),
+                ),
             )
             interval = "1 day" if row["cadence"] == "daily" else "7 days" if row["cadence"] == "weekly" else "1 hour"
             conn.execute(

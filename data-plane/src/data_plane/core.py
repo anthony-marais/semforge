@@ -446,4 +446,13 @@ def content_hash(definition: dict) -> str:
     }
     if definition.get("matches_hash"):
         payload["matches_hash"] = definition["matches_hash"]
+    pack_id = definition.get("domain") or definition.get("pack_id") or "saas_revenue"
+    version = str(definition.get("pack_version") or "1.0.0")
+    if definition.get("ossie_hash"):
+        payload["ossie_hash"] = definition["ossie_hash"]
+    else:
+        from data_plane.ossie import ossie_hash
+
+        payload["ossie_hash"] = ossie_hash(pack_id, version)
+    payload["domain"] = pack_id
     return canonical_hash(payload)

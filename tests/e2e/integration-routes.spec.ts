@@ -6,7 +6,7 @@ test("integration routes reject unsigned and unauthenticated requests", async ({
 	const chat = await request.post("/api/ai/chat", {
 		data: { messages: [] },
 	});
-	expect(chat.status()).toBe(401);
+	expect(chat.status()).toBe(410);
 
 	const webhook = await request.post("/api/webhooks/stripe", {
 		data: {},

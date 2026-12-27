@@ -7,7 +7,10 @@ import { SetupPanel } from "@/components/semforge/setup-panel";
 const dashboardRoute = getRouteApi("/dashboard");
 
 const setupSearchSchema = z.object({
-	step: z.enum(["sources", "pack", "bind", "check", "sign"]).optional(),
+	step: z
+		.enum(["sources", "ontology", "pack", "bind", "check", "sign"])
+		.optional(),
+	pack: z.string().optional(),
 });
 
 export const Route = createFileRoute("/dashboard/setup")({
@@ -19,11 +22,11 @@ export const Route = createFileRoute("/dashboard/setup")({
 		return (
 			<DashboardShell
 				title="Setup"
-				kicker="Connect, bind, sign"
+				kicker="Connect, propose, sign"
 				sidebarOpen={sidebarOpen}
 				sidebarWidth={sidebarWidth}
 			>
-				<SetupPanel initialStep={search.step} />
+				<SetupPanel initialStep={search.step} initialPack={search.pack} />
 			</DashboardShell>
 		);
 	},

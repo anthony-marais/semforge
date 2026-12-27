@@ -15,6 +15,7 @@ import {
 	TableHeader,
 	TableRow,
 } from "@/components/ui/table";
+import { useActiveDomain } from "@/hooks/use-active-domain";
 import { formatParisDate } from "@/lib/semforge/months";
 import { trpc } from "@/trpc/client";
 
@@ -63,6 +64,7 @@ function testLabel(code?: string | null): string {
 export function MonitorPanel() {
 	const utils = trpc.useUtils();
 	const context = trpc.semforge.context.useQuery();
+	const domain = useActiveDomain();
 	const canIntegrate = Boolean(context.data?.canIntegrate);
 	const connections = trpc.semforge.connections.useQuery(undefined, {
 		enabled: canIntegrate,
@@ -195,9 +197,7 @@ export function MonitorPanel() {
 							.
 						</p>
 						<Button
-							onClick={() =>
-								schedule.mutate({ domain: "saas_revenue", cadence: "daily" })
-							}
+							onClick={() => schedule.mutate({ domain, cadence: "daily" })}
 							disabled={schedule.isPending || scheduleEnabled}
 						>
 							{scheduleEnabled ? "Daily 06:00 enabled" : "Enable daily 06:00"}

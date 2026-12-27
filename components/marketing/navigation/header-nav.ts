@@ -57,33 +57,32 @@ export const NAV: Localized<NavCopy> = {
 			{
 				title: "The platform",
 				href: "/#platform",
-				description:
-					"Sources, proposed pack, Bronze, build, signed Gold, then reads.",
+				description: "Sources, ontology, medallion, signed Ossie, then reads.",
 				icon: LayersIcon,
 			},
 			{
 				title: "How it works",
 				href: "/#path",
 				description:
-					"Setup in five steps — sources, pack, bind, check, sign — then a read.",
+					"Connect, propose, activate, build, sign — then a cited read.",
 				icon: RouteIcon,
 			},
 			{
-				title: "SaaS revenue pack",
+				title: "Proof pack",
 				href: "/#product",
-				description: "Model, metrics, and a signed report — with an owner.",
+				description: "saas_revenue: signed MRR, recette, and a named owner.",
 				icon: PackageIcon,
 			},
 			{
 				title: "Channels",
 				href: "/#channels",
-				description: "Dashboard, PDF, Power BI, assistant — one figure.",
+				description: "Dashboard, PDF, Power BI, assistant — one signed figure.",
 				icon: SplitIcon,
 			},
 			{
 				title: "Power BI ready",
 				href: "/concepts#power-bi",
-				description: "Reports generated from the signed definition.",
+				description: "PBIP compiled from the signed Ossie model.",
 				icon: BarChart3Icon,
 			},
 			{
@@ -96,7 +95,8 @@ export const NAV: Localized<NavCopy> = {
 			{
 				title: "AI assistant",
 				href: "/#assistant",
-				description: "Answers from signed metrics only — and says who signed.",
+				description:
+					"Reads the signed Ossie catalogue. The code cites the figure.",
 				icon: BotIcon,
 			},
 		],
@@ -104,13 +104,14 @@ export const NAV: Localized<NavCopy> = {
 			{
 				title: "SaaS teams",
 				href: "/saas",
-				description: "SaaS revenue pack — one signed MRR, from €490 / month.",
+				description:
+					"First commercial domain — signed MRR, ARR, paying accounts.",
 				icon: RepeatIcon,
 			},
 			{
 				title: "Design partners",
 				href: "/design-partners",
-				description: "Shape the pack with us. Setup on us, price locked.",
+				description: "Shape the pack with us. Setup on us.",
 				icon: RocketIcon,
 			},
 		],
@@ -133,20 +134,22 @@ export const NAV: Localized<NavCopy> = {
 				title: "The project",
 				href: "/about",
 				description:
-					"A data platform, the SaaS pack today, the limits, and what is not true yet.",
+					"A horizontal platform, the proof pack, the limits, and what is not true yet.",
 				icon: BuildingIcon,
 			},
 		],
 		contact: {
 			title: "Contact",
 			href: "/contact",
-			description: "A 30-minute call about one number.",
+			description:
+				"A 30-minute call about your sources and the figure to sign.",
 			icon: MailIcon,
 		},
 		offer: {
 			title: "Offer",
 			href: "/pricing",
-			description: "SaaS pack from €490 / month. No free trial.",
+			description:
+				"Activated domain. SaaS pack first. Talk about your project.",
 			icon: CompassIcon,
 		},
 		labels: {
@@ -173,34 +176,34 @@ export const NAV: Localized<NavCopy> = {
 				title: "La plateforme",
 				href: "/#platform",
 				description:
-					"Sources, pack proposé, Bronze, construction, Gold signé, puis lectures.",
+					"Sources, ontologie, médaillon, Ossie signé, puis lectures.",
 				icon: LayersIcon,
 			},
 			{
 				title: "Comment ça marche",
 				href: "/#path",
 				description:
-					"Setup en cinq étapes — sources, pack, bind, check, sign — puis lecture.",
+					"Brancher, proposer, activer, construire, signer — puis une lecture citée.",
 				icon: RouteIcon,
 			},
 			{
-				title: "Pack revenus SaaS",
+				title: "Pack de preuve",
 				href: "/#product",
 				description:
-					"Modèle, métriques et rapport signé — avec un responsable nommé.",
+					"saas_revenue : MRR signé, recette, et un responsable nommé.",
 				icon: PackageIcon,
 			},
 			{
 				title: "Canaux",
 				href: "/#channels",
 				description:
-					"Tableau de bord, PDF, Power BI, assistant — un seul chiffre.",
+					"Tableau de bord, PDF, Power BI, assistant — un chiffre signé.",
 				icon: SplitIcon,
 			},
 			{
 				title: "Prêt pour Power BI",
 				href: "/concepts#power-bi",
-				description: "Des rapports générés à partir de la définition signée.",
+				description: "PBIP compilé depuis le modèle Ossie signé.",
 				icon: BarChart3Icon,
 			},
 			{
@@ -213,8 +216,7 @@ export const NAV: Localized<NavCopy> = {
 			{
 				title: "Assistant IA",
 				href: "/#assistant",
-				description:
-					"Répond uniquement depuis les métriques signées — et dit qui les a signées.",
+				description: "Lit le catalogue Ossie signé. Le code cite le chiffre.",
 				icon: BotIcon,
 			},
 		],
@@ -222,7 +224,8 @@ export const NAV: Localized<NavCopy> = {
 			{
 				title: "Éditeurs SaaS",
 				href: "/saas",
-				description: "Pack revenus SaaS — un seul MRR signé, dès 490 € / mois.",
+				description:
+					"Premier domaine commercial — MRR, ARR et comptes payants signés.",
 				icon: RepeatIcon,
 			},
 			{
@@ -251,20 +254,21 @@ export const NAV: Localized<NavCopy> = {
 				title: "Le projet",
 				href: "/about",
 				description:
-					"Une plateforme data, le pack SaaS aujourd’hui, les limites, et ce qui n’existe pas encore.",
+					"Une plateforme horizontale, le pack de preuve, les limites, et ce qui n’existe pas encore.",
 				icon: BuildingIcon,
 			},
 		],
 		contact: {
 			title: "Contact",
 			href: "/contact",
-			description: "Un appel de 30 minutes autour d’un chiffre.",
+			description:
+				"Un appel de 30 minutes autour de vos sources et du chiffre à signer.",
 			icon: MailIcon,
 		},
 		offer: {
 			title: "Offre",
 			href: "/pricing",
-			description: "Pack SaaS dès 490 € / mois. Sans essai gratuit.",
+			description: "Domaine activé. Pack SaaS d’abord. Parler de votre projet.",
 			icon: CompassIcon,
 		},
 		labels: {

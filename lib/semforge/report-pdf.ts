@@ -45,9 +45,15 @@ export async function loadSignedReport(input: {
 		userId: input.userId,
 		role: input.role,
 	});
-	return plane.request<ReportPayload>("POST", "/v1/reports/signed_mrr/data", {
+	const reports = await plane.request<Array<{ id: string; domain: string }>>(
+		"GET",
+		"/v1/reports",
+	);
+	const reportId = reports[0]?.id ?? "signed_mrr";
+	return plane.request<ReportPayload>("POST", `/v1/reports/${reportId}/data`, {
 		period: { from: input.from, to: input.to },
 		target: "live",
+		domain: reports[0]?.domain,
 	});
 }
 

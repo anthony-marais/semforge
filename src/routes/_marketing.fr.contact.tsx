@@ -9,10 +9,11 @@ export const Route = createFileRoute("/_marketing/fr/contact")({
 	},
 	head: () => ({
 		meta: [
-			{ title: "Parler de votre MRR" },
+			{ title: "Parler de votre projet" },
 			{
 				name: "description",
-				content: "Un appel de 30 minutes autour d’un MRR signé.",
+				content:
+					"Un appel de 30 minutes autour de vos sources et du chiffre à signer.",
 			},
 		],
 	}),

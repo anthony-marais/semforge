@@ -48,13 +48,13 @@ const COPY: Localized<{
 }> = {
 	en: {
 		kicker: "Contact",
-		title: "Talk about your MRR",
+		title: "Talk about your project",
 		lead: "A 30-minute call is enough. Rough answers to these four questions are fine.",
 		questions: [
-			"Board, fundraise, or due diligence within ~8 weeks?",
-			"Are Stripe MRR and deck MRR the same number today?",
-			"Who signs the figure before it goes out?",
-			"Postgres, Stripe, HubSpot, or CSV — and who opens access?",
+			"Which figure must someone sign before it goes out?",
+			"Which sources already disagree on that figure?",
+			"Who signs, and who only reads?",
+			"Postgres, MySQL, Stripe, HubSpot, CSV, or documents — and who opens access?",
 		],
 		firstName: "First name",
 		lastName: "Last name",
@@ -68,13 +68,13 @@ const COPY: Localized<{
 	},
 	fr: {
 		kicker: "Contact",
-		title: "Parler de votre MRR",
+		title: "Parler de votre projet",
 		lead: "Un appel de 30 minutes suffit. Des réponses approximatives à ces quatre questions suffisent.",
 		questions: [
-			"Board, levée ou due diligence dans les ~8 semaines ?",
-			"Le MRR Stripe et celui du deck sont-ils le même nombre aujourd’hui ?",
-			"Qui signe le chiffre avant de l’envoyer ?",
-			"Postgres, Stripe, HubSpot ou CSV — et qui ouvre l’accès ?",
+			"Quel chiffre quelqu’un doit-il signer avant de l’envoyer ?",
+			"Quelles sources divergent déjà sur ce chiffre ?",
+			"Qui signe, et qui lit seulement ?",
+			"Postgres, MySQL, Stripe, HubSpot, CSV ou documents — et qui ouvre l’accès ?",
 		],
 		firstName: "Prénom",
 		lastName: "Nom",

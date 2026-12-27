@@ -79,7 +79,7 @@ export function EmailChrome({
 						}}
 					/>
 					<Text style={{ fontSize: "12px", lineHeight: "20px", color: muted }}>
-						Semforge · signed MRR for European SaaS editors
+						Semforge · from your sources to a signed figure
 					</Text>
 				</Container>
 			</Body>

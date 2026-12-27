@@ -167,6 +167,24 @@ def run_dbt_gold(
         facts = rows("SELECT * FROM fact_mrr_month")
         dim_account = rows("SELECT * FROM dim_account")
         dim_month = rows("SELECT * FROM dim_month")
+        tables = {
+            row[0]
+            for row in con.execute(
+                "SELECT table_name FROM information_schema.tables WHERE table_schema='main'"
+            ).fetchall()
+        }
+        movements = rows("SELECT * FROM fact_mrr_movement") if "fact_mrr_movement" in tables else []
+        retention = rows("SELECT * FROM fact_retention_month") if "fact_retention_month" in tables else []
+        silver = {}
+        for name in sorted(tables):
+            if name.startswith("stg_") or name.startswith("int_"):
+                preview = rows(f"SELECT * FROM {name} LIMIT 20")
+                counted = con.execute(f"SELECT count(*) FROM {name}").fetchone()[0]
+                silver[name] = {
+                    "row_count": int(counted),
+                    "columns": list(preview[0].keys()) if preview else [],
+                    "preview": preview,
+                }
         con.close()
         normalized = []
         for row in facts:
@@ -184,11 +202,64 @@ def run_dbt_gold(
                     "is_paying": bool(row.get("is_paying")),
                 }
             )
+        def _month(value):
+            return value.isoformat()[:10] if hasattr(value, "isoformat") else str(value)[:10]
+
+        normalized_movements = []
+        for row in movements:
+            if not row.get("movement_type"):
+                continue
+            normalized_movements.append(
+                {
+                    "account_id": str(row["account_id"]),
+                    "month": _month(row["month"]),
+                    "movement_type": str(row["movement_type"]),
+                    "amount_eur": Decimal(str(row.get("amount_eur") or 0)),
+                    "signed_eur": Decimal(str(row.get("signed_eur") or 0)),
+                }
+            )
+        normalized_retention = []
+        for row in retention:
+            normalized_retention.append(
+                {
+                    "month": _month(row["month"]),
+                    "starting_mrr": Decimal(str(row.get("starting_mrr") or 0)),
+                    "ending_mrr": Decimal(str(row.get("ending_mrr") or 0)),
+                    "mrr_new": Decimal(str(row.get("mrr_new") or 0)),
+                    "mrr_reactivation": Decimal(str(row.get("mrr_reactivation") or 0)),
+                    "mrr_expansion": Decimal(str(row.get("mrr_expansion") or 0)),
+                    "mrr_contraction": Decimal(str(row.get("mrr_contraction") or 0)),
+                    "mrr_churn": Decimal(str(row.get("mrr_churn") or 0)),
+                    "logo_churn_rate": Decimal(str(row.get("logo_churn_rate") or 0)),
+                    "nrr": Decimal(str(row.get("nrr") or 0)),
+                    "grr": Decimal(str(row.get("grr") or 0)),
+                }
+            )
+        silver_json = {}
+        for name, spec in silver.items():
+            silver_json[name] = {
+                "row_count": spec["row_count"],
+                "columns": spec["columns"],
+                "preview": [
+                    {
+                        key: (
+                            value.isoformat()
+                            if hasattr(value, "isoformat")
+                            else (str(value) if isinstance(value, Decimal) else value)
+                        )
+                        for key, value in row.items()
+                    }
+                    for row in spec["preview"]
+                ],
+            }
         return {
             "ok": True,
             "facts": normalized,
             "dim_account": dim_account,
             "dim_month": dim_month,
+            "movements": normalized_movements,
+            "retention": normalized_retention,
+            "silver": silver_json,
             "compiled": compiled,
             "pack_version": pack_version,
             "months": month_totals(normalized),
@@ -201,3 +272,101 @@ def run_dbt_gold(
 
 def released_sql(pack_version: str) -> dict[str, str]:
     return released_models("saas_revenue", pack_version)
+
+
+def run_dbt_events(*, sql_map: dict[str, str], events_manifest: str) -> dict:
+    work = Path(tempfile.mkdtemp(prefix="semforge-dbt-ops-"))
+    try:
+        models_dir = work / "models"
+        for rel, sql in sql_map.items():
+            check = validate_sql(sql)
+            if not check["ok"]:
+                return {"ok": False, "reason": f"{rel}:{check['reason']}"}
+            dest = models_dir / rel.replace("models/", "", 1)
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            dest.write_text(sql, encoding="utf-8")
+        (work / "dbt_project.yml").write_text(
+            "name: semforge\nversion: '1.0.0'\nprofile: semforge\nmodel-paths: ['models']\n",
+            encoding="utf-8",
+        )
+        events_path = _parquet_path(events_manifest)
+        (models_dir / "sources.yml").write_text(
+            "\n".join(
+                [
+                    "version: 2",
+                    "sources:",
+                    "  - name: bronze",
+                    "    tables:",
+                    "      - name: events",
+                    "        meta:",
+                    f"          external_location: '{events_path}'",
+                    "",
+                ]
+            ),
+            encoding="utf-8",
+        )
+        (work / "profiles.yml").write_text(
+            "\n".join(
+                [
+                    "semforge:",
+                    "  target: duck",
+                    "  outputs:",
+                    "    duck:",
+                    "      type: duckdb",
+                    f"      path: '{work / 'gold.duckdb'}'",
+                    "      schema: main",
+                    "      threads: 1",
+                    "",
+                ]
+            ),
+            encoding="utf-8",
+        )
+        env = os.environ.copy()
+        env["DBT_SEND_ANONYMOUS_USAGE_STATS"] = "0"
+        proc = subprocess.run(
+            ["dbt", "run", "--project-dir", str(work), "--profiles-dir", str(work)],
+            capture_output=True,
+            text=True,
+            env=env,
+            timeout=120,
+            check=False,
+        )
+        if proc.returncode != 0:
+            return {"ok": False, "reason": (proc.stdout or proc.stderr)[-4000:]}
+        compiled = {}
+        compiled_root = work / "target" / "compiled" / "semforge" / "models"
+        if compiled_root.exists():
+            for path in compiled_root.rglob("*.sql"):
+                compiled[path.stem] = path.read_text(encoding="utf-8")
+        con = duckdb.connect(str(work / "gold.duckdb"), read_only=True)
+        result = con.execute("SELECT * FROM fact_event_month")
+        cols = [item[0] for item in result.description]
+        facts = []
+        for row in result.fetchall():
+            item = dict(zip(cols, row, strict=True))
+            month = item["month"]
+            facts.append(
+                {
+                    "month": month.isoformat()[:10] if hasattr(month, "isoformat") else str(month)[:10],
+                    "event_count": int(item["event_count"]),
+                }
+            )
+        silver = {}
+        preview = con.execute("SELECT * FROM stg_events LIMIT 20")
+        preview_cols = [item[0] for item in preview.description]
+        preview_rows = [dict(zip(preview_cols, row, strict=True)) for row in preview.fetchall()]
+        counted = con.execute("SELECT count(*) FROM stg_events").fetchone()[0]
+        silver["stg_events"] = {
+            "row_count": int(counted),
+            "columns": preview_cols,
+            "preview": [
+                {key: (value.isoformat() if hasattr(value, "isoformat") else value) for key, value in row.items()}
+                for row in preview_rows
+            ],
+        }
+        con.close()
+        return {"ok": True, "facts": facts, "compiled": compiled, "silver": silver}
+    except Exception as exc:
+        return {"ok": False, "reason": str(exc)}
+    finally:
+        shutil.rmtree(work, ignore_errors=True)

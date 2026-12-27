@@ -18,7 +18,7 @@ const COPY: Localized<{
 				<span className="marketing-flare-text">signed</span> reads.
 			</>
 		),
-		lead: "Semforge is a data platform. The SaaS revenue pack is the first domain you can activate. Other domains come later.",
+		lead: "Semforge is a horizontal data platform. The ontology proposes domains from the connected sources. A person activates. saas_revenue is the proof pack. ops_health is a second published pack.",
 	},
 	fr: {
 		kicker: "La plateforme",
@@ -28,7 +28,7 @@ const COPY: Localized<{
 				<span className="marketing-flare-text">signées</span>.
 			</>
 		),
-		lead: "Semforge est une plateforme data. Le pack revenus SaaS est le premier domaine activable. Les autres domaines viennent ensuite.",
+		lead: "Semforge est une plateforme data horizontale. L’ontologie propose des domaines depuis les sources branchées. Une personne active. saas_revenue est le pack de preuve. ops_health est un second pack publié.",
 	},
 };
 

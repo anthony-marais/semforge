@@ -15,6 +15,7 @@ import {
 	TableRow,
 } from "@/components/ui/table";
 import { Textarea } from "@/components/ui/textarea";
+import { useActiveDomain } from "@/hooks/use-active-domain";
 import { textValue } from "@/lib/semforge/months";
 import { trpc } from "@/trpc/client";
 
@@ -28,6 +29,14 @@ type BuildView = {
 	pack_source?: string;
 	gold_engine?: string;
 	dbt_matched?: boolean;
+	silver?: Record<
+		string,
+		{ row_count?: number; preview?: Array<Record<string, unknown>> }
+	>;
+	node_status?: Record<string, string>;
+	impact?: Record<string, { upstream?: string[]; downstream?: string[] }>;
+	history?: Array<{ id: string; status: string; target?: string | null }>;
+	freshness?: string | null;
 };
 
 type PackDraft = {
@@ -53,20 +62,21 @@ export function AtelierPanel({
 } = {}) {
 	const utils = trpc.useUtils();
 	const context = trpc.semforge.context.useQuery();
+	const domain = useActiveDomain();
 	const build = trpc.semforge.buildView.useQuery(
-		{ domain: "saas_revenue", target: "draft" },
+		{ domain, target: "draft" },
 		{ enabled: Boolean(context.data?.canIntegrate), retry: false },
 	);
 	const health = trpc.semforge.domainHealth.useQuery(
-		{ domain: "saas_revenue" },
+		{ domain: domain },
 		{ enabled: Boolean(context.data?.canIntegrate), retry: false },
 	);
 	const compare = trpc.semforge.compareBuilds.useQuery(
-		{ domain: "saas_revenue" },
+		{ domain: domain },
 		{ enabled: Boolean(context.data?.canIntegrate), retry: false },
 	);
 	const packDraft = trpc.semforge.packDraft.useQuery(
-		{ domain: "saas_revenue" },
+		{ domain: domain },
 		{ enabled: Boolean(context.data?.canIntegrate), retry: false },
 	);
 	const saveDraft = trpc.semforge.savePackDraft.useMutation({
@@ -79,12 +89,13 @@ export function AtelierPanel({
 			await utils.semforge.domainHealth.invalidate();
 			await utils.semforge.compareBuilds.invalidate();
 			await utils.semforge.definition.invalidate();
+			await utils.semforge.runs.invalidate();
 		},
 	});
 	const [selected, setSelected] = useState<string | null>(null);
 	const [previewTable, setPreviewTable] = useState("fact_mrr_month");
 	const preview = trpc.semforge.goldPreview.useQuery(
-		{ domain: "saas_revenue", table: previewTable, target: "draft" },
+		{ domain: domain, table: previewTable, target: "draft" },
 		{ enabled: Boolean(context.data?.canIntegrate), retry: false },
 	);
 	const draft = packDraft.data as PackDraft | undefined;
@@ -139,7 +150,7 @@ export function AtelierPanel({
 	const persist = async () => {
 		if (!yamlValue) return;
 		const result = (await validateDraft.mutateAsync({
-			domain: "saas_revenue",
+			domain: domain,
 			pack_yaml: yamlValue,
 			models: modelMap,
 		})) as { ok?: boolean; errors?: Array<{ field: string; reason: string }> };
@@ -150,7 +161,7 @@ export function AtelierPanel({
 		}
 		setErrors([]);
 		await saveDraft.mutateAsync({
-			domain: "saas_revenue",
+			domain: domain,
 			pack_yaml: yamlValue,
 			models: modelMap,
 		});
@@ -166,6 +177,7 @@ export function AtelierPanel({
 				drift?: { ok?: boolean; drifts?: unknown };
 				tests?: unknown;
 				status?: string;
+				built_at?: string | null;
 		  }
 		| undefined;
 	const compareData = compare.data as Compare | undefined;
@@ -212,6 +224,7 @@ export function AtelierPanel({
 							nodes={viewNodes}
 							edges={viewEdges}
 							selected={selectedId}
+							statuses={viewData?.node_status}
 							onSelect={(nodeId) => {
 								setSelected(nodeId);
 								onOpenSql?.(nodeId);
@@ -243,10 +256,18 @@ export function AtelierPanel({
 						</pre>
 						<p className="text-xs text-muted-foreground">
 							Depends on:{" "}
-							{viewEdges
-								.filter((edge) => edge.to === selectedId)
-								.map((edge) => edge.from)
-								.join(", ") || "—"}
+							{(selectedId &&
+								viewData?.impact?.[selectedId]?.upstream?.join(", ")) ||
+								"—"}
+						</p>
+						<p className="text-xs text-muted-foreground">
+							Impacts:{" "}
+							{(selectedId &&
+								viewData?.impact?.[selectedId]?.downstream?.join(", ")) ||
+								"—"}
+						</p>
+						<p className="text-xs text-muted-foreground">
+							Freshness: {viewData?.freshness ?? "not built"}
 						</p>
 					</CardContent>
 				</Card>
@@ -266,6 +287,13 @@ export function AtelierPanel({
 							<p className="text-muted-foreground">
 								{(viewData?.rejects ?? []).length} reject sample(s)
 							</p>
+							{(viewData?.tests ?? [])
+								.filter((test) => test.status === "fail")
+								.map((test) => (
+									<p key={`fail-${test.name}`} className="text-destructive">
+										{test.name} failed · {test.failures ?? 0} row(s)
+									</p>
+								))}
 						</CardContent>
 					</Card>
 					<Card>
@@ -281,6 +309,9 @@ export function AtelierPanel({
 										: "No build yet"}
 							</p>
 							<p>Schema drift: {healthData?.drift?.ok ? "none" : "detected"}</p>
+							<p>
+								Freshness: {viewData?.freshness ?? healthData?.built_at ?? "—"}
+							</p>
 							<p>
 								Fingerprint:{" "}
 								{compareData?.same_fingerprint ? "same" : "different"}
@@ -365,13 +396,9 @@ export function AtelierPanel({
 						</CardHeader>
 						<CardContent className="space-y-3">
 							<p className="text-sm text-muted-foreground">
-								The released saas_revenue pack stays locked. Edits create a
-								tenant draft SQL.{" "}
-								{viewData?.dbt_matched
-									? "dbt compiled and published this warehouse after matching the Python candidate for every signed month."
-									: "The warehouse stays on the Python engine until dbt matches every signed month."}{" "}
-								SQL is SELECT or WITH only. Nothing is published without
-								signature.
+								The released pack stays locked. Edits create a tenant draft SQL.
+								dbt is the only calculator. SQL is SELECT or WITH only. Nothing
+								is published without signature. Amounts stay on cited metrics.
 							</p>
 							<Textarea
 								value={yamlValue}
@@ -408,9 +435,15 @@ export function AtelierPanel({
 								</Button>
 								<Button
 									variant="outline"
-									onClick={() => buildDraft.mutate({ domain: "saas_revenue" })}
+									onClick={() => buildDraft.mutate({ domain: domain })}
 								>
 									Build draft
+								</Button>
+								<Button
+									variant="outline"
+									onClick={() => buildDraft.mutate({ domain: domain })}
+								>
+									Test draft
 								</Button>
 							</div>
 							{errors.length > 0 ? (
@@ -427,6 +460,37 @@ export function AtelierPanel({
 							) : null}
 						</CardContent>
 					</Card>
+					<Card>
+						<CardHeader>
+							<CardTitle>Run history</CardTitle>
+						</CardHeader>
+						<CardContent className="space-y-1 text-sm">
+							{(viewData?.history ?? []).length === 0 ? (
+								<p className="text-muted-foreground">No draft builds yet.</p>
+							) : (
+								(viewData?.history ?? []).map((run) => (
+									<p key={run.id}>
+										{run.target ?? "draft"} · {run.status}
+									</p>
+								))
+							)}
+						</CardContent>
+					</Card>
+					{viewData?.silver ? (
+						<Card>
+							<CardHeader>
+								<CardTitle>Silver preview</CardTitle>
+							</CardHeader>
+							<CardContent className="space-y-2 text-sm">
+								{Object.entries(viewData.silver).map(([name, spec]) => (
+									<p key={name}>
+										{name} · {spec.row_count ?? 0} rows · preview{" "}
+										{(spec.preview ?? []).length}
+									</p>
+								))}
+							</CardContent>
+						</Card>
+					) : null}
 				</>
 			) : null}
 		</div>

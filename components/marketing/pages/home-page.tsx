@@ -25,12 +25,12 @@ export const HOME_META: Localized<{ title: string; description: string }> = {
 	en: {
 		title: "Semforge — From your sources to a signed figure",
 		description:
-			"Semforge connects sources, proposes the pack, builds Gold, and serves signed reads to the dashboard, PDF, Power BI, and assistant. Today: one signed MRR for SaaS teams.",
+			"Semforge connects sources, proposes domains, builds a medallion, and publishes signed Ossie models. Reporting tools and LLMs read those models. saas_revenue remains the proof pack.",
 	},
 	fr: {
 		title: "Semforge — De vos sources à un chiffre signé",
 		description:
-			"Semforge branche les sources, propose le pack, construit le Gold, et sert des lectures signées au tableau de bord, au PDF, à Power BI et à l’assistant. Aujourd’hui : un seul MRR signé pour les éditeurs SaaS.",
+			"Semforge connecte les sources, propose les domaines, construit un médaillon, et publie des modèles Ossie signés. Les outils de reporting et les LLM lisent ces modèles. saas_revenue reste le pack de preuve.",
 	},
 };
 
@@ -44,12 +44,12 @@ const FAQ: Localized<{
 			{
 				question: "Is Semforge only an MRR tool?",
 				answer:
-					"No. Semforge is a data platform: sources, a proposed pack, Bronze, build, signed Gold, then reads that do not recalculate. Today one pack is published: saas_revenue. Recette live stays 1.0.0. 1.1.0 opens as a draft; movements and NRR appear after signature. Other domains come later.",
+					"Semforge is a horizontal data platform: sources, ontology, activation, medallion, signed Ossie, then reads. saas_revenue is the proof pack. Recette live stays 1.0.0. 1.1.0 opens as a draft; movements and NRR appear after signature. ops_health is a second published pack.",
 			},
 			{
 				question: "Who is it for right now?",
 				answer:
-					"European SaaS teams whose founder or CFO must sign MRR before a board, fundraise, or due diligence — and whose Stripe, product database, and spreadsheet already disagree. HubSpot brings CRM companies for identity.",
+					"Any organization that must sign a figure from disagreeing sources. The first commercial domain is the SaaS revenue pack, for European teams whose founder or CFO signs MRR before a board, fundraise, or due diligence.",
 			},
 			{
 				question: "We already have a MRR dashboard. Why Semforge?",
@@ -57,24 +57,24 @@ const FAQ: Localized<{
 					"A MRR dashboard computes Stripe's MRR well. Semforge is for when the sources disagree and someone has to sign one figure: the choices are written, versioned, and signed, and every read cites mrr@version.",
 			},
 			{
-				question: "How long until a first trusted MRR?",
+				question: "How long until a first trusted figure?",
 				answer:
-					"Packaged setup is about two weeks: sources connected, six definition choices signed, first board report. It stops if the sponsor does not sign.",
+					"Packaged SaaS setup is about two weeks: sources connected, ontology proposed, six definition choices signed, first board report. Setup stops if the sponsor does not sign.",
 			},
 			{
 				question: "Does the assistant invent definitions?",
 				answer:
-					"No. It queries approved metrics, cites freshness and quality, and may explain a drop. It does not recalculate from raw tables or invent a figure.",
+					"The assistant reads the signed Ossie catalogue, chooses a metric, and the code reads Gold. The answer cites the version. A documentary RAG excerpt never produces an amount.",
 			},
 			{
 				question: "Do you replace Power BI?",
 				answer:
-					"No. Power BI stays where people read numbers. One signed definition feeds the Semforge dashboard, the PDF, and a generated PBIP.",
+					"Power BI stays where people read numbers. One signed Ossie model feeds the Semforge dashboard, the PDF, and a compiled PBIP. The BI role reads live Gold.",
 			},
 			{
 				question: "Is there a free trial?",
 				answer:
-					"No. The SaaS pack starts from €490 / month after a paid or design-partner setup.",
+					"No. We start with a 30-minute call about your sources and the figure to sign.",
 			},
 		],
 	},
@@ -84,12 +84,12 @@ const FAQ: Localized<{
 			{
 				question: "Semforge est-il seulement un outil MRR ?",
 				answer:
-					"Non. Semforge est une plateforme data : sources, pack proposé, Bronze, construction, Gold signé, puis des lectures qui ne recalculent pas. Aujourd’hui un seul pack est publié : saas_revenue. La recette live reste 1.0.0. Le 1.1.0 s’ouvre en brouillon ; mouvements et NRR après signature. Les autres domaines viennent ensuite.",
+					"Semforge est une plateforme data horizontale : sources, ontologie, activation, médaillon, Ossie signé, puis lectures. saas_revenue est le pack de preuve. La recette live reste 1.0.0. Le 1.1.0 s’ouvre en brouillon ; mouvements et NRR après signature. ops_health est un second pack publié.",
 			},
 			{
 				question: "À qui s’adresse Semforge aujourd’hui ?",
 				answer:
-					"Aux éditeurs SaaS européens dont le fondateur ou le DAF doit signer le MRR avant un board, une levée ou une due diligence — et dont Stripe, la base produit et le tableur ne sont déjà pas d’accord. HubSpot apporte les sociétés CRM pour l’identité.",
+					"À toute organisation qui doit signer un chiffre quand les sources divergent. Le premier domaine commercial est le pack revenus SaaS, pour les équipes européennes dont le fondateur ou le DAF signe le MRR avant un board, une levée ou une due diligence.",
 			},
 			{
 				question: "Nous avons déjà un dashboard MRR. Pourquoi Semforge ?",
@@ -97,32 +97,32 @@ const FAQ: Localized<{
 					"Un dashboard MRR calcule bien le MRR de Stripe. Semforge sert quand les sources divergent et que quelqu’un doit signer un chiffre : les choix sont écrits, versionnés et signés, et chaque lecture cite mrr@version.",
 			},
 			{
-				question: "Combien de temps avant un premier MRR fiable ?",
+				question: "Combien de temps avant un premier chiffre fiable ?",
 				answer:
-					"La mise en route packagée dure environ deux semaines : sources branchées, six choix de définition signés, premier reporting board. Elle s’arrête si le sponsor ne signe pas.",
+					"La mise en route packagée SaaS dure environ deux semaines : sources branchées, ontologie proposée, six choix de définition signés, premier reporting board. Elle s’arrête si le sponsor ne signe pas.",
 			},
 			{
 				question: "L’assistant invente-t-il des définitions ?",
 				answer:
-					"Non. Il interroge les métriques approuvées, cite la fraîcheur et la qualité, et peut expliquer une baisse. Il ne recalcule pas à partir des tables brutes et n’invente pas de chiffre.",
+					"L’assistant lit le catalogue Ossie signé, choisit une métrique, et le code lit le Gold. La réponse cite la version. Un extrait RAG documentaire ne produit aucun montant.",
 			},
 			{
 				question: "Remplacez-vous Power BI ?",
 				answer:
-					"Non. Power BI reste là où l’on lit les chiffres. Une seule définition signée alimente le tableau de bord Semforge, le PDF et un PBIP généré.",
+					"Power BI reste là où l’on lit les chiffres. Un modèle Ossie signé alimente le tableau de bord Semforge, le PDF et un PBIP compilé. Le rôle BI lit le Gold live.",
 			},
 			{
 				question: "Y a-t-il un essai gratuit ?",
 				answer:
-					"Non. Le pack SaaS commence dès 490 € / mois après une mise en route payante ou design partner.",
+					"Non. On commence par un appel de 30 minutes autour de vos sources et du chiffre à signer.",
 			},
 		],
 	},
 };
 
 const TAGLINE: Localized<string> = {
-	en: "Connect the sources. Propose the pack. Sign the Gold. Every dashboard, every deck, every answer then reads the same figure.",
-	fr: "Branchez les sources. Proposez le pack. Signez le Gold. Chaque tableau de bord, chaque deck, chaque réponse lit ensuite le même chiffre.",
+	en: "Connect the sources. Let the ontology propose. Activate a domain. Sign the Ossie model. Every dashboard, every deck, every answer then reads the same figure.",
+	fr: "Branchez les sources. Laissez l’ontologie proposer. Activez un domaine. Signez le modèle Ossie. Chaque tableau de bord, chaque deck, chaque réponse lit ensuite le même chiffre.",
 };
 
 const CTA: Localized<CtaContent> = {
@@ -134,12 +134,12 @@ const CTA: Localized<CtaContent> = {
 			</>
 		),
 		description:
-			"A 30-minute call is enough to see if the platform and the SaaS pack fit. Rough answers are fine.",
+			"A 30-minute call is enough to see if the platform and a first domain fit. Rough answers are fine.",
 		questions: [
-			"Board, fundraise, or due diligence within ~8 weeks?",
-			"Are Stripe MRR and deck MRR the same number today?",
-			"Who signs the figure before it goes out?",
-			"Postgres, Stripe, HubSpot, or CSV — and who opens access?",
+			"Which figure must someone sign before it goes out?",
+			"Which sources already disagree on that figure?",
+			"Who signs, and who only reads?",
+			"Postgres, MySQL, Stripe, HubSpot, CSV, or documents — and who opens access?",
 		],
 		primaryCta: {
 			text: "Talk about your project",
@@ -156,12 +156,12 @@ const CTA: Localized<CtaContent> = {
 			</>
 		),
 		description:
-			"Un appel de 30 minutes suffit pour voir si la plateforme et le pack SaaS conviennent. Des réponses approximatives suffisent.",
+			"Un appel de 30 minutes suffit pour voir si la plateforme et un premier domaine conviennent. Des réponses approximatives suffisent.",
 		questions: [
-			"Board, levée ou due diligence dans les ~8 semaines ?",
-			"Le MRR Stripe et celui du deck sont-ils le même nombre aujourd’hui ?",
-			"Qui signe le chiffre avant de l’envoyer ?",
-			"Postgres, Stripe, HubSpot ou CSV — et qui ouvre l’accès ?",
+			"Quel chiffre quelqu’un doit-il signer avant de l’envoyer ?",
+			"Quelles sources divergent déjà sur ce chiffre ?",
+			"Qui signe, et qui lit seulement ?",
+			"Postgres, MySQL, Stripe, HubSpot, CSV ou documents — et qui ouvre l’accès ?",
 		],
 		primaryCta: {
 			text: "Parler de votre projet",

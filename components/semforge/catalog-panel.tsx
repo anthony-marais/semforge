@@ -19,6 +19,7 @@ import {
 	TableHeader,
 	TableRow,
 } from "@/components/ui/table";
+import { useActiveDomain } from "@/hooks/use-active-domain";
 import { trpc } from "@/trpc/client";
 
 type Metric = {
@@ -51,13 +52,14 @@ export function CatalogPanel({
 	section?: "all" | "metrics" | "gold";
 } = {}) {
 	const context = trpc.semforge.context.useQuery();
+	const domain = useActiveDomain();
 	const metrics = trpc.semforge.metrics.useQuery();
 	const schema = trpc.semforge.domainSchema.useQuery({
-		domain: "saas_revenue",
+		domain,
 		target: "live",
 	});
 	const lineage = trpc.semforge.lineage.useQuery({
-		domain: "saas_revenue",
+		domain,
 		target: "live",
 	});
 	const metricRows = (metrics.data as Metric[] | undefined) ?? [];

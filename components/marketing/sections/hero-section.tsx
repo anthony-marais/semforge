@@ -22,26 +22,26 @@ const COPY: Localized<{
 	channels: string;
 }> = {
 	en: {
-		badge: "Data platform · design partners open",
+		badge: "Horizontal data platform · design partners open",
 		first: "From your sources to a figure",
 		flare: "signed",
 		last: "read the same everywhere.",
-		lead: "Semforge connects disparate sources, proposes the pack, builds Gold, then the dashboard, PDF, Power BI, and assistant read the same signed version. Today: the SaaS revenue pack, from €490 / month.",
+		lead: "Semforge welcomes an organization, connects its sources, proposes the business domains those sources allow, builds a medallion, and publishes signed Apache Ossie models. Reporting tools and LLMs read those models. saas_revenue remains the proof pack.",
 		pilot: "Talk about your project",
-		how: "For SaaS teams",
+		how: "How it works",
 		channels:
-			"Sources · pack · Bronze · Gold · signed reads — dashboard, PDF, Power BI, assistant",
+			"Sources · ontology · medallion · signed Ossie · dashboard, PDF, Power BI, assistant",
 	},
 	fr: {
-		badge: "Plateforme data · partenaires de conception ouverts",
+		badge: "Plateforme data horizontale · partenaires de conception ouverts",
 		first: "De vos sources à un chiffre",
 		flare: "signé",
 		last: "lu partout pareil.",
-		lead: "Semforge branche les sources, propose le pack, construit le Gold, puis le tableau de bord, le PDF, Power BI et l’assistant lisent la même version signée. Aujourd’hui : le pack revenus SaaS, dès 490 € / mois.",
+		lead: "Semforge accueille une organisation, connecte ses sources, propose les domaines métier que ces sources permettent, construit un médaillon, et publie des modèles sémantiques Ossie signés. Les outils de reporting et les LLM lisent ces modèles. saas_revenue reste le pack de preuve.",
 		pilot: "Parler de votre projet",
-		how: "Pour les éditeurs SaaS",
+		how: "Comment ça marche",
 		channels:
-			"Sources · pack · Bronze · Gold · lectures signées — tableau de bord, PDF, Power BI, assistant",
+			"Sources · ontologie · médaillon · Ossie signé · tableau de bord, PDF, Power BI, assistant",
 	},
 };
 
@@ -96,7 +96,7 @@ export function HeroSection({ locale = "en" }: { locale?: MarketingLocale }) {
 								{copy.pilot}
 							</Link>
 							<Link
-								href={href("/saas")}
+								href={href("/#path")}
 								className="marketing-btn marketing-btn-ghost"
 							>
 								{copy.how}

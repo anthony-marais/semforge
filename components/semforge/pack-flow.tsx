@@ -93,7 +93,7 @@ export function PackFlow({
 				})}
 			</ol>
 			<p className="mt-2 text-xs text-muted-foreground">
-				Definition flow only. This fiche never shows a metric amount.
+				Definition flow only. This pack never shows a metric amount.
 			</p>
 		</div>
 	);

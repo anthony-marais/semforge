@@ -16,7 +16,7 @@ models/gold/*.sql
 - `parameters` : les six choix de calcul
 - `metrics`, `reports`
 
-Les packs livrés `saas_revenue` 1.0.0 et 1.1.0 ne sont pas éditables. La recette live reste la référence 1.0.0. Le 1.1.0 s’ouvre en brouillon ; mouvements et NRR après signature.
+Les packs livrés `saas_revenue` 1.0.0 et 1.1.0, ainsi que `ops_health` 1.0.0, ne sont pas éditables. La recette live reste la référence 1.0.0. Le 1.1.0 s’ouvre en brouillon ; mouvements et NRR après signature.
 
 ## Copie tenant
 

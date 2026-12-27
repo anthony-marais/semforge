@@ -23,7 +23,7 @@ const PAGE_CTA: Localized<CtaContent> = {
 		),
 		description: "A 30-minute call. Four questions. No free trial.",
 		primaryCta: { text: "Talk about your MRR", href: "/contact?intent=saas" },
-		secondaryCta: { text: "See the offer", href: "/pricing" },
+		secondaryCta: { text: "How it works", href: "/#path" },
 	},
 	fr: {
 		kicker: "Avant de signer",
@@ -35,7 +35,7 @@ const PAGE_CTA: Localized<CtaContent> = {
 		description:
 			"Un appel de 30 minutes. Quatre questions. Pas d’essai gratuit.",
 		primaryCta: { text: "Parler de votre MRR", href: "/contact?intent=saas" },
-		secondaryCta: { text: "Voir l’offre", href: "/pricing" },
+		secondaryCta: { text: "Comment ça marche", href: "/#path" },
 	},
 };
 
@@ -51,7 +51,7 @@ const PROJECT_CTA: Localized<CtaContent> = {
 			text: "Talk about your project",
 			href: "/contact?intent=saas",
 		},
-		secondaryCta: { text: "See the offer", href: "/pricing" },
+		secondaryCta: { text: "How it works", href: "/#path" },
 	},
 	fr: {
 		kicker: "Avant de signer",
@@ -66,7 +66,7 @@ const PROJECT_CTA: Localized<CtaContent> = {
 			text: "Parler de votre projet",
 			href: "/contact?intent=saas",
 		},
-		secondaryCta: { text: "Voir l’offre", href: "/pricing" },
+		secondaryCta: { text: "Comment ça marche", href: "/#path" },
 	},
 };
 
@@ -74,12 +74,12 @@ export const PRICING_META: Localized<{ title: string; description: string }> = {
 	en: {
 		title: "Offer",
 		description:
-			"SaaS revenue pack from €490 / month after a two-week setup. No free trial.",
+			"An activated domain. SaaS revenue pack first. Talk about your project.",
 	},
 	fr: {
 		title: "Offre",
 		description:
-			"Pack revenus SaaS dès 490 € / mois après deux semaines de mise en route. Pas d’essai gratuit.",
+			"Un domaine activé. Pack revenus SaaS d’abord. Parler de votre projet.",
 	},
 };
 
@@ -91,20 +91,20 @@ export function PricingPage({ locale }: { locale: MarketingLocale }) {
 					title: (
 						<>
 							Un seul MRR <span className="marketing-flare-text">signé</span>,
-							au prix d’un outil SaaS.
+							lu partout pareil.
 						</>
 					),
-					lead: "Un MRR que signe votre fondateur ou votre DAF, servi au board, au tableau de bord et à l’assistant. L’unité vendue est un domaine activé : aujourd’hui le pack revenus SaaS.",
+					lead: "Un MRR que signe votre fondateur ou votre DAF, servi au board, au tableau de bord et à l’assistant. L’unité vendue est un domaine activé. Le pack revenus SaaS est le premier domaine commercial. saas_revenue reste le pack de preuve.",
 				}
 			: {
 					kicker: "Offer",
 					title: (
 						<>
-							One <span className="marketing-flare-text">signed</span> MRR,
-							priced like a SaaS tool.
+							One <span className="marketing-flare-text">signed</span> MRR, read
+							the same everywhere.
 						</>
 					),
-					lead: "One MRR your founder or CFO signs, served to the board, the dashboard, and the assistant. The sold unit is an activated domain: today the SaaS revenue pack.",
+					lead: "One MRR your founder or CFO signs, served to the board, the dashboard, and the assistant. The sold unit is an activated domain. The SaaS revenue pack is the first commercial domain. saas_revenue remains the proof pack.",
 				};
 
 	return (
@@ -128,7 +128,7 @@ export function PricingPage({ locale }: { locale: MarketingLocale }) {
 									{
 										question: "Par où commencer ?",
 										answer:
-											"Le pack revenus SaaS : environ deux semaines de mise en route, puis dès 490 € / mois. Si le sponsor ne signe pas, on s’arrête.",
+											"Le pack revenus SaaS : environ deux semaines de mise en route, ontologie proposée, six choix signés. Si le sponsor ne signe pas, on s’arrête. Un appel de 30 minutes suffit pour commencer.",
 									},
 									{
 										question: "Pourquoi pas d’essai gratuit ?",
@@ -137,14 +137,15 @@ export function PricingPage({ locale }: { locale: MarketingLocale }) {
 									},
 									{
 										question: "Les lecteurs sont-ils facturés ?",
-										answer: "Pas un par un. La facture suit le pack.",
+										answer:
+											"Pas un par un. L’accès lecteur suit le domaine activé.",
 									},
 								]
 							: [
 									{
 										question: "Where should a SaaS team start?",
 										answer:
-											"The SaaS revenue pack: about two weeks of setup, then from €490 / month. If the sponsor does not sign, we stop.",
+											"The SaaS revenue pack: about two weeks of setup, ontology proposed, six choices signed. If the sponsor does not sign, we stop. A 30-minute call is enough to start.",
 									},
 									{
 										question: "Why is there no free trial?",
@@ -153,7 +154,8 @@ export function PricingPage({ locale }: { locale: MarketingLocale }) {
 									},
 									{
 										question: "Are readers billed?",
-										answer: "Not one by one. The invoice follows the pack.",
+										answer:
+											"Not one by one. Reader access follows the activated domain.",
 									},
 								],
 				}}
@@ -167,12 +169,12 @@ export const SAAS_META: Localized<{ title: string; description: string }> = {
 	en: {
 		title: "For SaaS teams",
 		description:
-			"One MRR, signed by your CFO. Postgres, Stripe, HubSpot, or CSV feed one definition of MRR, ARR, and paying accounts.",
+			"One MRR, signed by your CFO. Postgres, MySQL, Stripe, HubSpot, CSV, or documents feed one definition of MRR, ARR, and paying accounts.",
 	},
 	fr: {
 		title: "Pour les éditeurs SaaS",
 		description:
-			"Un seul MRR, signé par votre DAF. Postgres, Stripe, HubSpot ou CSV alimentent une seule définition du MRR, de l’ARR et des comptes payants.",
+			"Un seul MRR, signé par votre DAF. Postgres, MySQL, Stripe, HubSpot, CSV ou documents alimentent une seule définition du MRR, de l’ARR et des comptes payants.",
 	},
 };
 
@@ -196,8 +198,8 @@ export function SaasPage({ locale }: { locale: MarketingLocale }) {
 				}
 				lead={
 					isFr
-						? "Le pack revenus SaaS est la première activation de la plateforme Semforge. Facturation, base produit, HubSpot et CSV alimentent une définition. Le board, le tableau de bord et l’assistant lisent le même chiffre signé."
-						: "The SaaS revenue pack is the first activation of the Semforge platform. Billing, the product database, HubSpot, and CSV feed one definition. The board, the dashboard, and the assistant read the same signed figure."
+						? "Le pack revenus SaaS est le premier domaine commercial de la plateforme Semforge, et le pack de preuve. Postgres, MySQL, Stripe, HubSpot, CSV et documents alimentent une définition. Le board, le tableau de bord et l’assistant lisent le même chiffre signé."
+						: "The SaaS revenue pack is the first commercial domain of the Semforge platform, and the proof pack. Postgres, MySQL, Stripe, HubSpot, CSV, and documents feed one definition. The board, the dashboard, and the assistant read the same signed figure."
 				}
 			/>
 			<MarketingFrame className="px-6 pb-12 lg:px-10">
@@ -347,12 +349,12 @@ export const CONCEPTS_META: Localized<{ title: string; description: string }> =
 		en: {
 			title: "Concepts",
 			description:
-				"The words Semforge puts in your hands: source, pack, Bronze, build, Gold, Ossie, signature, citation.",
+				"The words Semforge puts in your hands: source, ontology, pack, medallion, Ossie, signature, citation, RAG.",
 		},
 		fr: {
 			title: "Concepts",
 			description:
-				"Les mots que Semforge met entre vos mains : source, pack, Bronze, build, Gold, Ossie, signature, citation.",
+				"Les mots que Semforge met entre vos mains : source, ontologie, pack, médaillon, Ossie, signature, citation, RAG.",
 		},
 	};
 
@@ -362,32 +364,40 @@ export function ConceptsPage({ locale }: { locale: MarketingLocale }) {
 		? [
 				[
 					"Source",
-					"Postgres, Stripe, HubSpot ou CSV. HubSpot apporte les sociétés CRM pour l’identité. Les secrets restent dans le data plane.",
+					"Postgres, MySQL, Stripe, HubSpot, CSV ou documents. Un connecteur entre s’il tient test, discover, extract et preview. Les secrets restent dans le data plane.",
+				],
+				[
+					"Ontologie",
+					"Le proposeur lit schémas et Bronze, puis émet claims, liaisons et packs candidats. L’ontologie propose. L’humain active. Elle ne publie pas.",
 				],
 				[
 					"Pack",
-					"saas_revenue 1.0.0 / 1.1.0 : SQL dbt écrit à la main, six paramètres. Semforge le propose depuis les streams. La recette live reste 1.0.0. Le 1.1.0 s’ouvre en brouillon ; mouvements et NRR après signature.",
+					"Domaine métier activable. saas_revenue 1.0.0 / 1.1.0 reste le pack de preuve. La recette live reste 1.0.0. Le 1.1.0 s’ouvre en brouillon. ops_health 1.0.0 est un second pack publié.",
 				],
 				[
-					"Bronze",
-					"Copie brute Parquet. Le SaaS ne stocke jamais une ligne client.",
+					"Médaillon",
+					"Bronze copie brute Parquet. Silver tables métier. Gold schéma étoile. dbt est le seul calculateur. Un test en échec bloque.",
 				],
 				[
-					"Build",
-					"dbt unifie les sources : staging, intermediate, puis Gold. Un test en échec bloque.",
+					"Atelier",
+					"Poste de l’intégrateur : DAG, run de brouillon, impact, dérive, preview. L’atelier ne publie pas.",
 				],
 				["Gold", "Schéma étoile Postgres. Un chiffre sort de query_metric."],
 				[
 					"Ossie",
-					"Format YAML des métriques. Le contrat que lisent le tableau de bord, le PDF, Power BI et l’assistant.",
+					"Modèle sémantique Apache signé : datasets, métriques, dimensions, ai_context. Le contrat que lisent le tableau de bord, le PDF, Power BI et l’assistant.",
 				],
 				[
 					"Signature",
-					"Le sponsor signe. Signer publie le brouillon. Un diff sémantique précède.",
+					"Le sponsor signe. Signer publie le brouillon. Un diff sémantique et le blast radius précèdent. Un refresh reconstruit. Il ne publie pas.",
 				],
 				[
 					"Citation",
-					"Chaque lecture cite mrr@version, la fraîcheur et la qualité.",
+					"Chaque lecture cite version, lot, fraîcheur et qualité. Sur saas_revenue : mrr@version.",
+				],
+				[
+					"RAG",
+					"Index des documents acceptés du tenant. Extraits cités. Aucun montant ne sort de cette voie.",
 				],
 				[
 					"Identité",
@@ -395,40 +405,54 @@ export function ConceptsPage({ locale }: { locale: MarketingLocale }) {
 				],
 				[
 					"Power BI",
-					"Un PBIP généré depuis la définition signée. Le rapport lit le Gold. Il ne recalcule pas.",
+					"Un PBIP compilé depuis le modèle Ossie signé. Le rôle BI lit le Gold live. Le rapport ne recalcule pas.",
 				],
 			]
 		: [
 				[
 					"Source",
-					"Postgres, Stripe, HubSpot, or CSV. HubSpot brings CRM companies for identity. Secrets stay in the data plane.",
+					"Postgres, MySQL, Stripe, HubSpot, CSV, or documents. A connector enters if it holds test, discover, extract, and preview. Secrets stay in the data plane.",
+				],
+				[
+					"Ontology",
+					"The proposer reads schemas and Bronze, then emits claims, bindings, and candidate packs. The ontology proposes. A person activates. It does not publish.",
 				],
 				[
 					"Pack",
-					"saas_revenue 1.0.0 / 1.1.0: handwritten dbt SQL, six parameters. Semforge proposes it from the streams. Recette live stays 1.0.0. 1.1.0 opens as a draft; movements and NRR appear after signature.",
+					"An activatable business domain. saas_revenue 1.0.0 / 1.1.0 remains the proof pack. Recette live stays 1.0.0. 1.1.0 opens as a draft. ops_health 1.0.0 is a second published pack.",
 				],
-				["Bronze", "Raw Parquet copy. The SaaS never stores a customer row."],
 				[
-					"Build",
-					"dbt unifies the sources: staging, intermediate, then Gold. A failed test blocks.",
+					"Medallion",
+					"Bronze is the raw Parquet copy. Silver holds cleaned business tables. Gold is the star schema. dbt is the only calculator. A failed test blocks.",
+				],
+				[
+					"Workshop",
+					"The integrator’s bench: DAG, draft run, impact, drift, preview. The workshop does not publish.",
 				],
 				["Gold", "Postgres star schema. A figure comes from query_metric."],
 				[
 					"Ossie",
-					"YAML format for metrics. The contract the dashboard, PDF, Power BI, and assistant read.",
+					"Signed Apache semantic model: datasets, metrics, dimensions, ai_context. The contract the dashboard, PDF, Power BI, and assistant read.",
 				],
 				[
 					"Signature",
-					"The sponsor signs. Signing publishes the draft. A semantic diff comes first.",
+					"The sponsor signs. Signing publishes the draft. A semantic diff and blast radius come first. Refresh rebuilds. It does not publish.",
 				],
-				["Citation", "Every read cites mrr@version, freshness, and quality."],
+				[
+					"Citation",
+					"Every read cites version, batch, freshness, and quality. On saas_revenue: mrr@version.",
+				],
+				[
+					"RAG",
+					"Index of the tenant’s accepted documents. Cited excerpts. No amount leaves this path.",
+				],
 				[
 					"Identity",
 					"same / narrower / unresolved pairs between app account, Stripe, and HubSpot.",
 				],
 				[
 					"Power BI",
-					"A PBIP generated from the signed definition. The report reads Gold. It does not recalculate.",
+					"A PBIP compiled from the signed Ossie model. The BI role reads live Gold. The report does not recalculate.",
 				],
 			];
 
@@ -452,8 +476,8 @@ export function ConceptsPage({ locale }: { locale: MarketingLocale }) {
 				}
 				lead={
 					isFr
-						? "De la source jusqu’à une citation. Assez pour lire un rapport et un dossier de preuve."
-						: "From a source to a citation. Enough to read a report and a proof folder."
+						? "De la source jusqu’à une citation. Ontologie, médaillon, Ossie signé, lectures et RAG."
+						: "From a source to a citation. Ontology, medallion, signed Ossie, reads, and RAG."
 				}
 			/>
 			<MarketingFrame className="px-6 pb-16 lg:px-10">
@@ -481,8 +505,8 @@ export function ConceptsPage({ locale }: { locale: MarketingLocale }) {
 					</h2>
 					<p className="mt-4 max-w-2xl text-sm leading-6 text-marketing-fg-muted">
 						{isFr
-							? "Un PBIP est généré depuis la définition signée. Le rapport lit le Gold. Il ne recalcule pas le MRR."
-							: "A PBIP is generated from the signed definition. The report reads Gold. It does not recompute MRR."}
+							? "Un PBIP est compilé depuis le modèle Ossie signé. Le rapport lit le Gold live. Il ne recalcule pas le chiffre."
+							: "A PBIP is compiled from the signed Ossie model. The report reads live Gold. It does not recompute the figure."}
 					</p>
 				</MarketingFrame>
 			</section>
@@ -495,12 +519,12 @@ export const DESIGN_META: Localized<{ title: string; description: string }> = {
 	en: {
 		title: "Design partners",
 		description:
-			"Shape the SaaS revenue pack with us. Setup on us, price locked twelve months.",
+			"Shape the first live setups with us. Setup on us, monthly feedback call.",
 	},
 	fr: {
 		title: "Partenaires de conception",
 		description:
-			"Construisez le pack revenus SaaS avec nous. Mise en route offerte, prix bloqué douze mois.",
+			"Construisez les premières mises en route avec nous. Mise en route offerte, point de retour mensuel.",
 	},
 };
 
@@ -514,20 +538,20 @@ export function DesignPartnersPage({ locale }: { locale: MarketingLocale }) {
 				title={
 					isFr ? (
 						<>
-							Construisez le pack avec{" "}
+							Construisez la plateforme avec{" "}
 							<span className="marketing-flare-text">nous</span>.
 						</>
 					) : (
 						<>
-							Shape the pack with{" "}
+							Shape the platform with{" "}
 							<span className="marketing-flare-text">us</span>.
 						</>
 					)
 				}
 				lead={
 					isFr
-						? "Mise en route offerte, prix bloqué douze mois, point de retour mensuel. En échange : vos choix contestés, et un sponsor qui signe."
-						: "Setup on us, price locked twelve months, monthly feedback call. In return: your disputed choices, and a sponsor who signs."
+						? "Mise en route offerte, point de retour mensuel. En échange : vos sources, vos choix contestés, et un sponsor qui signe."
+						: "Setup on us, monthly feedback call. In return: your sources, your disputed choices, and a sponsor who signs."
 				}
 			/>
 			<CtaSection content={PROJECT_CTA[locale]} />
@@ -539,12 +563,12 @@ export const ABOUT_META: Localized<{ title: string; description: string }> = {
 	en: {
 		title: "The project",
 		description:
-			"An end-to-end data platform. Today: the SaaS revenue pack, with signed reads.",
+			"A horizontal data platform. Signed Ossie models. saas_revenue remains the proof pack.",
 	},
 	fr: {
 		title: "Le projet",
 		description:
-			"Une plateforme data de bout en bout. Aujourd’hui : le pack revenus SaaS, avec des lectures signées.",
+			"Une plateforme data horizontale. Des modèles Ossie signés. saas_revenue reste le pack de preuve.",
 	},
 };
 
@@ -570,8 +594,8 @@ export function AboutPage({ locale = "en" }: { locale?: MarketingLocale }) {
 				}
 				lead={
 					isFr
-						? "Semforge est une plateforme data de bout en bout. Les sources disparates deviennent des lectures signées. Aujourd’hui, le pack revenus SaaS est la première activation. La promesse, les limites, et ce qui n’est pas encore vrai."
-						: "Semforge is an end-to-end data platform. Disparate sources become signed reads. Today the SaaS revenue pack is the first activation. The promise, the limits, and what is not true yet."
+						? "Semforge accueille une organisation, connecte ses sources, propose les domaines métier, construit un médaillon, et publie des modèles Ossie signés. saas_revenue reste le pack de preuve. La promesse, les limites, et ce qui n’est pas encore vrai."
+						: "Semforge welcomes an organization, connects its sources, proposes business domains, builds a medallion, and publishes signed Ossie models. saas_revenue remains the proof pack. The promise, the limits, and what is not true yet."
 				}
 			/>
 			<MarketingFrame className="grid gap-8 px-6 pb-16 lg:grid-cols-3 lg:px-10">
@@ -581,8 +605,8 @@ export function AboutPage({ locale = "en" }: { locale?: MarketingLocale }) {
 					</h2>
 					<p className="mt-3 text-sm leading-6 text-marketing-fg-muted">
 						{isFr
-							? "Brancher Postgres, Stripe, HubSpot ou un CSV. Semforge propose le pack et les liaisons. Le Gold est construit. Une signature publie. Chaque lecture cite mrr@version."
-							: "Connect Postgres, Stripe, HubSpot, or a CSV. Semforge proposes the pack and the bindings. Gold is built. A signature publishes. Every read cites mrr@version."}
+							? "Brancher Postgres, MySQL, Stripe, HubSpot, un CSV ou des documents. L’ontologie propose. Une personne active. dbt construit le médaillon. Une signature publie l’Ossie. Un chiffre cité reste un chiffre signé."
+							: "Connect Postgres, MySQL, Stripe, HubSpot, a CSV, or documents. The ontology proposes. A person activates. dbt builds the medallion. A signature publishes Ossie. A cited figure remains a signed figure."}
 					</p>
 				</article>
 				<article>
@@ -591,8 +615,8 @@ export function AboutPage({ locale = "en" }: { locale?: MarketingLocale }) {
 					</h2>
 					<p className="mt-3 text-sm leading-6 text-marketing-fg-muted">
 						{isFr
-							? "Pas de LTV, pas de CAC, pas de SQL libre pour les lecteurs, pas de facturation Semforge dans l’app. Un seul pack publié : saas_revenue. La recette live reste 1.0.0. Le 1.1.0 s’ouvre en brouillon."
-							: "No LTV, no CAC, no free SQL for readers, no Semforge billing in the app. One published pack: saas_revenue. Recette live stays 1.0.0. 1.1.0 opens as a draft."}
+							? "Pas de LTV, pas de CAC, pas de SQL libre pour les lecteurs, pas de facturation Semforge dans l’app, pas de text-to-SQL. Le RAG ne produit aucun montant. saas_revenue reste le pack de preuve. La recette live reste 1.0.0. ops_health est un second pack publié."
+							: "No LTV, no CAC, no free SQL for readers, no Semforge billing in the app, no text-to-SQL. RAG produces no amount. saas_revenue remains the proof pack. Recette live stays 1.0.0. ops_health is a second published pack."}
 					</p>
 				</article>
 				<article>
@@ -601,8 +625,8 @@ export function AboutPage({ locale = "en" }: { locale?: MarketingLocale }) {
 					</h2>
 					<p className="mt-3 text-sm leading-6 text-marketing-fg-muted">
 						{isFr
-							? "Pas d’autres packs. Pas de MRR signé sur le Stripe d’un vrai client. Pas d’ISO 27001 ni de SOC 2."
-							: "No other packs. No MRR signed on a live customer's Stripe. No ISO 27001 or SOC 2."}
+							? "Pas de second pack métier en production client. Pas de MRR signé sur le Stripe d’un vrai client. Pas de BigQuery, SQL Server ou Snowflake. Pas d’ISO 27001 ni de SOC 2."
+							: "No second business pack in client production. No MRR signed on a live customer's Stripe. No BigQuery, SQL Server, or Snowflake yet. No ISO 27001 or SOC 2."}
 					</p>
 				</article>
 			</MarketingFrame>

@@ -11,36 +11,42 @@ const COPY: Localized<{
 	paying: string;
 	cite: string;
 	series: string;
+	ossie: string;
 	sources: string;
 	stripe: string;
 	cfo: string;
 	signedSource: string;
+	objects: readonly string[];
 }> = {
 	en: {
-		window: "Revenue · signed",
+		window: "Revenue · signed Ossie",
 		signed: "Signed",
 		mrr: "MRR · March 2025",
 		arr: "ARR",
 		paying: "Paying accounts",
 		cite: "mrr@1 · freshness 2 h · quality pass",
 		series: "Signed monthly series",
+		ossie: "Signed Ossie · query_metric",
 		sources: "Before signature, three tools already disagree",
 		stripe: "Stripe",
 		cfo: "CFO sheet",
 		signedSource: "Signed MRR",
+		objects: ["fact_mrr_month", "mrr", "arr", "paying_accounts"],
 	},
 	fr: {
-		window: "Revenus · signé",
+		window: "Revenus · Ossie signé",
 		signed: "Signé",
 		mrr: "MRR · mars 2025",
 		arr: "ARR",
 		paying: "Comptes payants",
 		cite: "mrr@1 · fraîcheur 2 h · qualité ok",
 		series: "Série mensuelle signée",
+		ossie: "Ossie signé · query_metric",
 		sources: "Avant signature, trois outils divergent déjà",
 		stripe: "Stripe",
 		cfo: "Tableur DAF",
 		signedSource: "MRR signé",
+		objects: ["fact_mrr_month", "mrr", "arr", "paying_accounts"],
 	},
 };
 
@@ -98,6 +104,21 @@ export function SignedConsole({
 							);
 						})}
 					</div>
+				</div>
+				<div>
+					<p className="mb-2 font-mono text-[11px] tracking-[0.12em] text-marketing-fg-subtle uppercase">
+						{copy.ossie}
+					</p>
+					<ul className="flex flex-wrap gap-1.5">
+						{copy.objects.map((item) => (
+							<li
+								key={item}
+								className="border border-marketing-border px-2 py-1 font-mono text-[11px] text-marketing-fg"
+							>
+								{item}
+							</li>
+						))}
+					</ul>
 				</div>
 				{compact ? null : (
 					<div className="border-t border-marketing-border pt-4">

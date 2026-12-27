@@ -15,6 +15,7 @@ import { toast } from "sonner";
 
 import { ConfirmationModal } from "@/components/confirmation-modal";
 import Link from "@/components/routing/link";
+import { PackMark } from "@/components/semforge/connector-mark";
 import { MetricFigure } from "@/components/semforge/metric-figure";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -29,6 +30,7 @@ import {
 	TableHeader,
 	TableRow,
 } from "@/components/ui/table";
+import { useActiveDomain } from "@/hooks/use-active-domain";
 import { seriesMonths, textValue, truncateHash } from "@/lib/semforge/months";
 import { cn } from "@/lib/utils";
 import { trpc } from "@/trpc/client";
@@ -176,6 +178,14 @@ const COLUMN_LABELS: Record<string, string> = {
 	name: "Name",
 };
 
+function displayPreviewValue(value: unknown): string {
+	const text = textValue(value);
+	if (/^[a-f0-9]{32,}$/i.test(text) || text.startsWith("sha256:")) {
+		return "hashed";
+	}
+	return text;
+}
+
 const PARAMETER_EFFECTS: Record<string, Record<string, string>> = {
 	annual_normalization: {
 		divide_by_12: "Spread an annual amount across twelve months.",
@@ -218,8 +228,9 @@ export function DomainsPanel({
 	const connections = trpc.semforge.connections.useQuery(undefined, {
 		enabled: canIntegrate,
 	});
+	const domain = useActiveDomain();
 	const definition = trpc.semforge.definition.useQuery(
-		{ domain: "saas_revenue" },
+		{ domain },
 		{ retry: false },
 	);
 	const definitionPayload = definition.data as DefinitionPayload | undefined;
@@ -228,24 +239,24 @@ export function DomainsPanel({
 		definitionPayload?.signed?.pack_version ??
 		"1.0.0";
 	const pack = trpc.semforge.pack.useQuery({
-		id: "saas_revenue",
+		id: domain,
 		version: packVersion,
 	});
 	const [compareMonth, setCompareMonth] = useState<string | null>(null);
 	const diff = trpc.semforge.diff.useQuery(
-		{ domain: "saas_revenue", period: compareMonth ?? undefined },
+		{ domain: domain, period: compareMonth ?? undefined },
 		{ enabled: canIntegrate, retry: false },
 	);
 	const identity = trpc.semforge.identity.useQuery(
-		{ domain: "saas_revenue" },
+		{ domain: domain },
 		{ enabled: canIntegrate, retry: false },
 	);
 	const health = trpc.semforge.domainHealth.useQuery(
-		{ domain: "saas_revenue" },
+		{ domain: domain },
 		{ enabled: canIntegrate, retry: false },
 	);
 	const compare = trpc.semforge.compareBuilds.useQuery(
-		{ domain: "saas_revenue" },
+		{ domain: domain },
 		{ enabled: canIntegrate, retry: false },
 	);
 	const [previewKey, setPreviewKey] = useState<string | null>(null);
@@ -259,7 +270,7 @@ export function DomainsPanel({
 		},
 	);
 	const matches = trpc.semforge.matches.useQuery(
-		{ domain: "saas_revenue" },
+		{ domain: domain },
 		{ enabled: canIntegrate, retry: false },
 	);
 	const decideMatch = trpc.semforge.decideMatch.useMutation({
@@ -311,7 +322,7 @@ export function DomainsPanel({
 	const proposal = (proposals.data as Proposal[] | undefined)?.[0];
 	const packDetail = pack.data as PackDetail | undefined;
 	const definitionData = definitionPayload;
-	const [packId, setPackId] = useState("saas_revenue");
+	const [packId, setPackId] = useState(domain);
 	const [bindingsDraft, setBindingsDraft] = useState<Record<
 		string,
 		Binding
@@ -385,7 +396,7 @@ export function DomainsPanel({
 		});
 	};
 	const activePackId =
-		proposal?.pack && packId === "saas_revenue" ? proposal.pack : packId;
+		proposal?.pack && packId === domain ? proposal.pack : packId;
 
 	useEffect(() => {
 		if (!canIntegrate) return;
@@ -404,6 +415,12 @@ export function DomainsPanel({
 	}, [canIntegrate, connections.data, utils.semforge.readConnection]);
 
 	const streamOptions = useMemo(() => {
+		const names = new Map(
+			(
+				(connections.data as Array<{ id: string; name: string }> | undefined) ??
+				[]
+			).map((row) => [row.id, row.name]),
+		);
 		const options: Array<{
 			connection_id: string;
 			stream: string;
@@ -413,14 +430,15 @@ export function DomainsPanel({
 			const [connectionId, ...rest] = key.split(":");
 			const stream = rest.join(":");
 			if (!connectionId) continue;
+			const connectionName = names.get(connectionId) ?? connectionId;
 			options.push({
 				connection_id: connectionId,
 				stream,
-				label: `${stream} (${columns.length} cols)`,
+				label: `${connectionName} · ${stream} (${columns.length} cols)`,
 			});
 		}
 		return options;
-	}, [streamColumns]);
+	}, [connections.data, streamColumns]);
 
 	const diffData = diff.data as Diff | undefined;
 
@@ -446,7 +464,7 @@ export function DomainsPanel({
 				<CardContent className="space-y-2 text-sm">
 					<p>
 						{signed
-							? `saas_revenue signed version ${signed.version}`
+							? `${domain} signed version ${signed.version}`
 							: "No signed definition yet."}
 					</p>
 					{signed?.pack_version ? (
@@ -559,7 +577,7 @@ export function DomainsPanel({
 			confirmLabel: "Sign",
 			onConfirm: async () => {
 				await sign.mutateAsync({
-					domain: "saas_revenue",
+					domain: domain,
 					contentHash: definitionData.draft!.content_hash,
 				});
 			},
@@ -573,7 +591,7 @@ export function DomainsPanel({
 			confirmLabel: "Rollback",
 			destructive: true,
 			onConfirm: async () => {
-				await rollback.mutateAsync({ domain: "saas_revenue" });
+				await rollback.mutateAsync({ domain: domain });
 			},
 		});
 	};
@@ -589,10 +607,12 @@ export function DomainsPanel({
 			<div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
 				<Card>
 					<CardContent className="flex items-start gap-2 px-3 py-3 text-sm">
-						<PackageIcon className="mt-0.5 size-4" />
+						<PackMark id={domain} size="sm" />
 						<div>
 							<p className="text-xs text-muted-foreground">Pack</p>
-							<p className="font-medium">saas_revenue {packVersion}</p>
+							<p className="font-medium">
+								{domain} {packVersion}
+							</p>
 						</div>
 					</CardContent>
 				</Card>
@@ -697,10 +717,10 @@ export function DomainsPanel({
 								value={activePackId}
 								onChange={(event) => setPackId(event.target.value)}
 							>
-								<option value={proposal?.pack ?? "saas_revenue"}>
+								<option value={proposal?.pack ?? domain}>
 									{proposal
 										? `${proposal.pack} ${proposal.version} · score ${proposal.score}`
-										: "saas_revenue"}
+										: domain}
 								</option>
 							</select>
 						</label>
@@ -816,7 +836,7 @@ export function DomainsPanel({
 																{Object.keys(previewRows[0] ?? {}).map(
 																	(column) => (
 																		<TableCell key={column}>
-																			{textValue(row[column])}
+																			{displayPreviewValue(row[column])}
 																		</TableCell>
 																	),
 																)}
@@ -826,7 +846,8 @@ export function DomainsPanel({
 												</Table>
 											</div>
 										) : null}
-										{inputName === "subscription_month" ? (
+										{domain === "saas_revenue" &&
+										inputName === "subscription_month" ? (
 											<label
 												className="flex items-center gap-2 text-sm"
 												htmlFor="annual-billed-months"
@@ -916,62 +937,71 @@ export function DomainsPanel({
 						</CardTitle>
 					</CardHeader>
 					<CardContent className="grid gap-3 md:grid-cols-2">
-						{PARAMETER_KEYS.filter((key) => key !== "currency_conversion").map(
-							(key) => (
-								<label key={key} className="space-y-1 text-sm" htmlFor={key}>
-									<span>{PARAMETER_LABELS[key]}</span>
-									<select
-										id={key}
-										className="block w-full rounded-md border border-border bg-background px-2 py-1"
-										value={textValue(parameters[key])}
-										onChange={(event) =>
-											setParameters((current) => ({
-												...current,
-												[key]: event.target.value,
-											}))
-										}
-									>
-										{(packDetail?.parameters?.[key]?.options ?? []).map(
-											(option) => (
-												<option key={option} value={option}>
-													{option}
-												</option>
-											),
-										)}
-									</select>
-									<p className="text-xs text-muted-foreground">
-										{PARAMETER_EFFECTS[key]?.[textValue(parameters[key])] ??
-											"Choose how this rule applies to signed MRR."}
-									</p>
-								</label>
-							),
-						)}
-						<label className="space-y-1 text-sm" htmlFor="usd-rate">
-							<span>{PARAMETER_LABELS.currency_conversion} · USD rate</span>
-							<Input
-								id="usd-rate"
-								value={String(
-									(
-										parameters.currency_conversion as
-											| { rates?: { USD?: string } }
-											| undefined
-									)?.rates?.USD ?? "",
-								)}
-								onChange={(event) =>
-									setParameters((current) => ({
-										...current,
-										currency_conversion: {
-											method: "fixed_rates",
-											rates: { USD: event.target.value },
-										},
-									}))
-								}
-							/>
-							<p className="text-xs text-muted-foreground">
-								Convert USD invoices to EUR at this fixed rate before MRR is
-								signed.
+						{domain !== "saas_revenue" ? (
+							<p className="text-sm text-muted-foreground md:col-span-2">
+								This pack has no MRR parameters. Save the draft, then build.
 							</p>
-						</label>
+						) : null}
+						{domain === "saas_revenue"
+							? PARAMETER_KEYS.filter(
+									(key) => key !== "currency_conversion",
+								).map((key) => (
+									<label key={key} className="space-y-1 text-sm" htmlFor={key}>
+										<span>{PARAMETER_LABELS[key]}</span>
+										<select
+											id={key}
+											className="block w-full rounded-md border border-border bg-background px-2 py-1"
+											value={textValue(parameters[key])}
+											onChange={(event) =>
+												setParameters((current) => ({
+													...current,
+													[key]: event.target.value,
+												}))
+											}
+										>
+											{(packDetail?.parameters?.[key]?.options ?? []).map(
+												(option) => (
+													<option key={option} value={option}>
+														{option}
+													</option>
+												),
+											)}
+										</select>
+										<p className="text-xs text-muted-foreground">
+											{PARAMETER_EFFECTS[key]?.[textValue(parameters[key])] ??
+												"Choose how this rule applies to signed MRR."}
+										</p>
+									</label>
+								))
+							: null}
+						{domain === "saas_revenue" ? (
+							<label className="space-y-1 text-sm" htmlFor="usd-rate">
+								<span>{PARAMETER_LABELS.currency_conversion} · USD rate</span>
+								<Input
+									id="usd-rate"
+									value={String(
+										(
+											parameters.currency_conversion as
+												| { rates?: { USD?: string } }
+												| undefined
+										)?.rates?.USD ?? "",
+									)}
+									onChange={(event) =>
+										setParameters((current) => ({
+											...current,
+											currency_conversion: {
+												method: "fixed_rates",
+												rates: { USD: event.target.value },
+											},
+										}))
+									}
+								/>
+								<p className="text-xs text-muted-foreground">
+									Convert USD invoices to EUR at this fixed rate before MRR is
+									signed.
+								</p>
+							</label>
+						) : null}
 					</CardContent>
 				</Card>
 			) : null}
@@ -1048,7 +1078,13 @@ export function DomainsPanel({
 							</>
 						) : (
 							<div className="space-y-2">
-								<p>Signed, nothing to compare.</p>
+								<p>No draft to compare yet.</p>
+								<Button
+									onClick={() => buildDraft.mutate({ domain: domain })}
+									disabled={buildDraft.isPending}
+								>
+									Build draft
+								</Button>
 								<p className="text-muted-foreground">Live {month}</p>
 								{signedFigure?.rows?.[0] ? (
 									<MetricFigure
@@ -1120,7 +1156,12 @@ export function DomainsPanel({
 								<option value="missing">Missing counterpart</option>
 							</select>
 						</div>
-						{filteredUnresolved.length === 0 ? (
+						{identity.isError ? (
+							<p className="text-muted-foreground">
+								Identities could not be loaded. Reload Check after the bound
+								accounts stream is available.
+							</p>
+						) : filteredUnresolved.length === 0 ? (
 							<p className="text-muted-foreground">
 								{unresolved.length === 0
 									? "No unresolved identities."
@@ -1147,9 +1188,10 @@ export function DomainsPanel({
 													key={relation}
 													size="sm"
 													variant="outline"
+													disabled={saveIdentity.isPending}
 													onClick={() =>
 														saveIdentity.mutate({
-															domain: "saas_revenue",
+															domain: domain,
 															pairs: [
 																{
 																	left_id: pair.left_id,
@@ -1224,7 +1266,7 @@ export function DomainsPanel({
 												variant="outline"
 												onClick={() =>
 													decideMatch.mutate({
-														domain: "saas_revenue",
+														domain: domain,
 														left_id: pair.left_id,
 														right_id: pair.right_id,
 														status: "accepted",
@@ -1239,7 +1281,7 @@ export function DomainsPanel({
 												variant="outline"
 												onClick={() =>
 													decideMatch.mutate({
-														domain: "saas_revenue",
+														domain: domain,
 														left_id: pair.left_id,
 														right_id: pair.right_id,
 														status: "refused",
@@ -1267,7 +1309,7 @@ export function DomainsPanel({
 									size="sm"
 									onClick={() =>
 										decideMatch.mutate({
-											domain: "saas_revenue",
+											domain: domain,
 											left_id: matchLeft,
 											right_id: matchRight,
 											status: "accepted",
@@ -1332,7 +1374,12 @@ export function DomainsPanel({
 								</Button>
 							) : null}
 						</div>
-						{needsTwoFactor ? (
+						{!context.data?.canSign ? (
+							<p className="text-sm text-muted-foreground">
+								Ask an owner or admin to sign. Integrators can save and build
+								the draft.
+							</p>
+						) : needsTwoFactor ? (
 							<p className="text-sm text-muted-foreground">
 								2FA must be enabled before this signature can publish.
 							</p>
@@ -1369,9 +1416,7 @@ export function DomainsPanel({
 									</Button>
 									<Button
 										variant="outline"
-										onClick={() =>
-											buildDraft.mutate({ domain: "saas_revenue" })
-										}
+										onClick={() => buildDraft.mutate({ domain: domain })}
 									>
 										Build draft
 									</Button>
@@ -1382,7 +1427,7 @@ export function DomainsPanel({
 									Sign
 								</Button>
 							) : null}
-							{context.data?.canSign ? (
+							{context.data?.canSign && definitionData?.signed ? (
 								<Button variant="ghost" onClick={confirmRollback}>
 									Rollback
 								</Button>
@@ -1399,7 +1444,7 @@ export function DomainsPanel({
 					<Button onClick={() => void saveBindings()}>Save draft</Button>
 					<Button
 						variant="outline"
-						onClick={() => buildDraft.mutate({ domain: "saas_revenue" })}
+						onClick={() => buildDraft.mutate({ domain: domain })}
 					>
 						Build draft
 					</Button>

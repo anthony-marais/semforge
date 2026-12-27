@@ -26,6 +26,7 @@ const COPY: Localized<{
 	cfoHint: string;
 	mixedHint: string;
 	mixedTrailing: string;
+	signedRef: string;
 	unpaidLocked: string;
 	choices: Record<ChoiceId, { label: string; signed: string; cfo: string }>;
 }> = {
@@ -38,6 +39,7 @@ const COPY: Localized<{
 		cfoHint: "Recette CFO sheet total",
 		mixedHint: "Recomputed from the same recette rows, one choice at a time",
 		mixedTrailing: "Recette recompute",
+		signedRef: "Signed recette total",
 		unpaidLocked: "Same choice in both recette sets",
 		choices: {
 			annual: {
@@ -81,6 +83,7 @@ const COPY: Localized<{
 		cfoHint: "Total tableur DAF de la recette",
 		mixedHint: "Recalculé sur les mêmes lignes de recette, un choix à la fois",
 		mixedTrailing: "Recalcul recette",
+		signedRef: "Total signé de la recette",
 		unpaidLocked: "Même choix dans les deux jeux de recette",
 		choices: {
 			annual: {
@@ -259,6 +262,16 @@ export function ChoiceExplorer({
 						<p className="mt-3 text-sm leading-6 text-marketing-fg-muted">
 							{hint}
 						</p>
+						{isSigned ? (
+							<span className="marketing-flare mt-4 block h-1 w-full" />
+						) : (
+							<p className="mt-4 border-t border-marketing-border pt-4 text-sm text-marketing-fg-muted">
+								{copy.signedRef}
+								<span className="metric-figure mt-1 block text-marketing-fg">
+									{RECETTE.signedMrr}
+								</span>
+							</p>
+						)}
 					</div>
 				</div>
 			</div>

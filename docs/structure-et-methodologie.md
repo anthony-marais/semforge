@@ -6,7 +6,7 @@ Cette page décrit le dépôt tel qu’il tourne aujourd’hui : promesse, pile,
 
 Semforge est une **plateforme data de bout en bout**. Les sources disparates deviennent des lectures signées. Aujourd’hui le pack revenus SaaS est la première activation.
 
-1. Brancher des sources (Postgres, Stripe, HubSpot, CSV).
+1. Brancher des sources (Postgres, MySQL, Stripe, HubSpot, CSV, documents).
 2. Activer le pack `saas_revenue`, lier les streams, figer six choix de calcul.
 3. Construire un Gold, comparer le brouillon au live, résoudre les identités.
 4. Signer. Rien n’est publié sans signature.
@@ -101,7 +101,7 @@ Tables Semforge côté control : `Organization` (`tenantId`, `dataPlaneId`), `Me
 data-plane/src/data_plane/
   app.py           API /v1
   core.py          JWT, secrets, stockage, droits, événements
-  connectors.py    catalogue fermé
+  connectors.py    catalogue par familles
   packs.py         packs publiés, SQL SELECT-only
   engine.py        extract, build, query_metric, identité, assistant
   dbt_gold.py      projet dbt jetable

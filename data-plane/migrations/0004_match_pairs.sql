@@ -10,3 +10,11 @@ CREATE TABLE IF NOT EXISTS plane.match_pairs (
   updated_at timestamptz NOT NULL DEFAULT now(),
   PRIMARY KEY (tenant_id, domain, left_id, right_id)
 );
+
+GRANT SELECT, INSERT, UPDATE, DELETE ON plane.match_pairs TO plane_api, plane_worker;
+DO $$
+BEGIN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'plane_runtime') THEN
+    GRANT SELECT, INSERT, UPDATE, DELETE ON plane.match_pairs TO plane_runtime;
+  END IF;
+END$$;

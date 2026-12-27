@@ -2,7 +2,7 @@
 
 const KIND_ORDER = ["stream", "staging", "intermediate", "gold", "metric"];
 
-type GraphNode = { id: string; kind: string; label?: string };
+type GraphNode = { id: string; kind: string; label?: string; status?: string };
 type GraphEdge = { from: string; to: string };
 
 export function LineageGraph({
@@ -10,11 +10,13 @@ export function LineageGraph({
 	edges,
 	selected,
 	onSelect,
+	statuses,
 }: {
 	nodes: GraphNode[];
 	edges: GraphEdge[];
 	selected?: string | null;
 	onSelect?: (id: string) => void;
+	statuses?: Record<string, string>;
 }) {
 	const columns = KIND_ORDER.map((kind) => ({
 		kind,
@@ -97,7 +99,8 @@ export function LineageGraph({
 									: "fill-foreground text-[10px]"
 							}
 						>
-							{(node.label ?? node.id).slice(0, 16)}
+							{(node.label ?? node.id).slice(0, 14)}
+							{statuses?.[node.id] ? ` · ${statuses[node.id]}` : ""}
 						</text>
 					</g>
 				);

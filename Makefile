@@ -106,4 +106,9 @@ contracts:
 	python3 -c 'import json,pathlib; pathlib.Path("contracts/vectors/events.json").write_text(json.dumps({"header":"X-Semforge-Signature","alg":"EdDSA","fields":["event_id","tenant","type"]}, indent=2)+"\n")'
 
 eval-assistant:
-	@echo "rules mode evaluated by recette assistant step"
+	set -a && source $(ATELIER)/atelier.env && set +a && \
+	data-plane/.venv/bin/python recette/editeur-saas/eval_assistant.py
+
+spike-serenedb:
+	set -a && source $(ATELIER)/atelier.env && set +a && \
+	data-plane/.venv/bin/python recette/editeur-saas/spike_serenedb.py

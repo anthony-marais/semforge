@@ -15,11 +15,11 @@
 
 Semforge is a data platform. It is useful when several sources describe the same activity and the figures do not match. Billing says one thing, the product database says another, the CRM says a third. Semforge connects those sources, fixes a business definition, and publishes a metric only after it is signed.
 
-The first activation today is the SaaS revenue pack. A publisher connects Postgres, Stripe, HubSpot, or a CSV. Semforge computes MRR from written choices. The dashboard, PDF, Power BI, and assistant then read the same version.
+`saas_revenue` remains the proof pack. A publisher can connect Postgres, MySQL, Stripe, HubSpot, CSV, or documents. Semforge computes signed metrics from written choices. The dashboard, PDF, Power BI, and assistant then read the same version. `ops_health` is a second published pack.
 
 ## What Semforge does
 
-1. **Connect the sources.** Postgres, Stripe, HubSpot, and CSV. HubSpot is mainly used to match companies.
+1. **Connect the sources.** Postgres, MySQL, Stripe, HubSpot, CSV, and documents. HubSpot is mainly used to match companies. Documents feed the documentary RAG.
 2. **Link the business domains.** Raw data is copied, then transformed into a readable model.
 3. **Fix the meaning of the figures.** A business ontology describes concepts, dimensions, and metrics. Calculation rules are written, versioned, then signed.
 4. **Publish only after signature.** A draft can be compared with the figure already live. Nothing is published without that signature.
@@ -40,10 +40,10 @@ This repository shows a platform under construction:
 - the path from sources to build, signature, and read works in the workshop;
 - the reference recipe stays signed on `saas_revenue` 1.0.0;
 - pack 1.1.0 opens as a draft; movements and NRR appear in live reads only after a 1.1.0 signature;
-- one pack is published;
+- `ops_health` is published as a second pack;
 - there is no signed MRR at a real client yet.
 
-Out of scope for now: LTV, CAC, free SQL for readers, Semforge billing, other business packs.
+Out of scope for now: LTV, CAC, free SQL for readers, Semforge billing, a second business pack in client production.
 
 ## Stack
 
@@ -51,7 +51,7 @@ Out of scope for now: LTV, CAC, free SQL for readers, Semforge billing, other bu
 | ----------- | --------------------------------------------------------------- |
 | Application | TanStack Start, React 19, tRPC, Prisma, Better Auth             |
 | Data plane  | Python 3.12, FastAPI, Parquet, dbt, DuckDB, Postgres, SeaweedFS |
-| Sources     | Postgres, Stripe, HubSpot, CSV                                  |
+| Sources     | Postgres, MySQL, Stripe, HubSpot, CSV, documents                |
 | Assistant   | Optional local model, rules mode, reads of signed metrics       |
 
 ## Run locally

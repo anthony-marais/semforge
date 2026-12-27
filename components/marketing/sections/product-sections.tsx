@@ -113,7 +113,7 @@ const CHANNELS: Localized<{
 				<span className="marketing-flare-text">one</span> figure.
 			</>
 		),
-		lead: "Power BI and Excel stay where people already read numbers. They do not invent a second MRR.",
+		lead: "Power BI and Excel stay where people already read numbers. They read the signed Ossie model. They do not invent a second figure.",
 	},
 	fr: {
 		kicker: "Canaux",
@@ -123,7 +123,7 @@ const CHANNELS: Localized<{
 				<span className="marketing-flare-text">un</span> chiffre.
 			</>
 		),
-		lead: "Power BI et Excel restent là où l’on lit déjà les chiffres. Ils n’inventent pas un second MRR.",
+		lead: "Power BI et Excel restent là où l’on lit déjà les chiffres. Ils lisent le modèle Ossie signé. Ils n’inventent pas un second chiffre.",
 	},
 };
 
@@ -156,7 +156,7 @@ const ASSISTANT: Localized<{
 				<span className="marketing-flare-text">stays quiet</span>.
 			</>
 		),
-		lead: "Questions from the pack. Answers from approved metrics. A proof folder with definition, checks, and citations.",
+		lead: "The assistant reads the signed Ossie catalogue. The code reads Gold through query_metric. A documentary RAG excerpt cites a source. It never produces an amount.",
 	},
 	fr: {
 		kicker: "Assistant",
@@ -166,7 +166,7 @@ const ASSISTANT: Localized<{
 				<span className="marketing-flare-text">se tait</span>.
 			</>
 		),
-		lead: "Questions du pack. Réponses depuis les métriques approuvées. Un dossier de preuve : définition, contrôles, citations.",
+		lead: "L’assistant lit le catalogue Ossie signé. Le code lit le Gold via query_metric. Un extrait RAG documentaire cite une source. Il ne produit aucun montant.",
 	},
 };
 
@@ -201,7 +201,7 @@ const SOVEREIGNTY: Localized<{
 				<span className="marketing-flare-text">contract</span> says.
 			</>
 		),
-		lead: "The SaaS holds accounts and audit. The data plane holds sources, secrets, Bronze, and Gold.",
+		lead: "The SaaS holds accounts and audit. The data plane holds sources, secrets, the medallion, and Gold.",
 		items: [
 			{
 				title: "EU by default",
@@ -222,7 +222,7 @@ const SOVEREIGNTY: Localized<{
 				<span className="marketing-flare-text">contrat</span> le dit.
 			</>
 		),
-		lead: "Le SaaS tient les comptes et l’audit. Le data plane tient les sources, les secrets, le Bronze et le Gold.",
+		lead: "Le SaaS tient les comptes et l’audit. Le data plane tient les sources, les secrets, le médaillon et le Gold.",
 		items: [
 			{
 				title: "UE par défaut",

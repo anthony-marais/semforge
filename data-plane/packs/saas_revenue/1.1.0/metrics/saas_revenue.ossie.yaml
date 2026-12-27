@@ -1,0 +1,164 @@
+version: 1.1.0
+name: saas_revenue
+description: Signed month-end SaaS revenue, movements, and retention.
+ai_context:
+  instructions: Answer only with signed metrics from this model. Never invent a figure. Cite the signed version.
+datasets:
+  - name: fact_mrr_month
+    source: fact_mrr_month
+    primary_key: [account_id, month]
+    description: Month-end MRR by account.
+    fields:
+      - name: account_id
+        datatype: string
+        expression: { dialect: ANSI_SQL, sql: account_id }
+      - name: month
+        datatype: date
+        expression: { dialect: ANSI_SQL, sql: month }
+      - name: plan
+        datatype: string
+        expression: { dialect: ANSI_SQL, sql: plan }
+      - name: currency
+        datatype: string
+        expression: { dialect: ANSI_SQL, sql: currency }
+      - name: account_name
+        datatype: string
+        expression: { dialect: ANSI_SQL, sql: account_name }
+      - name: mrr_eur
+        datatype: decimal
+        expression: { dialect: ANSI_SQL, sql: mrr_eur }
+  - name: fact_mrr_movement
+    source: fact_mrr_movement
+    primary_key: [account_id, month]
+    description: Account-month MRR movements.
+    fields:
+      - name: account_id
+        datatype: string
+        expression: { dialect: ANSI_SQL, sql: account_id }
+      - name: month
+        datatype: date
+        expression: { dialect: ANSI_SQL, sql: month }
+      - name: movement_type
+        datatype: string
+        expression: { dialect: ANSI_SQL, sql: movement_type }
+      - name: amount_eur
+        datatype: decimal
+        expression: { dialect: ANSI_SQL, sql: amount_eur }
+  - name: fact_retention_month
+    source: fact_retention_month
+    primary_key: [month]
+    description: Monthly retention ratios.
+    fields:
+      - name: month
+        datatype: date
+        expression: { dialect: ANSI_SQL, sql: month }
+      - name: nrr
+        datatype: decimal
+        expression: { dialect: ANSI_SQL, sql: nrr }
+      - name: grr
+        datatype: decimal
+        expression: { dialect: ANSI_SQL, sql: grr }
+      - name: logo_churn_rate
+        datatype: decimal
+        expression: { dialect: ANSI_SQL, sql: logo_churn_rate }
+  - name: dim_account
+    source: dim_account
+    primary_key: [account_id]
+    description: Account dimension copied into the fact at build.
+    fields:
+      - name: account_id
+        datatype: string
+        expression: { dialect: ANSI_SQL, sql: account_id }
+      - name: name
+        datatype: string
+        expression: { dialect: ANSI_SQL, sql: name }
+relationships:
+  - name: fact_account
+    from: fact_mrr_month
+    to: dim_account
+    from_columns: [account_id]
+    to_columns: [account_id]
+metrics:
+  - name: mrr
+    description: Month-end recurring revenue in EUR.
+    datatype: decimal
+    expression: { dialect: ANSI_SQL, sql: SUM(mrr_eur) }
+    ai_context:
+      synonyms: [monthly recurring revenue, revenu recurrent]
+    custom_extensions:
+      - vendor_name: Semforge
+        data: '{"format":"currency","unit":"EUR","currency":"EUR","time_dimension":"fact_mrr_month.month","time_aggregation":"last","dimensions":["plan","currency","account_name"],"label":{"en":"MRR","fr":"MRR"}}'
+  - name: arr
+    description: Annualized recurring revenue, twelve times rounded MRR.
+    datatype: decimal
+    expression: { dialect: ANSI_SQL, sql: SUM(mrr_eur) * 12 }
+    ai_context:
+      synonyms: [annual recurring revenue]
+    custom_extensions:
+      - vendor_name: Semforge
+        data: '{"format":"currency","unit":"EUR","currency":"EUR","time_dimension":"fact_mrr_month.month","time_aggregation":"last","dimensions":["plan","currency","account_name"],"label":{"en":"ARR","fr":"ARR"}}'
+  - name: paying_accounts
+    description: Accounts with positive month-end MRR.
+    datatype: integer
+    expression: { dialect: ANSI_SQL, sql: COUNT(DISTINCT CASE WHEN mrr_eur > 0 THEN account_id END) }
+    ai_context:
+      synonyms: [paying customers, clients payants]
+    custom_extensions:
+      - vendor_name: Semforge
+        data: '{"format":"integer","unit":"accounts","time_dimension":"fact_mrr_month.month","time_aggregation":"last","dimensions":["plan","currency","account_name"],"label":{"en":"Paying accounts","fr":"Clients payants"}}'
+  - name: mrr_new
+    description: New MRR in the month.
+    datatype: decimal
+    expression: { dialect: ANSI_SQL, sql: SUM(amount_eur) }
+    custom_extensions:
+      - vendor_name: Semforge
+        data: '{"format":"currency","unit":"EUR","currency":"EUR","time_dimension":"fact_mrr_movement.month","time_aggregation":"sum","dimensions":[],"label":{"en":"New MRR","fr":"Nouveau MRR"}}'
+  - name: mrr_reactivation
+    description: Reactivated MRR in the month.
+    datatype: decimal
+    expression: { dialect: ANSI_SQL, sql: SUM(amount_eur) }
+    custom_extensions:
+      - vendor_name: Semforge
+        data: '{"format":"currency","unit":"EUR","currency":"EUR","time_dimension":"fact_mrr_movement.month","time_aggregation":"sum","dimensions":[],"label":{"en":"Reactivation MRR","fr":"MRR de reactivation"}}'
+  - name: mrr_expansion
+    description: Expansion MRR in the month.
+    datatype: decimal
+    expression: { dialect: ANSI_SQL, sql: SUM(amount_eur) }
+    custom_extensions:
+      - vendor_name: Semforge
+        data: '{"format":"currency","unit":"EUR","currency":"EUR","time_dimension":"fact_mrr_movement.month","time_aggregation":"sum","dimensions":[],"label":{"en":"Expansion MRR","fr":"MRR d expansion"}}'
+  - name: mrr_contraction
+    description: Contraction MRR in the month.
+    datatype: decimal
+    expression: { dialect: ANSI_SQL, sql: SUM(amount_eur) }
+    custom_extensions:
+      - vendor_name: Semforge
+        data: '{"format":"currency","unit":"EUR","currency":"EUR","time_dimension":"fact_mrr_movement.month","time_aggregation":"sum","dimensions":[],"label":{"en":"Contraction MRR","fr":"MRR de contraction"}}'
+  - name: mrr_churn
+    description: Churned MRR in the month.
+    datatype: decimal
+    expression: { dialect: ANSI_SQL, sql: SUM(amount_eur) }
+    custom_extensions:
+      - vendor_name: Semforge
+        data: '{"format":"currency","unit":"EUR","currency":"EUR","time_dimension":"fact_mrr_movement.month","time_aggregation":"sum","dimensions":[],"label":{"en":"Churn MRR","fr":"MRR de churn"}}'
+  - name: logo_churn_rate
+    description: Logo churn rate.
+    datatype: decimal
+    expression: { dialect: ANSI_SQL, sql: logo_churn_rate }
+    custom_extensions:
+      - vendor_name: Semforge
+        data: '{"format":"percent","unit":"%","time_dimension":"fact_retention_month.month","time_aggregation":"last","dimensions":[],"label":{"en":"Logo churn rate","fr":"Taux de churn logo"}}'
+  - name: nrr
+    description: Net revenue retention.
+    datatype: decimal
+    expression: { dialect: ANSI_SQL, sql: nrr }
+    custom_extensions:
+      - vendor_name: Semforge
+        data: '{"format":"percent","unit":"%","time_dimension":"fact_retention_month.month","time_aggregation":"last","dimensions":[],"label":{"en":"Net revenue retention","fr":"Retention nette"}}'
+  - name: grr
+    description: Gross revenue retention.
+    datatype: decimal
+    expression: { dialect: ANSI_SQL, sql: grr }
+    custom_extensions:
+      - vendor_name: Semforge
+        data: '{"format":"percent","unit":"%","time_dimension":"fact_retention_month.month","time_aggregation":"last","dimensions":[],"label":{"en":"Gross revenue retention","fr":"Retention brute"}}'

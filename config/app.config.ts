@@ -3,7 +3,7 @@ import { getBaseUrl } from "@/lib/utils";
 export const appConfig = {
 	appName: "Semforge",
 	tagline: "From your sources to a signed figure.",
-	description: `A data platform from connected sources to signed reads. Today: one signed MRR for European SaaS editors.`,
+	description: `A horizontal data platform. An organization connects its sources, an ontology proposes domains, dbt builds a medallion, and signed Apache Ossie models feed reporting tools and LLMs. A cited figure remains a signed figure.`,
 	baseUrl: getBaseUrl(),
 	// Contact information (displayed on contact page)
 	contact: {

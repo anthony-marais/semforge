@@ -9,7 +9,7 @@ import yaml
 
 ROOT = Path(__file__).resolve().parents[2]
 PACKS_DIR = ROOT / "packs"
-RELEASED = {("saas_revenue", "1.0.0"), ("saas_revenue", "1.1.0")}
+RELEASED = {("saas_revenue", "1.0.0"), ("saas_revenue", "1.1.0"), ("ops_health", "1.0.0")}
 
 FORBIDDEN_SQL = re.compile(
     r"\b(insert|update|delete|drop|alter|create|grant|revoke|copy|truncate|attach|detach|pragma|call|execute|merge|replace|vacuum|analyze)\b",
@@ -22,11 +22,22 @@ def pack_dir(pack_id: str, version: str = "1.0.0") -> Path:
     return PACKS_DIR / pack_id / version
 
 
+def latest_released_version(pack_id: str) -> str:
+    versions = sorted(version for released_id, version in RELEASED if released_id == pack_id)
+    if not versions:
+        raise FileNotFoundError(pack_id)
+    return versions[-1]
+
+
 def load_pack(pack_id: str = "saas_revenue", version: str = "1.0.0") -> dict:
     path = pack_dir(pack_id, version) / "pack.yaml"
     if not path.exists():
         raise FileNotFoundError(pack_id)
-    return yaml.safe_load(path.read_text(encoding="utf-8"))
+    pack = yaml.safe_load(path.read_text(encoding="utf-8"))
+    from data_plane.ossie import load_ossie
+
+    load_ossie(pack_id, version)
+    return pack
 
 
 def list_released_packs() -> list[dict]:

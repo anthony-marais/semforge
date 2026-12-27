@@ -1,21 +1,21 @@
 "use client";
 
-import {
-	GaugeIcon,
-	PackageIcon,
-	SlidersHorizontalIcon,
-	TableIcon,
-} from "lucide-react";
+import { GaugeIcon, SlidersHorizontalIcon, TableIcon } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 
-import { ConnectorMark } from "@/components/semforge/connector-mark";
+import {
+	ConnectorMark,
+	PackMark,
+	connectorMark,
+} from "@/components/semforge/connector-mark";
 import { PackFlow } from "@/components/semforge/pack-flow";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
+import { useActiveDomain } from "@/hooks/use-active-domain";
 import { useProgressRouter } from "@/hooks/use-progress-router";
 import { textValue } from "@/lib/semforge/months";
 import { trpc } from "@/trpc/client";
@@ -59,6 +59,11 @@ type Proposal = {
 	models?: Record<string, string>;
 };
 
+type OntologyCandidate = {
+	pack: string;
+	version: string;
+};
+
 const KIND_ORDER = ["staging", "intermediate", "gold"] as const;
 
 function formatSql(sql: string): string {
@@ -83,22 +88,132 @@ function inputConnectors(spec: InputSpec): string[] {
 	return [...ids];
 }
 
+function latestVersion(id: string, released: PackSummary[]): string {
+	const versions = released
+		.filter((item) => item.id === id)
+		.map((item) => item.version)
+		.sort();
+	return versions.at(-1) ?? "1.0.0";
+}
+
+function PackCatalogCard({
+	item,
+	isOpen,
+	isProposed,
+	canIntegrate,
+	installPending,
+	onOpen,
+	onInstall,
+}: {
+	item: PackSummary;
+	isOpen: boolean;
+	isProposed: boolean;
+	canIntegrate: boolean;
+	installPending: boolean;
+	onOpen: () => void;
+	onInstall: () => void;
+}) {
+	const definition = trpc.semforge.definition.useQuery(
+		{ domain: item.id },
+		{ retry: false },
+	);
+	const signedPack =
+		(
+			definition.data as
+				| { signed?: { pack_version?: string } | null }
+				| undefined
+		)?.signed?.pack_version ?? null;
+	const isSigned = Boolean(signedPack) && item.version === signedPack;
+
+	return (
+		<Card>
+			<CardHeader>
+				<CardTitle className="flex items-center gap-2">
+					<PackMark id={item.id} />
+					<span>
+						{item.title?.en ?? item.id}
+						<span className="ml-2 font-normal text-muted-foreground">
+							{item.version}
+						</span>
+					</span>
+				</CardTitle>
+			</CardHeader>
+			<CardContent className="space-y-3 text-sm">
+				<p className="text-muted-foreground">{item.description?.en}</p>
+				<div className="flex flex-wrap gap-1.5">
+					{isSigned ? (
+						<Badge>Signed {item.version}</Badge>
+					) : (
+						<Badge variant="outline">Available {item.version}</Badge>
+					)}
+					{isProposed ? <Badge>Proposed</Badge> : null}
+					{(item.metrics ?? []).map((metric) => (
+						<Badge key={metric} variant="outline">
+							<GaugeIcon />
+							{metric}
+						</Badge>
+					))}
+				</div>
+				<p className="text-xs text-muted-foreground">
+					{(item.reports ?? []).length === 1
+						? "1 report"
+						: `${(item.reports ?? []).length} reports`}{" "}
+					· no figures on this pack
+				</p>
+				<div className="flex flex-wrap gap-2">
+					<Button variant={isOpen ? "default" : "outline"} onClick={onOpen}>
+						Open pack
+					</Button>
+					{canIntegrate ? (
+						<Button disabled={installPending} onClick={onInstall}>
+							Install
+						</Button>
+					) : null}
+				</div>
+			</CardContent>
+		</Card>
+	);
+}
+
 export function PacksPanel({
 	onUsePack,
+	initialPack,
 }: {
 	onUsePack?: () => void;
+	initialPack?: string;
 } = {}) {
 	const utils = trpc.useUtils();
 	const context = trpc.semforge.context.useQuery();
 	const packs = trpc.semforge.packs.useQuery();
+	const ontology = trpc.semforge.ontology.useQuery(undefined, {
+		enabled: Boolean(context.data?.canIntegrate),
+		retry: false,
+	});
+	const domain = useActiveDomain();
+	const released = (packs.data as PackSummary[] | undefined) ?? [];
+	const [picked, setPicked] = useState<{ id: string; version: string } | null>(
+		null,
+	);
+	const packId = picked?.id ?? initialPack ?? domain;
+	const packVersion =
+		picked?.version ??
+		latestVersion(
+			packId,
+			released.length > 0
+				? released
+				: [
+						{
+							id: packId,
+							version: packId === "ops_health" ? "1.0.0" : "1.1.0",
+						},
+					],
+		);
 	const definition = trpc.semforge.definition.useQuery(
-		{ domain: "saas_revenue" },
+		{ domain: packId },
 		{ retry: false },
 	);
 	const activate = trpc.semforge.activateDomain.useMutation();
 	const saveDefinition = trpc.semforge.saveDefinition.useMutation();
-	const [packId, setPackId] = useState("saas_revenue");
-	const [packVersion, setPackVersion] = useState("1.1.0");
 	const pack = trpc.semforge.pack.useQuery(
 		{ id: packId, version: packVersion },
 		{ enabled: Boolean(packId) },
@@ -120,7 +235,6 @@ export function PacksPanel({
 	const [description, setDescription] = useState("");
 	const detail = pack.data as PackDetail | undefined;
 	const proposal = propose.data as Proposal | undefined;
-	const released = (packs.data as PackSummary[] | undefined) ?? [];
 	const definitionData = definition.data as
 		| {
 				signed?: {
@@ -135,28 +249,41 @@ export function PacksPanel({
 				} | null;
 		  }
 		| undefined;
-	const signedPack = definitionData?.signed?.pack_version ?? "1.0.0";
+	const proposed = new Set(
+		(
+			(ontology.data as { pack_candidates?: OntologyCandidate[] } | undefined)
+				?.pack_candidates ?? []
+		).map((item) => packKey(item.pack, item.version)),
+	);
 
-	const openPackOnBind = async (version: string) => {
+	const installPack = async (id: string, version: string) => {
 		if (!context.data?.canIntegrate) return;
+		setPicked({ id, version });
 		try {
-			await activate.mutateAsync({ domain: "saas_revenue" });
-			if (version !== signedPack) {
-				const source = definitionData?.draft ?? definitionData?.signed;
+			await activate.mutateAsync({ domain: id });
+			await utils.semforge.domains.invalidate();
+			const current = (await utils.semforge.definition.fetch({
+				domain: id,
+			})) as typeof definitionData;
+			const liveVersion = current?.signed?.pack_version ?? null;
+			if (version !== liveVersion) {
+				const source = current?.draft ?? current?.signed;
 				await saveDefinition.mutateAsync({
-					domain: "saas_revenue",
+					domain: id,
 					bindings: source?.bindings ?? {},
 					parameters: source?.parameters ?? {},
 					packVersion: version,
 				});
 				await utils.semforge.definition.invalidate();
-				toast.success(`Draft opened on pack ${version}. Live stays signed.`);
+				toast.success(`Draft opened on ${id} ${version}. Live stays signed.`);
+			} else {
+				toast.success(`${id} ${version} installed. Bind the streams next.`);
 			}
 			if (onUsePack) onUsePack();
 			else router.push("/dashboard/setup?step=bind");
 		} catch (error) {
 			toast.error(
-				error instanceof Error ? error.message : "Could not open pack",
+				error instanceof Error ? error.message : "Could not install pack",
 			);
 		}
 	};
@@ -173,79 +300,43 @@ export function PacksPanel({
 	return (
 		<div className="space-y-4">
 			<p className="text-sm text-muted-foreground">
-				Released definitions: inputs, SQL models, parameters, and metric names.
-				Figures never appear here. Binding happens in the next Setup step.
+				Install a released pack: inputs, SQL models, parameters, and metric
+				names. Figures never appear here. Binding happens in the next Setup
+				step. The live signed definition stays unchanged until signature.
 			</p>
 			<div className="grid gap-4 md:grid-cols-2">
-				{released.map((item) => {
-					const isOpen = packId === item.id && packVersion === item.version;
-					return (
-						<Card key={packKey(item.id, item.version)}>
-							<CardHeader>
-								<CardTitle className="flex items-center gap-2">
-									<span className="inline-flex size-9 items-center justify-center rounded-md border border-border">
-										<PackageIcon className="size-4" />
-									</span>
-									<span>
-										{item.title?.en ?? item.id}
-										<span className="ml-2 font-normal text-muted-foreground">
-											{item.version}
-										</span>
-									</span>
-								</CardTitle>
-							</CardHeader>
-							<CardContent className="space-y-3 text-sm">
-								<p className="text-muted-foreground">{item.description?.en}</p>
-								<div className="flex flex-wrap gap-1.5">
-									{item.version === signedPack ? (
-										<Badge>Signed {item.version}</Badge>
-									) : (
-										<Badge variant="outline">Available {item.version}</Badge>
-									)}
-									{(item.metrics ?? []).map((metric) => (
-										<Badge key={metric} variant="outline">
-											<GaugeIcon />
-											{metric}
-										</Badge>
-									))}
-								</div>
-								<p className="text-xs text-muted-foreground">
-									{(item.reports ?? []).length === 1
-										? "1 report"
-										: `${(item.reports ?? []).length} reports`}{" "}
-									· no figures on this fiche
-								</p>
-								<Button
-									variant={isOpen ? "default" : "outline"}
-									onClick={() => {
-										setPackId(item.id);
-										setPackVersion(item.version);
-										setModelPath(null);
-									}}
-								>
-									Open fiche
-								</Button>
-							</CardContent>
-						</Card>
-					);
-				})}
+				{released.map((item) => (
+					<PackCatalogCard
+						key={packKey(item.id, item.version)}
+						item={item}
+						isOpen={packId === item.id && packVersion === item.version}
+						isProposed={proposed.has(packKey(item.id, item.version))}
+						canIntegrate={Boolean(context.data?.canIntegrate)}
+						installPending={activate.isPending || saveDefinition.isPending}
+						onOpen={() => {
+							setPicked({ id: item.id, version: item.version });
+							setModelPath(null);
+						}}
+						onInstall={() => void installPack(item.id, item.version)}
+					/>
+				))}
 			</div>
 			{detail ? (
 				<Card>
 					<CardHeader>
 						<CardTitle className="flex items-center gap-2">
-							<PackageIcon className="size-4" />
+							<PackMark id={detail.id} size="sm" />
 							{detail.id} {detail.version}
 						</CardTitle>
 					</CardHeader>
 					<CardContent className="space-y-4 text-sm">
-						<p>Released pack. Figures never appear on this fiche.</p>
+						<p>Released pack. Figures never appear here.</p>
 						{context.data?.canIntegrate ? (
 							<Button
 								disabled={activate.isPending || saveDefinition.isPending}
-								onClick={() => void openPackOnBind(detail.version)}
+								onClick={() => void installPack(detail.id, detail.version)}
 							>
-								Use this pack
+								Install
 							</Button>
 						) : null}
 						<PackFlow
@@ -278,7 +369,7 @@ export function PacksPanel({
 													className="inline-flex items-center gap-1 text-xs text-muted-foreground"
 												>
 													<ConnectorMark id={connector} size="sm" />
-													{connector}
+													{connectorMark(connector).title}
 												</span>
 											))}
 										</div>
@@ -411,7 +502,7 @@ export function PacksPanel({
 									}
 									onClick={() =>
 										saveDraft.mutate({
-											domain: "saas_revenue",
+											domain: packId,
 											pack_yaml: proposal.pack_yaml ?? "",
 											models: proposal.models ?? {},
 										})

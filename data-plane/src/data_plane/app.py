@@ -43,9 +43,12 @@ from data_plane.engine import (
     matches_fingerprint,
     lineage_graph,
     list_catalog_metrics,
+    list_signed_reports,
     load_pack,
     model_sql_for,
+    issue_bi_credentials,
     pbip_zip,
+    report_definition,
     preview_source_rows,
     proposals,
     query_metric,
@@ -185,6 +188,9 @@ def erase_tenant(
             "UPDATE plane.tenants SET status='erased', erased_at=now(), erased_by=%s WHERE tenant_id=%s",
             (caller.sub, caller.tenant),
         )
+        from data_plane.engine import enter_runtime
+
+        enter_runtime(conn)
         conn.execute("SELECT plane.drop_tenant_roles(%s)", (caller.tenant,))
         conn.execute("DELETE FROM plane.identity_pairs WHERE tenant_id=%s", (caller.tenant,))
         conn.execute("DELETE FROM plane.match_pairs WHERE tenant_id=%s", (caller.tenant,))
@@ -199,10 +205,7 @@ def erase_tenant(
         conn.execute("DELETE FROM plane.extracts WHERE tenant_id=%s", (caller.tenant,))
         conn.execute("DELETE FROM plane.uploads WHERE tenant_id=%s", (caller.tenant,))
         conn.execute("DELETE FROM plane.connections WHERE tenant_id=%s", (caller.tenant,))
-        for suffix in ("", "__draft", "__next", "__prev"):
-            conn.execute(
-                f'DROP SCHEMA IF EXISTS g_{caller.tenant}__saas_revenue{suffix} CASCADE'
-            )
+        conn.execute("SELECT plane.drop_tenant_roles(%s)", (caller.tenant,))
         conn.execute(
             "UPDATE plane.tenants SET status='erased' WHERE tenant_id=%s",
             (caller.tenant,),
@@ -411,7 +414,9 @@ def test_conn(connection_id: str, authorization: str | None = Header(default=Non
         from data_plane.core import decrypt_secret
 
         secret = decrypt_secret(row["secret"]) if row.get("secret") else {}
-        result = test_connection(row["connector"], row["config"], secret)
+        config = dict(row["config"] or {})
+        config["tenant_id"] = caller.tenant
+        result = test_connection(row["connector"], config, secret)
         conn.execute(
             "UPDATE plane.connections SET last_test_at=now(), last_test_code=%s WHERE connection_id=%s",
             ("ok" if result.get("ok") else result.get("code"), connection_id),
@@ -541,20 +546,40 @@ def create_run(body: dict, authorization: str | None = Header(default=None)) -> 
     kind = body.get("kind")
     with connect() as conn:
         if kind == "refresh":
+            from data_plane.engine import refresh_build_target
+
             load_ids = []
-            definition = conn.execute(
+            signed = conn.execute(
                 "SELECT * FROM plane.definitions WHERE tenant_id=%s AND domain=%s AND status='signed' ORDER BY version DESC LIMIT 1",
                 (caller.tenant, body["domain"]),
             ).fetchone()
-            for binding in (definition["bindings"] or {}).values():
+            draft = conn.execute(
+                "SELECT * FROM plane.definitions WHERE tenant_id=%s AND domain=%s AND status='draft'",
+                (caller.tenant, body["domain"]),
+            ).fetchone()
+            source = draft or signed
+            if not source:
+                raise PlaneError("NOT_FOUND", "definition missing")
+            for binding in (source["bindings"] or {}).values():
                 run = enqueue(conn, caller, "load", {"connection_id": binding["connection_id"]}, connection_id=binding["connection_id"])
                 load_ids.append(run["id"])
-            run = enqueue(conn, caller, "build", {"domain": body["domain"], "target": "live"}, domain=body["domain"], target="live")
+            target = refresh_build_target(conn, caller.tenant, body["domain"])
+            run = enqueue(
+                conn,
+                caller,
+                "build",
+                {"domain": body["domain"], "target": target, "signed_rebuild": target == "live"},
+                domain=body["domain"],
+                target=target,
+            )
             runs = [{"id": i, "kind": "load", "status": "queued"} for i in load_ids] + [run]
         elif kind == "load":
             runs = [enqueue(conn, caller, "load", body, connection_id=body["connection_id"])]
         elif kind == "build":
-            runs = [enqueue(conn, caller, "build", body, domain=body["domain"], target=body.get("target") or "draft")]
+            target = body.get("target") or "draft"
+            if target == "live":
+                raise PlaneError("VALIDATION_FAILED", "live publish requires signature")
+            runs = [enqueue(conn, caller, "build", body, domain=body["domain"], target=target)]
         else:
             raise PlaneError("VALIDATION_FAILED", "bad run kind")
     for run in runs:
@@ -605,7 +630,16 @@ def run_logs(run_id: str, authorization: str | None = Header(default=None)) -> d
     caller = caller_from(authorization, None)
     require(caller, "run.read")
     with connect() as conn:
-        rows = conn.execute("SELECT * FROM plane.run_logs WHERE run_id=%s ORDER BY seq", (run_id,)).fetchall()
+        run = conn.execute(
+            "SELECT run_id FROM plane.runs WHERE tenant_id=%s AND run_id=%s",
+            (caller.tenant, run_id),
+        ).fetchone()
+        if not run:
+            raise PlaneError("NOT_FOUND", "run not found")
+        rows = conn.execute(
+            "SELECT * FROM plane.run_logs WHERE run_id=%s AND tenant_id=%s ORDER BY seq",
+            (run_id, caller.tenant),
+        ).fetchall()
     return {"lines": rows}
 
 
@@ -644,6 +678,38 @@ def domain_proposals(authorization: str | None = Header(default=None)) -> list:
     require(caller, "domain.write")
     with connect() as conn:
         return proposals(conn, caller.tenant)
+
+
+@app.post("/v1/ontology/runs")
+def create_ontology_run(body: dict | None = None, authorization: str | None = Header(default=None)) -> dict:
+    caller = caller_from(authorization, None)
+    require(caller, "domain.write")
+    from data_plane.ontology import propose_ontology
+
+    _ = body  # blind to business questions
+    with connect() as conn:
+        return propose_ontology(conn, caller.tenant, caller.sub)
+
+
+@app.get("/v1/ontology")
+def read_ontology(authorization: str | None = Header(default=None)) -> dict:
+    caller = caller_from(authorization, None)
+    require(caller, "domain.write")
+    from data_plane.ontology import latest_ontology
+
+    with connect() as conn:
+        row = latest_ontology(conn, caller.tenant)
+        if not row:
+            return {
+                "status": "empty",
+                "claims": [],
+                "ossie_draft": None,
+                "pack_candidates": [],
+                "graph": {"nodes": [], "edges": []},
+                "activated": False,
+                "published": False,
+            }
+        return row
 
 
 @app.get("/v1/domains")
@@ -688,7 +754,9 @@ def get_domain(domain: str, authorization: str | None = Header(default=None)) ->
 def put_domain(domain: str, body: dict, authorization: str | None = Header(default=None)) -> dict:
     caller = caller_from(authorization, None)
     require(caller, "domain.write")
-    pack = load_pack()
+    from data_plane.packs import latest_released_version
+
+    pack = load_pack_version(domain, body.get("pack_version") or latest_released_version(domain))
     with connect() as conn:
         conn.execute(
             """
@@ -704,6 +772,7 @@ def put_domain(domain: str, body: dict, authorization: str | None = Header(defau
         ).fetchone()
         if not existing:
             draft = {
+                "domain": domain,
                 "pack_version": pack["version"],
                 "bindings": {},
                 "parameters": default_parameters(),
@@ -813,6 +882,7 @@ def save_definition(domain: str, body: dict, authorization: str | None = Header(
                 (caller.tenant, domain),
             ).fetchone()
         updated = {
+            "domain": domain,
             "pack_version": body.get("pack_version") or draft["pack_version"],
             "bindings": body.get("bindings") or draft["bindings"],
             "parameters": body.get("parameters") or draft["parameters"],
@@ -835,6 +905,9 @@ def sign_definition(domain: str, body: dict, authorization: str | None = Header(
     caller = caller_from(authorization, None)
     require(caller, "definition.sign")
     with connect() as conn:
+        from data_plane.engine import enter_runtime
+
+        enter_runtime(conn)
         draft = conn.execute(
             "SELECT * FROM plane.definitions WHERE tenant_id=%s AND domain=%s AND status='draft'",
             (caller.tenant, domain),
@@ -867,6 +940,9 @@ def sign_definition(domain: str, body: dict, authorization: str | None = Header(
         conn.execute(f"ALTER SCHEMA {schema_draft} RENAME TO {schema_live}")
         conn.execute(f"GRANT USAGE ON SCHEMA {schema_live} TO g_{caller.tenant}_live")
         conn.execute(f"GRANT SELECT ON ALL TABLES IN SCHEMA {schema_live} TO g_{caller.tenant}_live")
+        from data_plane.engine import grant_bi_live
+
+        grant_bi_live(conn, caller.tenant)
         conn.execute(
             "UPDATE plane.definitions SET status='superseded' WHERE tenant_id=%s AND domain=%s AND status='signed'",
             (caller.tenant, domain),
@@ -896,6 +972,9 @@ def rollback(domain: str, authorization: str | None = Header(default=None)) -> d
     schema_prev = f"g_{caller.tenant}__{domain}__prev"
     schema_tmp = f"g_{caller.tenant}__{domain}__next"
     with connect() as conn:
+        from data_plane.engine import enter_runtime
+
+        enter_runtime(conn)
         prev = conn.execute("SELECT 1 FROM pg_namespace WHERE nspname=%s", (schema_prev,)).fetchone()
         if not prev:
             raise PlaneError("NOT_FOUND", "no previous batch")
@@ -904,6 +983,9 @@ def rollback(domain: str, authorization: str | None = Header(default=None)) -> d
         conn.execute(f"ALTER SCHEMA {schema_tmp} RENAME TO {schema_prev}")
         conn.execute(f"GRANT USAGE ON SCHEMA {schema_live} TO g_{caller.tenant}_live")
         conn.execute(f"GRANT SELECT ON ALL TABLES IN SCHEMA {schema_live} TO g_{caller.tenant}_live")
+        from data_plane.engine import grant_bi_live
+
+        grant_bi_live(conn, caller.tenant)
         live = conn.execute(
             "SELECT * FROM plane.gold_batches WHERE tenant_id=%s AND domain=%s AND status='live'",
             (caller.tenant, domain),
@@ -1112,14 +1194,36 @@ def build_view(domain: str, target: str = "draft", authorization: str | None = H
                 """,
                 (caller.tenant, domain),
             ).fetchone()
+        history = conn.execute(
+            """
+            SELECT run_id, status, target, created_at, finished_at, error_code
+            FROM plane.runs
+            WHERE tenant_id=%s AND domain=%s AND kind='build'
+            ORDER BY created_at DESC LIMIT 20
+            """,
+            (caller.tenant, domain),
+        ).fetchall()
     if not batch:
         raise PlaneError("NOT_FOUND", "no build")
     meta = batch.get("build_meta") or {}
+    tests = batch["tests"] or []
+    failed = any(item.get("status") == "fail" for item in tests)
+    node_status = {
+        node["id"]: ("fail" if failed else "success")
+        for node in meta.get("nodes") or []
+    }
+    impact = {}
+    for node in meta.get("nodes") or []:
+        node_id = node["id"]
+        impact[node_id] = {
+            "upstream": [edge["from"] for edge in meta.get("edges") or [] if edge.get("to") == node_id],
+            "downstream": [edge["to"] for edge in meta.get("edges") or [] if edge.get("from") == node_id],
+        }
     return {
         "batch_id": str(batch["batch_id"]),
         "nodes": meta.get("nodes", []),
         "edges": meta.get("edges", []),
-        "tests": batch["tests"],
+        "tests": tests,
         "rejects": meta.get("rejects", []),
         "sql": meta.get("sql", {}),
         "fingerprints": batch.get("fingerprints"),
@@ -1127,8 +1231,23 @@ def build_view(domain: str, target: str = "draft", authorization: str | None = H
         "pack_source": meta.get("pack_source"),
         "gold_engine": meta.get("gold_engine"),
         "dbt_matched": meta.get("dbt_matched"),
+        "silver": meta.get("silver") or {},
+        "node_status": node_status,
+        "impact": impact,
+        "history": [
+            {
+                "id": str(row["run_id"]),
+                "status": row["status"],
+                "target": row["target"],
+                "created_at": row["created_at"].isoformat() if row.get("created_at") else None,
+                "finished_at": row["finished_at"].isoformat() if row.get("finished_at") else None,
+                "error_code": row["error_code"],
+            }
+            for row in history
+        ],
         "built_at": batch["built_at"].isoformat() if batch.get("built_at") else None,
         "content_hash": batch.get("content_hash"),
+        "freshness": batch["built_at"].isoformat() if batch.get("built_at") else None,
     }
 
 
@@ -1288,9 +1407,17 @@ def semantic_diff(
         pack_changed = _pack_draft_changed(conn, caller.tenant, domain, signed)
     parameters_changed = bool(draft) and draft.get("parameters") != (signed or {}).get("parameters")
     bindings_changed = bool(draft) and draft.get("bindings") != (signed or {}).get("bindings")
+    ossie_changed = False
+    if draft and signed and draft.get("pack_version") != signed.get("pack_version"):
+        from data_plane.ossie import metric_map, load_ossie
+
+        draft_metrics = set(metric_map(load_ossie(domain, str(draft.get("pack_version")))))
+        signed_metrics = set(metric_map(load_ossie(domain, str(signed.get("pack_version")))))
+        ossie_changed = draft_metrics != signed_metrics
     return {
         "parameters_changed": parameters_changed,
         "bindings_changed": bindings_changed,
+        "ossie_metrics_changed": ossie_changed,
         "pack_draft": pack_changed,
         "period": month,
         "draft": draft,
@@ -1347,7 +1474,8 @@ def metrics_reconcile(body: dict, authorization: str | None = Header(default=Non
 def list_reports(authorization: str | None = Header(default=None)) -> list:
     caller = caller_from(authorization, None)
     require(caller, "report.read")
-    return [{"id": "signed_mrr", "title": "Signed MRR", "domain": "saas_revenue"}]
+    with connect() as conn:
+        return list_signed_reports(conn, caller.tenant)
 
 
 @app.post("/v1/reports/{report_id}/data")
@@ -1357,10 +1485,30 @@ def report_data(report_id: str, body: dict, authorization: str | None = Header(d
     period = body.get("period") or {"from": "2025-03", "to": "2025-03"}
     target = body.get("target") or "live"
     with connect() as conn:
+        report = report_definition(conn, caller.tenant, report_id)
+        domain = body.get("domain") or report["domain"]
+        if domain != report["domain"]:
+            raise PlaneError("NOT_FOUND", "report not found")
         visuals = []
-        for metric in ["mrr", "arr", "paying_accounts"]:
-            visuals.append({"id": metric, "result": query_metric(conn, caller, {"metric": metric, "period": period, "target": target, "group_by": body.get("group_by") or [], "plan": body.get("plan")})})
-    return {"report": report_id, "visuals": visuals}
+        for metric in report["metrics"]:
+            visuals.append(
+                {
+                    "id": metric,
+                    "result": query_metric(
+                        conn,
+                        caller,
+                        {
+                            "metric": metric,
+                            "domain": domain,
+                            "period": period,
+                            "target": target,
+                            "group_by": body.get("group_by") or [],
+                            "plan": body.get("plan"),
+                        },
+                    ),
+                }
+            )
+    return {"report": report_id, "domain": domain, "visuals": visuals}
 
 
 @app.post("/v1/assistant/ask")
@@ -1371,20 +1519,35 @@ def ask(body: dict, authorization: str | None = Header(default=None)) -> dict:
         return assistant_ask(conn, caller, body.get("question") or "", body.get("target") or "live")
 
 
+@app.post("/v1/rag/ask")
+def rag_question(body: dict, authorization: str | None = Header(default=None)) -> dict:
+    caller = caller_from(authorization, None)
+    require(caller, "assistant.ask")
+    from data_plane.rag import rag_ask
+
+    with connect() as conn:
+        return rag_ask(conn, caller.tenant, body.get("question") or "")
+
+
 @app.get("/v1/exports/pbip")
-def export_pbip(domain: str = "saas_revenue", authorization: str | None = Header(default=None)) -> Response:
+def export_pbip(domain: str | None = None, authorization: str | None = Header(default=None)) -> Response:
     caller = caller_from(authorization, None)
     require(caller, "export.pbip")
-    data = pbip_zip(caller.tenant)
-    return Response(data, media_type="application/zip", headers={"Content-Disposition": "attachment; filename=signed_mrr.zip"})
+    with connect() as conn:
+        data = pbip_zip(conn, caller.tenant, domain)
+    filename = f"{domain or 'signed'}.zip"
+    return Response(data, media_type="application/zip", headers={"Content-Disposition": f"attachment; filename={filename}"})
 
 
 @app.post("/v1/exports/bi-credentials")
 def bi_credentials(authorization: str | None = Header(default=None)) -> dict:
     caller = caller_from(authorization, None)
     require(caller, "bi.credentials")
-    password = new_id()
-    return {"host": "localhost", "port": 5432, "database": "plane", "user": f"g_{caller.tenant}_bi", "password": password}
+    with connect() as conn:
+        from data_plane.engine import enter_runtime
+
+        enter_runtime(conn)
+        return issue_bi_credentials(conn, caller.tenant)
 
 
 @app.get("/v1/status")

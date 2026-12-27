@@ -18,7 +18,7 @@ const COPY: Localized<{
 				<span className="marketing-flare-text">totals</span>.
 			</>
 		),
-		lead: "Signed defaults give 16 536,41 €. The CFO sheet choices give 18 261,91 €. Each switch below is a recette recomputation, not a guessed gap.",
+		lead: "On the saas_revenue recette, signed defaults give 16 536,41 €. The CFO sheet choices give 18 261,91 €. Each switch below is a recette recomputation, not a guessed gap.",
 	},
 	fr: {
 		kicker: "Six choix signés",
@@ -28,7 +28,7 @@ const COPY: Localized<{
 				<span className="marketing-flare-text">totaux</span>.
 			</>
 		),
-		lead: "Les défauts signés donnent 16 536,41 €. Les choix du tableur DAF donnent 18 261,91 €. Chaque bascule ci-dessous est un recalcul de recette, pas un écart inventé.",
+		lead: "Sur la recette saas_revenue, les défauts signés donnent 16 536,41 €. Les choix du tableur DAF donnent 18 261,91 €. Chaque bascule ci-dessous est un recalcul de recette, pas un écart inventé.",
 	},
 };
 

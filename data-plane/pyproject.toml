@@ -19,6 +19,10 @@ dependencies = [
 	"boto3>=1.35",
 	"python-multipart>=0.0.17",
 	"pyyaml>=6.0",
+	"pymysql>=1.1",
+	"pymssql>=2.3",
+	"openpyxl>=3.1",
+	"pypdf>=5.0",
 	"orjson>=3.10",
 ]
 
