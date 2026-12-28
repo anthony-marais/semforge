@@ -28,24 +28,24 @@ export function PasswordFormMessage({
 		if (isPasswordValid) {
 			return {
 				met: true,
-				text: "All requirements met",
+				text: "Toutes les conditions sont remplies",
 			};
 		}
 		if (!hasMinimumLength) {
 			return {
 				met: false,
-				text: `${authConfig.minimumPasswordLength} or more characters`,
+				text: `${authConfig.minimumPasswordLength} caractères ou plus`,
 			};
 		}
 		if (!containsLowerAndUpperCase) {
 			return {
 				met: false,
-				text: "Uppercase and lowercase letters",
+				text: "Majuscules et minuscules",
 			};
 		}
 		return {
 			met: false,
-			text: "At least one number",
+			text: "Au moins un chiffre",
 		};
 	};
 

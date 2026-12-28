@@ -44,7 +44,7 @@ const FAQ: Localized<{
 			{
 				question: "Is Semforge only an MRR tool?",
 				answer:
-					"Semforge is a horizontal data platform: sources, ontology, activation, medallion, signed Ossie, then reads. saas_revenue is the proof pack. Recette live stays 1.0.0. 1.1.0 opens as a draft; movements and NRR appear after signature. ops_health is a second published pack.",
+					"Semforge is a horizontal data platform: sources, then domain ontology and mapping, activation, medallion, signed Ossie, then reads. saas_revenue is the proof pack. Recette live stays 1.0.0. 1.1.0 opens as a draft; movements and NRR appear after signature. ops_health is a second published pack.",
 			},
 			{
 				question: "Who is it for right now?",
@@ -84,7 +84,7 @@ const FAQ: Localized<{
 			{
 				question: "Semforge est-il seulement un outil MRR ?",
 				answer:
-					"Semforge est une plateforme data horizontale : sources, ontologie, activation, médaillon, Ossie signé, puis lectures. saas_revenue est le pack de preuve. La recette live reste 1.0.0. Le 1.1.0 s’ouvre en brouillon ; mouvements et NRR après signature. ops_health est un second pack publié.",
+					"Semforge est une plateforme data horizontale : sources, puis ontologie de domaine et mapping, activation, médaillon, Ossie signé, puis lectures. saas_revenue est le pack de preuve. La recette live reste 1.0.0. Le 1.1.0 s’ouvre en brouillon ; mouvements et NRR après signature. ops_health est un second pack publié.",
 			},
 			{
 				question: "À qui s’adresse Semforge aujourd’hui ?",
@@ -121,8 +121,8 @@ const FAQ: Localized<{
 };
 
 const TAGLINE: Localized<string> = {
-	en: "Connect the sources. Let the ontology propose. Activate a domain. Sign the Ossie model. Every dashboard, every deck, every answer then reads the same figure.",
-	fr: "Branchez les sources. Laissez l’ontologie proposer. Activez un domaine. Signez le modèle Ossie. Chaque tableau de bord, chaque deck, chaque réponse lit ensuite le même chiffre.",
+	en: "Connect the sources. Read the domain ontology. Map concepts to streams. Activate a domain. Sign the Ossie model. Every dashboard, every deck, every answer then reads the same figure.",
+	fr: "Branchez les sources. Lisez l’ontologie de domaine. Mappez les concepts. Activez un domaine. Signez le modèle Ossie. Chaque tableau de bord, chaque deck, chaque réponse lit ensuite le même chiffre.",
 };
 
 const CTA: Localized<CtaContent> = {

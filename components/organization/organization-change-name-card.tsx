@@ -79,11 +79,11 @@ export function OrganizationChangeNameCard({
 	return (
 		<Card>
 			<CardHeader>
-				<CardTitle>Organization Name</CardTitle>
+				<CardTitle>Nom de l’organisation</CardTitle>
 				<CardDescription>
 					{canManage
-						? "Update your organization's name."
-						: "Only organization owners and admins can update the name."}
+						? "Mettez à jour le nom de l’organisation."
+						: "Seuls le propriétaire et les admins peuvent modifier le nom."}
 				</CardDescription>
 			</CardHeader>
 			<CardContent>
@@ -94,7 +94,7 @@ export function OrganizationChangeNameCard({
 							render={({ field }) => (
 								<FormItem asChild>
 									<Field>
-										<FormLabel>Organization Name</FormLabel>
+										<FormLabel>Nom de l’organisation</FormLabel>
 										<FormControl>
 											<Input
 												placeholder={""}
@@ -122,7 +122,7 @@ export function OrganizationChangeNameCard({
 								loading={methods.formState.isSubmitting}
 								type="submit"
 							>
-								Update Name
+								Enregistrer le nom
 							</Button>
 						</div>
 					</form>

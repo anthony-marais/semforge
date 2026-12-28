@@ -2,6 +2,7 @@
 
 import {
 	BotIcon,
+	Building2Icon,
 	FileTextIcon,
 	GaugeIcon,
 	RadioIcon,
@@ -19,9 +20,12 @@ import {
 	SidebarMenu,
 	SidebarMenuButton,
 	SidebarMenuItem,
+	SidebarSeparator,
 } from "@/components/ui/sidebar";
 import { Skeleton } from "@/components/ui/skeleton";
+import { useActiveDomain } from "@/hooks/use-active-domain";
 import { usePathname, useSearchParams } from "@/hooks/use-app-navigation";
+import { hrefWithDomain } from "@/lib/semforge/domain";
 import { cn } from "@/lib/utils";
 import { trpc } from "@/trpc/client";
 
@@ -34,12 +38,13 @@ type MenuItem = {
 
 type MenuGroup = {
 	label: string;
-	items?: MenuItem[];
+	items: MenuItem[];
 };
 
 export function UserMenuItems(): React.JSX.Element {
 	const pathname = usePathname();
 	const searchParams = useSearchParams();
+	const domain = useActiveDomain();
 	const context = trpc.semforge.context.useQuery(undefined, { retry: false });
 	const canIntegrate = Boolean(context.data?.canIntegrate);
 
@@ -57,6 +62,7 @@ export function UserMenuItems(): React.JSX.Element {
 				if (pathname === itemPath) {
 					if (currentTab === itemTab) return true;
 					if (itemTab === "profile" && !currentTab) return true;
+					if (itemTab === "general" && !currentTab) return true;
 				}
 				return false;
 			}
@@ -80,61 +86,64 @@ export function UserMenuItems(): React.JSX.Element {
 		);
 	}
 
-	const applicationItems: MenuItem[] = [
+	const menuGroups: MenuGroup[] = [
 		{
-			label: "Revenue",
-			href: "/dashboard",
-			icon: GaugeIcon,
-			exactMatch: true,
+			label: "Lire",
+			items: [
+				{
+					label: "Accueil",
+					href: "/dashboard",
+					icon: GaugeIcon,
+					exactMatch: true,
+				},
+				{
+					label: "Rapports",
+					href: "/dashboard/reports",
+					icon: FileTextIcon,
+				},
+				{
+					label: "Assistant",
+					href: "/dashboard/assistant",
+					icon: BotIcon,
+				},
+			],
 		},
 		...(canIntegrate
 			? [
 					{
-						label: "Setup",
-						href: "/dashboard/setup",
-						icon: WrenchIcon,
-					},
-					{
-						label: "Build",
-						href: "/dashboard/build",
-						icon: WorkflowIcon,
-					},
-					{
-						label: "Activity",
-						href: "/dashboard/activity",
-						icon: RadioIcon,
+						label: "Publier",
+						items: [
+							{
+								label: "Parcours",
+								href: "/dashboard/setup",
+								icon: WrenchIcon,
+							},
+							{
+								label: "Atelier",
+								href: "/dashboard/build",
+								icon: WorkflowIcon,
+							},
+							{
+								label: "Activité",
+								href: "/dashboard/activity",
+								icon: RadioIcon,
+							},
+						],
 					},
 				]
 			: []),
 		{
-			label: "Reports",
-			href: "/dashboard/reports",
-			icon: FileTextIcon,
-		},
-		{
-			label: "Assistant",
-			href: "/dashboard/assistant",
-			icon: BotIcon,
-		},
-	];
-
-	const menuGroups: MenuGroup[] = [
-		{
-			label: "Application",
-			items: applicationItems,
-		},
-		{
-			label: "Settings",
+			label: "Régler",
 			items: [
 				{
-					label: "Settings",
+					label: "Compte",
 					href: "/dashboard/settings",
 					icon: SettingsIcon,
 				},
 				{
-					label: "Organization",
+					label: "Organisation",
 					href: "/dashboard/organization/settings?tab=general",
-					icon: SettingsIcon,
+					icon: Building2Icon,
 				},
 			],
 		},
@@ -145,7 +154,14 @@ export function UserMenuItems(): React.JSX.Element {
 		return (
 			<SidebarMenuItem key={index}>
 				<SidebarMenuButton asChild isActive={isActive} tooltip={item.label}>
-					<Link href={item.href}>
+					<Link
+						href={
+							item.href.startsWith("/dashboard/settings") ||
+							item.href.startsWith("/dashboard/organization")
+								? item.href
+								: hrefWithDomain(item.href, domain)
+						}
+					>
 						<item.icon
 							className={cn(
 								"size-4 shrink-0",
@@ -171,12 +187,15 @@ export function UserMenuItems(): React.JSX.Element {
 		<ScrollArea className="h-full" verticalScrollBar>
 			<div className="flex min-h-full flex-col">
 				{menuGroups.map((group, groupIndex) => (
-					<SidebarGroup key={groupIndex}>
-						<SidebarGroupLabel>{group.label}</SidebarGroupLabel>
-						<SidebarMenu suppressHydrationWarning>
-							{group.items?.map(renderMenuItem)}
-						</SidebarMenu>
-					</SidebarGroup>
+					<React.Fragment key={group.label}>
+						{groupIndex > 0 ? <SidebarSeparator /> : null}
+						<SidebarGroup>
+							<SidebarGroupLabel>{group.label}</SidebarGroupLabel>
+							<SidebarMenu suppressHydrationWarning>
+								{group.items.map(renderMenuItem)}
+							</SidebarMenu>
+						</SidebarGroup>
+					</React.Fragment>
 				))}
 			</div>
 		</ScrollArea>

@@ -1,12 +1,20 @@
 "use client";
 
-const KIND_ORDER = ["source", "stream", "concept", "input", "pack"] as const;
+const KIND_ORDER = [
+	"source",
+	"stream",
+	"concept",
+	"input",
+	"domain",
+	"pack",
+] as const;
 
 const KIND_TITLES: Record<(typeof KIND_ORDER)[number], string> = {
 	source: "Sources",
 	stream: "Streams",
 	concept: "Concepts",
-	input: "Inputs",
+	input: "Entrées",
+	domain: "Domaines",
 	pack: "Packs",
 };
 
@@ -48,8 +56,8 @@ export function OntologyGraph({
 	if (nodes.length === 0) {
 		return (
 			<p className="text-sm text-muted-foreground">
-				Load sources, then propose the ontology to see schemas and candidate
-				domains.
+				The domain graph appears here. After Bronze, mapping adds sources and
+				streams.
 			</p>
 		);
 	}

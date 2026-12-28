@@ -58,9 +58,9 @@ export function ChangeNameCard(): React.JSX.Element {
 	return (
 		<Card>
 			<CardHeader>
-				<CardTitle>Update your Name</CardTitle>
+				<CardTitle>Nom</CardTitle>
 				<CardDescription>
-					Update your name to be displayed on your profile.
+					Mettez à jour le nom affiché sur votre profil.
 				</CardDescription>
 			</CardHeader>
 			<CardContent>
@@ -71,7 +71,7 @@ export function ChangeNameCard(): React.JSX.Element {
 							render={({ field }) => (
 								<FormItem asChild>
 									<Field>
-										<FormLabel>Your Name</FormLabel>
+										<FormLabel>Votre nom</FormLabel>
 										<FormControl>
 											<Input
 												placeholder={""}
@@ -97,7 +97,7 @@ export function ChangeNameCard(): React.JSX.Element {
 								loading={methods.formState.isSubmitting}
 								type="submit"
 							>
-								Update Profile
+								Enregistrer le nom
 							</Button>
 						</div>
 					</form>

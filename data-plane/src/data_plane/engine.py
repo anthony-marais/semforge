@@ -22,6 +22,8 @@ from data_plane.connectors import (
     jsonable,
     test_connection,
 )
+from psycopg.errors import UniqueViolation
+
 from data_plane.core import (
     TENANT_RE,
     Caller,
@@ -49,11 +51,18 @@ def log_run(conn, run_id: str, message: str, data: dict | None = None, tenant_id
     if not tenant_id:
         run = conn.execute("SELECT tenant_id FROM plane.runs WHERE run_id=%s", (run_id,)).fetchone()
         tenant_id = (run or {}).get("tenant_id")
-    row = conn.execute("SELECT coalesce(max(seq),0)+1 AS seq FROM plane.run_logs WHERE run_id=%s", (run_id,)).fetchone()
-    conn.execute(
-        "INSERT INTO plane.run_logs(run_id, tenant_id, seq, at, level, message, data) VALUES (%s,%s,%s,%s,%s,%s,%s)",
-        (run_id, tenant_id, row["seq"], utcnow(), "info", message, jsonb(data or {})),
-    )
+    for _ in range(8):
+        row = conn.execute("SELECT coalesce(max(seq),0)+1 AS seq FROM plane.run_logs WHERE run_id=%s", (run_id,)).fetchone()
+        try:
+            with conn.transaction():
+                conn.execute(
+                    "INSERT INTO plane.run_logs(run_id, tenant_id, seq, at, level, message, data) VALUES (%s,%s,%s,%s,%s,%s,%s)",
+                    (run_id, tenant_id, row["seq"], utcnow(), "info", message, jsonb(data or {})),
+                )
+            return
+        except UniqueViolation:
+            continue
+    raise PlaneError("INTERNAL", "run log sequence exhausted")
 
 
 def enter_runtime(conn) -> None:
@@ -103,7 +112,13 @@ def _hash_row(row: dict, sensitive: list[str]) -> dict:
 
 
 def model_sql_for(conn, tenant: str, domain: str, version: str = "1.0.0") -> dict[str, str]:
-    sql_map = released_models(domain, version)
+    from data_plane.tenant_domain import load_domain_model
+
+    tenant_model = load_domain_model(conn, tenant, domain)
+    if tenant_model:
+        sql_map = dict(tenant_model.get("models") or {})
+    else:
+        sql_map = released_models(domain, version)
     try:
         draft = conn.execute(
             "SELECT models FROM plane.pack_drafts WHERE tenant_id=%s AND domain=%s",
@@ -269,6 +284,19 @@ def pack_report_ids(pack: dict) -> list[str]:
 def list_signed_reports(conn, tenant: str) -> list[dict]:
     out = []
     for domain in signed_domains(conn, tenant):
+        tenant_ossie = _tenant_ossie(conn, tenant, domain, signed=True)
+        if tenant_ossie:
+            catalog = metric_map(tenant_ossie)
+            metrics = list(catalog)
+            out.append(
+                {
+                    "id": f"signed_{domain}",
+                    "title": domain,
+                    "domain": domain,
+                    "metrics": metrics,
+                }
+            )
+            continue
         pack_version = signed_pack_version(conn, tenant, domain)
         try:
             pack = load_released_pack(domain, pack_version)
@@ -303,6 +331,15 @@ def report_definition(conn, tenant: str, report_id: str) -> dict:
 
 
 def fact_table_for_domain(conn, tenant: str, domain: str) -> str:
+    tenant_ossie = _tenant_ossie(conn, tenant, domain)
+    if tenant_ossie:
+        catalog = metric_map(tenant_ossie)
+        for metric in catalog.values():
+            if metric.get("dataset"):
+                return str(metric["dataset"])
+        datasets = tenant_ossie.get("datasets") or []
+        if datasets:
+            return str(datasets[0].get("name") or datasets[0].get("source") or "gold")
     pack_version = signed_pack_version(conn, tenant, domain)
     try:
         catalog = metric_map(load_ossie(domain, pack_version))
@@ -315,6 +352,16 @@ def fact_table_for_domain(conn, tenant: str, domain: str) -> str:
     return "fact_mrr_month" if domain == "saas_revenue" else "fact_event_month"
 
 
+def _tenant_ossie(conn, tenant: str, domain: str, signed: bool = False) -> dict | None:
+    from data_plane.tenant_domain import load_domain_model
+
+    model = load_domain_model(conn, tenant, domain, "signed" if signed else None)
+    if not model:
+        return None
+    ossie = model.get("ossie")
+    return ossie if isinstance(ossie, dict) else None
+
+
 def list_catalog_metrics(conn, tenant: str) -> list[dict]:
     activations = conn.execute(
         "SELECT domain, signed_version FROM plane.activations WHERE tenant_id=%s",
@@ -323,13 +370,30 @@ def list_catalog_metrics(conn, tenant: str) -> list[dict]:
     out = []
     for activation in activations:
         domain = activation["domain"]
+        version = activation.get("signed_version")
+        tenant_ossie = _tenant_ossie(conn, tenant, domain, signed=bool(version))
+        if tenant_ossie:
+            catalog = metric_map(tenant_ossie)
+            for name, metric in catalog.items():
+                out.append(
+                    {
+                        "name": name,
+                        "label": metric["label"],
+                        "domain": domain,
+                        "unit": metric["unit"],
+                        "time_aggregation": metric["time_aggregation"],
+                        "dimensions": metric["dimensions"],
+                        "version": version,
+                        "signed": bool(version),
+                    }
+                )
+            continue
         pack_version = signed_pack_version(conn, tenant, domain)
         try:
             pack = load_released_pack(domain, pack_version)
             catalog = metric_map(load_ossie(pack["id"], str(pack.get("version") or pack_version)))
         except Exception:
             continue
-        version = activation.get("signed_version")
         for name in pack.get("metrics") or []:
             if name not in catalog:
                 continue
@@ -352,6 +416,40 @@ def gold_schema_view(conn, tenant: str, domain: str, target: str) -> dict:
     schema = schema_for(tenant, domain, target)
     exists = conn.execute("SELECT 1 FROM pg_namespace WHERE nspname=%s", (schema,)).fetchone()
     tables = []
+    tenant_ossie = _tenant_ossie(conn, tenant, domain)
+    if tenant_ossie and exists:
+        enter_gold_role(conn, tenant, target)
+        try:
+            rows = conn.execute(
+                """
+                SELECT table_name FROM information_schema.tables
+                WHERE table_schema=%s ORDER BY table_name
+                """,
+                (schema,),
+            ).fetchall()
+            for row in rows:
+                name = row["table_name"]
+                counted = conn.execute(f"SELECT count(*) AS n FROM {schema}.{name}").fetchone()
+                cols = conn.execute(
+                    """
+                    SELECT column_name, data_type FROM information_schema.columns
+                    WHERE table_schema=%s AND table_name=%s ORDER BY ordinal_position
+                    """,
+                    (schema, name),
+                ).fetchall()
+                tables.append(
+                    {
+                        "name": name,
+                        "row_count": int(counted["n"]),
+                        "columns": [
+                            {"name": col["column_name"], "type": col["data_type"]}
+                            for col in cols
+                        ],
+                    }
+                )
+        finally:
+            leave_gold_role(conn)
+        return {"schema": schema, "target": target, "tables": tables, "built": True}
     if exists:
         enter_gold_role(conn, tenant, target)
     try:
@@ -420,7 +518,13 @@ def lineage_graph(conn, tenant: str, domain: str, target: str) -> dict:
 
 
 def gold_preview(conn, tenant: str, domain: str, target: str, table: str, limit: int = 20) -> dict:
-    if table not in GOLD_SCHEMA:
+    if not re.match(r"^[a-z][a-z0-9_]*$", table):
+        raise PlaneError("VALIDATION_FAILED", "unknown gold table")
+    tenant_model = None
+    from data_plane.tenant_domain import load_domain_model
+
+    tenant_model = load_domain_model(conn, tenant, domain)
+    if table not in GOLD_SCHEMA and not tenant_model:
         raise PlaneError("VALIDATION_FAILED", "unknown gold table")
     schema = schema_for(tenant, domain, target)
     exists = conn.execute("SELECT 1 FROM pg_namespace WHERE nspname=%s", (schema,)).fetchone()
@@ -436,10 +540,22 @@ def gold_preview(conn, tenant: str, domain: str, target: str, table: str, limit:
         if not present:
             raise PlaneError("NOT_FOUND", "gold table missing")
         rows = conn.execute(f"SELECT * FROM {schema}.{table} LIMIT {bounded}").fetchall()
+        cols = conn.execute(
+            """
+            SELECT column_name, data_type FROM information_schema.columns
+            WHERE table_schema=%s AND table_name=%s ORDER BY ordinal_position
+            """,
+            (schema, table),
+        ).fetchall()
     finally:
         leave_gold_role(conn)
     serialized = [{key: jsonable(value) for key, value in dict(row).items()} for row in rows]
-    return {"table": table, "target": target, "columns": list(GOLD_SCHEMA[table]["columns"]), "rows": serialized}
+    columns = (
+        list(GOLD_SCHEMA[table]["columns"])
+        if table in GOLD_SCHEMA
+        else [{"name": col["column_name"], "type": col["data_type"]} for col in cols]
+    )
+    return {"table": table, "target": target, "columns": columns, "rows": serialized}
 
 
 def compare_builds(conn, tenant: str, domain: str, left: str, right: str) -> dict:
@@ -508,7 +624,15 @@ def preview_source_rows(connection: dict, stream: str, tenant: str, sensitive: l
     return [_hash_row(dict(row), sensitive) for row in rows]
 
 
-def land_rows(tenant: str, connection_id: str, stream: str, extract_id: str, rows: list[dict], sensitive: list[str]) -> dict:
+def land_rows(
+    tenant: str,
+    connection_id: str,
+    stream: str,
+    extract_id: str,
+    rows: list[dict],
+    sensitive: list[str],
+    columns: list[str] | None = None,
+) -> dict:
     extracted_at = utcnow().isoformat()
     cleaned = []
     for row in rows:
@@ -516,7 +640,13 @@ def land_rows(tenant: str, connection_id: str, stream: str, extract_id: str, row
         item["_extract_id"] = extract_id
         item["_extracted_at"] = extracted_at
         cleaned.append(item)
-    table = pa.Table.from_pylist(cleaned) if cleaned else pa.table({"_extract_id": pa.array([], type=pa.string())})
+    if cleaned:
+        table = pa.Table.from_pylist(cleaned)
+    else:
+        empty = {name: pa.array([], type=pa.string()) for name in (columns or []) if name}
+        empty["_extract_id"] = pa.array([], type=pa.string())
+        empty["_extracted_at"] = pa.array([], type=pa.string())
+        table = pa.table(empty)
     buf = io.BytesIO()
     pq.write_table(table, buf)
     stream_key = stream.replace(".", "__")
@@ -550,7 +680,21 @@ def extract_stream(tenant: str, connection: dict, stream_row: dict, run_id: str)
     config["tenant_id"] = tenant
     rows = extract_rows(connector, config, secret, stream, tenant)
     extract_id = new_id()
-    landed = land_rows(tenant, str(connection["connection_id"]), stream, extract_id, rows, stream_row.get("sensitive_columns") or [])
+    catalog_columns = []
+    for column in stream_row.get("columns") or []:
+        if isinstance(column, dict) and column.get("name"):
+            catalog_columns.append(str(column["name"]))
+        elif isinstance(column, str):
+            catalog_columns.append(column)
+    landed = land_rows(
+        tenant,
+        str(connection["connection_id"]),
+        stream,
+        extract_id,
+        rows,
+        stream_row.get("sensitive_columns") or [],
+        catalog_columns,
+    )
     return {"extract_id": extract_id, **landed, "stream": stream}
 
 
@@ -566,9 +710,34 @@ def latest_extract(conn, tenant: str, connection_id: str, stream: str) -> dict |
 
 
 def read_parquet_rows(manifest_key: str) -> list[dict]:
-    manifest = json.loads(storage.get_bytes(manifest_key))
-    path = storage.local_path(manifest["files"][0])
-    return pq.read_table(path).to_pylist()
+    try:
+        if not storage.exists(manifest_key):
+            raise FileNotFoundError(manifest_key)
+        manifest = json.loads(storage.get_bytes(manifest_key))
+        files = manifest.get("files") or []
+        if not files:
+            raise FileNotFoundError(manifest_key)
+        path = storage.local_path(files[0])
+        if not path.exists():
+            raise FileNotFoundError(str(path))
+        return pq.read_table(path).to_pylist()
+    except PlaneError:
+        raise
+    except (FileNotFoundError, OSError, KeyError, IndexError, TypeError, json.JSONDecodeError) as exc:
+        raise PlaneError(
+            "NOT_FOUND",
+            "bronze files missing; reload the source",
+            {"manifest_key": manifest_key},
+        ) from exc
+
+
+def try_read_parquet_rows(manifest_key: str) -> list[dict] | None:
+    try:
+        return read_parquet_rows(manifest_key)
+    except PlaneError as exc:
+        if exc.code == "NOT_FOUND":
+            return None
+        raise
 
 
 def score_stream(stream: dict, spec: dict) -> dict | None:
@@ -943,9 +1112,143 @@ def build_ops_health(conn, tenant: str, domain: str, run_id: str, target: str, d
     return {"batch_id": batch_id, "tests": tests, "rows": len(dbt_result["facts"])}
 
 
+def _pg_type(duck_type: str) -> str:
+    lowered = duck_type.lower()
+    if "bool" in lowered:
+        return "boolean"
+    if "date" in lowered or "time" in lowered:
+        return "timestamp"
+    if any(token in lowered for token in ("int", "huge")):
+        return "bigint"
+    if any(token in lowered for token in ("decimal", "double", "float", "real", "numeric")):
+        return "numeric"
+    return "text"
+
+
+def build_tenant_domain(conn, tenant: str, domain: str, run_id: str, target: str, definition: dict, model: dict) -> dict:
+    from data_plane.dbt_gold import run_dbt_generic
+
+    bindings = definition.get("bindings") or {}
+    bronze_sources: dict[str, str] = {}
+    extract_ids: list[str] = []
+    for source_name, binding in bindings.items():
+        if not binding or not binding.get("connection_id") or not binding.get("stream"):
+            raise PlaneError("VALIDATION_FAILED", f"{source_name} unbound")
+        extract = latest_extract(conn, tenant, binding["connection_id"], binding["stream"])
+        if not extract:
+            raise PlaneError("NOT_FOUND", "bronze files missing; reload the source")
+        bronze_sources[source_name] = extract["manifest_key"]
+        extract_ids.append(extract["extract_id"])
+    if not bronze_sources:
+        raise PlaneError("VALIDATION_FAILED", "NO_EXTRACT")
+    canonical = model.get("canonical") or {}
+    gold_tables = [item["dbt_model"] for item in (canonical.get("objects") or [])]
+    dbt_result = run_dbt_generic(
+        sql_map=model_sql_for(conn, tenant, domain, str(definition.get("pack_version") or "1")),
+        bronze_sources=bronze_sources,
+        gold_tables=gold_tables,
+    )
+    if not dbt_result.get("ok"):
+        raise PlaneError("VALIDATION_FAILED", dbt_result.get("reason") or "dbt failed")
+    schema_next = f"g_{tenant}__{domain}__next"
+    schema_draft = f"g_{tenant}__{domain}__draft"
+    schema_live = f"g_{tenant}__{domain}"
+    schema_prev = f"g_{tenant}__{domain}__prev"
+    row_counts: dict[str, int] = {}
+    with conn.cursor() as cur:
+        cur.execute(f"DROP SCHEMA IF EXISTS {schema_next} CASCADE")
+        cur.execute(f"CREATE SCHEMA {schema_next}")
+        for table, payload in (dbt_result.get("tables") or {}).items():
+            columns = payload.get("columns") or []
+            types = payload.get("types") or []
+            if not columns:
+                continue
+            col_sql = ", ".join(
+                f"{column} {_pg_type(types[index] if index < len(types) else 'text')}"
+                for index, column in enumerate(columns)
+            )
+            cur.execute(f"CREATE TABLE {schema_next}.{table} ({col_sql})")
+            placeholders = ", ".join(["%s"] * len(columns))
+            for row in payload.get("rows") or []:
+                cur.execute(
+                    f"INSERT INTO {schema_next}.{table} VALUES ({placeholders})",
+                    [row.get(column) for column in columns],
+                )
+            row_counts[table] = len(payload.get("rows") or [])
+    if target == "draft":
+        conn.execute(f"DROP SCHEMA IF EXISTS {schema_draft} CASCADE")
+        conn.execute(f"ALTER SCHEMA {schema_next} RENAME TO {schema_draft}")
+        conn.execute("SELECT plane.open_tenant_roles(%s)", (tenant,))
+        conn.execute(f"GRANT USAGE ON SCHEMA {schema_draft} TO g_{tenant}_draft")
+        conn.execute(f"GRANT SELECT ON ALL TABLES IN SCHEMA {schema_draft} TO g_{tenant}_draft")
+        conn.execute(
+            "UPDATE plane.gold_batches SET status='discarded' WHERE tenant_id=%s AND domain=%s AND status='draft'",
+            (tenant, domain),
+        )
+        status = "draft"
+    else:
+        conn.execute(f"DROP SCHEMA IF EXISTS {schema_prev} CASCADE")
+        exists = conn.execute("SELECT 1 FROM pg_namespace WHERE nspname=%s", (schema_live,)).fetchone()
+        if exists:
+            conn.execute(f"ALTER SCHEMA {schema_live} RENAME TO {schema_prev}")
+        conn.execute(f"ALTER SCHEMA {schema_next} RENAME TO {schema_live}")
+        conn.execute("SELECT plane.open_tenant_roles(%s)", (tenant,))
+        conn.execute(f"GRANT USAGE ON SCHEMA {schema_live} TO g_{tenant}_live")
+        conn.execute(f"GRANT SELECT ON ALL TABLES IN SCHEMA {schema_live} TO g_{tenant}_live")
+        grant_bi_live(conn, tenant)
+        conn.execute(
+            "UPDATE plane.gold_batches SET status='prev' WHERE tenant_id=%s AND domain=%s AND status='live'",
+            (tenant, domain),
+        )
+        status = "live"
+    batch_id = new_id()
+    tests = [{"name": "tenant_gold_present", "severity": "error", "status": "pass" if row_counts else "fail", "failures": 0}]
+    if any(test["status"] == "fail" for test in tests):
+        raise PlaneError("VALIDATION_FAILED", "TEST_BLOCKING_FAILED")
+    nodes = [{"id": f"bronze.{name}", "kind": "stream"} for name in bronze_sources]
+    nodes.extend({"id": table, "kind": "gold"} for table in gold_tables)
+    conn.execute(
+        """
+        INSERT INTO plane.gold_batches(batch_id, tenant_id, domain, run_id, definition_version, content_hash, extract_ids, tests, row_counts, built_at, status, fingerprints, build_meta)
+        VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)
+        """,
+        (
+            batch_id,
+            tenant,
+            domain,
+            run_id,
+            definition["version"],
+            definition["content_hash"],
+            extract_ids,
+            jsonb(tests),
+            jsonb(row_counts),
+            utcnow(),
+            status,
+            jsonb({table: canonical_hash({"n": count}) for table, count in row_counts.items()}),
+            jsonb(
+                {
+                    "nodes": nodes,
+                    "sql": dbt_result.get("compiled") or {},
+                    "gold_engine": "dbt",
+                    "dbt_matched": True,
+                    "silver": dbt_result.get("silver") or {},
+                    "row_counts": row_counts,
+                    "pack_source": "tenant_model",
+                }
+            ),
+        ),
+    )
+    return {"batch_id": batch_id, "tests": tests, "rows": sum(row_counts.values())}
+
+
 def build_gold(conn, tenant: str, domain: str, run_id: str, target: str) -> dict:
     enter_runtime(conn)
     definition = resolve_build_definition(conn, tenant, domain, target)
+    from data_plane.tenant_domain import load_domain_model
+
+    tenant_model = load_domain_model(conn, tenant, domain)
+    if tenant_model:
+        return build_tenant_domain(conn, tenant, domain, run_id, target, definition, tenant_model)
     if domain != "saas_revenue":
         return build_ops_health(conn, tenant, domain, run_id, target, definition)
     bindings = definition["bindings"]
@@ -1339,6 +1642,20 @@ def query_metric(conn, caller: Caller, body: dict) -> dict:
     top = body.get("top")
     plan_filter = body.get("plan")
     pack_version = str(definition.get("pack_version") or "1.0.0")
+    tenant_ossie = _tenant_ossie(conn, caller.tenant, domain, signed=(target != "draft"))
+    if tenant_ossie:
+        return _query_tenant_metric(
+            conn,
+            caller,
+            metric=metric,
+            target=target,
+            domain=domain,
+            schema=schema,
+            period=period,
+            definition=definition,
+            batch=batch,
+            ossie=tenant_ossie,
+        )
     catalog = metric_map(load_ossie(domain, pack_version))
     if metric not in catalog:
         raise PlaneError("METRIC_NOT_SIGNED", "unknown metric")
@@ -1442,6 +1759,93 @@ def query_metric(conn, caller: Caller, body: dict) -> dict:
                     item["account_id"] = row.get("account_id")
                 out_rows.append(item)
     finally:
+        leave_gold_role(conn)
+    version = definition["version"]
+    citation = {
+        "version": f"{metric}@draft-{version}" if target == "draft" else f"{metric}@{version}",
+        "definition_version": version,
+        "content_hash": definition["content_hash"],
+        "signed_at": definition["signed_at"].isoformat() if definition.get("signed_at") else None,
+        "signed_by": definition.get("signed_by"),
+        "batch_id": str(batch["batch_id"]),
+        "built_at": batch["built_at"].isoformat(),
+        "data_as_of": batch["built_at"].isoformat(),
+        "quality": "ok",
+        "warnings": [],
+    }
+    conn.execute(
+        """
+        INSERT INTO plane.tenant_usage(tenant_id, day, queries) VALUES (%s, CURRENT_DATE, 1)
+        ON CONFLICT (tenant_id, day) DO UPDATE SET queries = plane.tenant_usage.queries + 1
+        """,
+        (caller.tenant,),
+    )
+    return {
+        "metric": metric,
+        "label": ossie_metric["label"],
+        "unit": ossie_metric["unit"],
+        "format": ossie_metric["format"],
+        "time_aggregation": ossie_metric["time_aggregation"],
+        "rows": out_rows,
+        "citation": citation,
+        "domain": domain,
+        "sql_hash": canonical_hash({"sql": sql}),
+    }
+
+
+def _query_tenant_metric(
+    conn,
+    caller: Caller,
+    *,
+    metric: str,
+    target: str,
+    domain: str,
+    schema: str,
+    period: dict,
+    definition: dict,
+    batch: dict,
+    ossie: dict,
+) -> dict:
+    catalog = metric_map(ossie)
+    if metric not in catalog:
+        raise PlaneError("METRIC_NOT_SIGNED", "unknown metric")
+    ossie_metric = catalog[metric]
+    dataset = ossie_metric.get("dataset")
+    if not dataset:
+        dataset = next((item.get("name") for item in ossie.get("datasets") or []), None)
+    if not dataset or not re.match(r"^[a-z][a-z0-9_]*$", str(dataset)):
+        raise PlaneError("VALIDATION_FAILED", "metric dataset missing")
+    expression = str(ossie_metric.get("expression") or "")
+    if not expression or re.search(r"[;]|--|/\*", expression):
+        raise PlaneError("VALIDATION_FAILED", "metric expression invalid")
+    time_dimension = str(ossie_metric.get("time_dimension") or "")
+    month_from = (period.get("from") or "2024-11") + "-01"
+    month_to = (period.get("to") or period.get("from") or "2026-10") + "-01"
+    enter_gold_role(conn, caller.tenant, target)
+    try:
+        if time_dimension:
+            sql = (
+                f"SELECT {time_dimension}::text AS month, {expression} AS value "
+                f"FROM {schema}.{dataset} "
+                f"WHERE {time_dimension} >= %s AND {time_dimension} <= %s "
+                f"GROUP BY {time_dimension} ORDER BY {time_dimension}"
+            )
+            rows = conn.execute(sql, [month_from, month_to]).fetchall()
+            out_rows = [
+                {
+                    "period": str(row["month"])[:7],
+                    "value": str(row["value"] if row["value"] is not None else 0),
+                }
+                for row in rows
+            ]
+        else:
+            sql = f"SELECT {expression} AS value FROM {schema}.{dataset}"
+            row = conn.execute(sql).fetchone()
+            out_rows = [{"period": "all", "value": str((row or {}).get("value") or 0)}]
+    except Exception as exc:
+        conn.rollback()
+        raise PlaneError("VALIDATION_FAILED", "metric query failed") from exc
+    else:
         leave_gold_role(conn)
     version = definition["version"]
     citation = {
@@ -1782,10 +2186,8 @@ def stripe_gap_metric(conn, caller: Caller, body: dict) -> dict:
 
 
 def _safe_parquet_rows(manifest_key: str) -> list[dict]:
-    try:
-        return read_parquet_rows(manifest_key)
-    except FileNotFoundError:
-        return []
+    rows = try_read_parquet_rows(manifest_key)
+    return rows or []
 
 
 def _bound_account_source(conn, tenant: str) -> dict | None:
@@ -1822,7 +2224,13 @@ def _bound_account_source(conn, tenant: str) -> dict | None:
     return {"connection_id": fallback["connection_id"], "stream": "public.accounts"}
 
 
-def identity_pairs(conn, tenant: str) -> list[dict]:
+def identity_pairs(conn, tenant: str, domain: str = "saas_revenue") -> list[dict]:
+    if domain != "saas_revenue":
+        existing = conn.execute(
+            "SELECT * FROM plane.identity_pairs WHERE tenant_id=%s AND domain=%s",
+            (tenant, domain),
+        ).fetchall()
+        return enrich_identity_pairs(conn, tenant, existing) if existing else []
     existing = conn.execute(
         "SELECT * FROM plane.identity_pairs WHERE tenant_id=%s AND domain='saas_revenue'",
         (tenant,),
@@ -2194,7 +2602,9 @@ def signed_ossie_catalog(conn, tenant: str) -> list[dict]:
     ).fetchall()
     catalog = []
     for row in activations:
-        model = load_ossie(row["domain"], str(row["pack_version"] or "1.0.0"))
+        model = _tenant_ossie(conn, tenant, row["domain"], signed=True) or load_ossie(
+            row["domain"], str(row["pack_version"] or "1.0.0")
+        )
         for name, metric in metric_map(model).items():
             catalog.append(
                 {
@@ -2335,6 +2745,34 @@ def assistant_ask(conn, caller: Caller, question: str, target: str = "live") -> 
     metric = matched["name"]
     domain = matched["domain"]
     mode = (classified or {}).get("mode") or "rules"
+    time_dimension = str(matched.get("time_dimension") or "")
+    if not time_dimension:
+        result = query_metric(
+            conn,
+            caller,
+            {"metric": metric, "target": target, "domain": domain},
+        )
+        value = result["rows"][0]["value"] if result["rows"] else "0"
+        citation = result["citation"]["version"]
+        label = matched.get("label") or metric
+        return {
+            "text": f"{label}: {value}. Citation {citation}.",
+            "value": value,
+            "metric": metric,
+            "period": "all",
+            "intent": {"kind": "metric", "metric": metric, "period": "all"},
+            "citations": [result["citation"]],
+            "refused": False,
+            "mode": mode,
+            "dossier": {
+                "definition": conn.execute(
+                    "SELECT version, parameters, content_hash FROM plane.definitions WHERE tenant_id=%s AND domain=%s AND status='signed' ORDER BY version DESC LIMIT 1",
+                    (caller.tenant, domain),
+                ).fetchone(),
+                "controls": None,
+                "citations": [result["citation"]],
+            },
+        }
     parsed = parse_assistant_period(question)
     if not parsed:
         return _assistant_refuse(

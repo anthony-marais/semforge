@@ -1,18 +1,23 @@
 import { createFileRoute, getRouteApi } from "@tanstack/react-router";
+import { z } from "zod/v4";
 
 import { AssistantPanel } from "@/components/semforge/assistant-panel";
 import { DashboardShell } from "@/components/semforge/dashboard-shell";
 
 const dashboardRoute = getRouteApi("/dashboard");
 
+const assistantSearchSchema = z.object({
+	domain: z.string().optional(),
+});
+
 export const Route = createFileRoute("/dashboard/assistant")({
+	validateSearch: assistantSearchSchema,
 	head: () => ({ meta: [{ title: "Assistant" }] }),
 	component: () => {
 		const { sidebarOpen, sidebarWidth } = dashboardRoute.useRouteContext();
 		return (
 			<DashboardShell
 				title="Assistant"
-				kicker="Proof dossier"
 				sidebarOpen={sidebarOpen}
 				sidebarWidth={sidebarWidth}
 			>

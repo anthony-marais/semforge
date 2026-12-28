@@ -118,11 +118,11 @@ export function OrganizationLogoCard({
 	return (
 		<Card>
 			<CardHeader>
-				<CardTitle>Organization Logo</CardTitle>
+				<CardTitle>Logo de l’organisation</CardTitle>
 				<CardDescription>
 					{canManage
-						? "The logo for your organization. This will be visible to your team."
-						: "The logo is visible to your team. Only organization owners and admins can update it."}
+						? "Le logo de l’organisation, visible par l’équipe."
+						: "Le logo est visible par l’équipe. Seuls le propriétaire et les admins peuvent le modifier."}
 				</CardDescription>
 			</CardHeader>
 			<CardContent>
@@ -171,7 +171,7 @@ export function OrganizationLogoCard({
 									}}
 									disabled={!canManage || uploading || deleting}
 								>
-									Change
+									Changer
 								</Button>
 								<Button
 									size="sm"
@@ -180,14 +180,14 @@ export function OrganizationLogoCard({
 									onClick={handleRemove}
 									disabled={!canManage || uploading || deleting}
 								>
-									Remove
+									Retirer
 								</Button>
 							</div>
 						) : (
 							<>
-								<span className="text-sm">Upload a Logo</span>
+								<span className="text-sm">Téléverser un logo</span>
 								<span className="text-xs">
-									Choose a photo to upload as your logo.
+									Choisissez une image pour le logo.
 								</span>
 							</>
 						)}

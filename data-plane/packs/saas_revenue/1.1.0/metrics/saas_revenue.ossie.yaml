@@ -100,7 +100,11 @@ metrics:
   - name: paying_accounts
     description: Accounts with positive month-end MRR.
     datatype: integer
-    expression: { dialect: ANSI_SQL, sql: COUNT(DISTINCT CASE WHEN mrr_eur > 0 THEN account_id END) }
+    expression:
+      {
+        dialect: ANSI_SQL,
+        sql: COUNT(DISTINCT CASE WHEN mrr_eur > 0 THEN account_id END),
+      }
     ai_context:
       synonyms: [paying customers, clients payants]
     custom_extensions:

@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useState } from "react";
 
 import Link from "@/components/routing/link";
 import { MetricFigure } from "@/components/semforge/metric-figure";
@@ -8,21 +8,31 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { useActiveDomain } from "@/hooks/use-active-domain";
+import { metricTitle } from "@/lib/semforge/metric-title";
 import {
 	formatParisDate,
+	periodLabel,
 	textValue,
 	truncateHash,
 } from "@/lib/semforge/months";
 import { trpc } from "@/trpc/client";
 
-const RECETTE_QUESTION = "What was MRR in March?";
+const RECETTE_QUESTION = "Quel est le MRR de mars 2025 ?";
+
+function frenchAnswer(text: string, metric?: string): string {
+	if (!metric) return text;
+	return text.replace(
+		new RegExp(`Count of ${metric.replace(/_count$/, "")}|${metric}`, "i"),
+		metricTitle(metric),
+	);
+}
 
 const FALLBACK_QUESTIONS = [
 	RECETTE_QUESTION,
-	"What was MRR in October 2026?",
-	"Quel est le MRR de mars 2025 ?",
-	"What was ARR in March 2025?",
-	"Why is MRR different from Stripe in March 2025?",
+	"Quel est le MRR d’octobre 2026 ?",
+	"Quel était le MRR en mars ?",
+	"Quel est l’ARR de mars 2025 ?",
+	"Pourquoi le MRR diffère-t-il de Stripe en mars 2025 ?",
 ];
 
 type Dossier = {
@@ -56,11 +66,13 @@ type Turn = {
 	result: AskResult;
 };
 
-type MetricCatalog = Array<{ name: string; label: string; signed: boolean }>;
-
-function isEnglishQuestion(question: string): boolean {
-	return !/[àâéèêëîïôùûüç]|quel /i.test(question);
-}
+type MetricCatalog = Array<{
+	name: string;
+	label: string;
+	signed: boolean;
+	domain?: string;
+	unit?: string;
+}>;
 
 function ProofDossier({
 	dossier,
@@ -76,14 +88,14 @@ function ProofDossier({
 		<div className="grid gap-3 md:grid-cols-3">
 			<Card>
 				<CardHeader>
-					<CardTitle className="text-base">Definition</CardTitle>
+					<CardTitle className="text-base">Définition</CardTitle>
 				</CardHeader>
 				<CardContent className="space-y-1 text-sm">
 					<p>Version {dossier?.definition?.version ?? "—"}</p>
 					<p className="text-xs break-all text-muted-foreground">
 						{dossier?.definition?.content_hash
 							? truncateHash(dossier.definition.content_hash, 16)
-							: "Signed definition loads with the first answer"}
+							: "La définition signée se charge avec la première réponse"}
 					</p>
 					{Object.entries(dossier?.definition?.parameters ?? {}).map(
 						([key, value]) => (
@@ -96,12 +108,17 @@ function ProofDossier({
 			</Card>
 			<Card>
 				<CardHeader>
-					<CardTitle className="text-base">Controls</CardTitle>
+					<CardTitle className="text-base">Contrôles</CardTitle>
 				</CardHeader>
 				<CardContent className="space-y-1 text-sm">
-					<p>Period {dossier?.controls?.period ?? period ?? "—"}</p>
-					<p>Join {dossier?.controls?.join ?? "—"}</p>
-					<p>Nulls {dossier?.controls?.nulls ?? "—"}</p>
+					<p>
+						Période{" "}
+						{dossier?.controls?.period || period
+							? periodLabel(dossier?.controls?.period ?? period)
+							: "—"}
+					</p>
+					<p>Jointure {dossier?.controls?.join ?? "—"}</p>
+					<p>Nuls {dossier?.controls?.nulls ?? "—"}</p>
 					{(dossier?.controls?.status ?? []).map((row) => (
 						<p key={row.status_reason}>
 							{row.status_reason}: {row.n}
@@ -116,10 +133,10 @@ function ProofDossier({
 				<CardContent className="space-y-1 text-sm">
 					<p>{citation?.version ?? citationVersion ?? "—"}</p>
 					<p className="text-muted-foreground">
-						As of {formatParisDate(citation?.data_as_of)}
+						Au {formatParisDate(citation?.data_as_of)}
 					</p>
 					<p className="text-muted-foreground">
-						Quality {citation?.quality ?? "—"}
+						Qualité {citation?.quality ?? "—"}
 					</p>
 				</CardContent>
 			</Card>
@@ -151,18 +168,36 @@ export function AssistantPanel() {
 	};
 	const packSuggestions = (pack.data as { suggestions?: string[] } | undefined)
 		?.suggestions;
-	const questions = useMemo(() => {
-		const fromPack = packSuggestions ?? [];
-		const merged = [RECETTE_QUESTION, ...fromPack, ...FALLBACK_QUESTIONS];
-		return [...new Set(merged)].filter(isEnglishQuestion);
-	}, [packSuggestions]);
-	const frenchFallback = FALLBACK_QUESTIONS.filter(
-		(question) => !isEnglishQuestion(question),
-	);
 	const signedMetrics = (
 		(metrics.data as MetricCatalog | undefined) ?? []
-	).filter((item) => item.signed);
-	const [question, setQuestion] = useState(RECETTE_QUESTION);
+	).filter((item) => item.signed && (!item.domain || item.domain === domain));
+	const signedMetricKey = signedMetrics.map((item) => item.name).join(",");
+	const isRevenueDomain = domain === "saas_revenue";
+	const questions = !isRevenueDomain
+		? signedMetricKey
+			? signedMetricKey
+					.split(",")
+					.map((name) => `Quel est ${metricTitle(name)} (${name}) ?`)
+			: []
+		: [
+				...new Set([
+					RECETTE_QUESTION,
+					...(packSuggestions ?? []),
+					...FALLBACK_QUESTIONS,
+				]),
+			];
+	const defaultQuestion = questions[0] ?? RECETTE_QUESTION;
+	const [questionState, setQuestionState] = useState({
+		domain,
+		value: "",
+	});
+	const question =
+		questionState.domain === domain && questionState.value
+			? questionState.value
+			: defaultQuestion;
+	const setQuestion = (value: string) => {
+		setQuestionState({ domain, value });
+	};
 	const [history, setHistory] = useState<Turn[]>([]);
 	const ask = trpc.semforge.ask.useMutation({
 		onSuccess: (data, variables) => {
@@ -180,8 +215,9 @@ export function AssistantPanel() {
 	return (
 		<div className="space-y-4">
 			<p className="text-sm text-muted-foreground">
-				March = March 2026 in this series. The assistant cites a signed figure
-				and never invents an amount.
+				{isRevenueDomain
+					? "Mars désigne mars 2026 dans cette série. L’assistant cite un chiffre signé et n’invente aucun montant."
+					: "L’assistant cite un chiffre signé du domaine actif et n’invente aucun montant."}
 			</p>
 			<div className="flex flex-wrap gap-2">
 				{questions.map((item) => (
@@ -194,26 +230,21 @@ export function AssistantPanel() {
 					</Button>
 				))}
 			</div>
-			{frenchFallback.length > 0 ? (
-				<p className="text-xs text-muted-foreground">
-					Also available: {frenchFallback.join(" · ")}
-				</p>
-			) : null}
 			<div className="flex gap-2">
 				<Input value={question} onChange={(e) => setQuestion(e.target.value)} />
 				<Button
 					onClick={() => ask.mutate({ question })}
 					disabled={ask.isPending}
 				>
-					Ask
+					Demander
 				</Button>
 			</div>
 			{ask.isError ? (
 				<Card>
 					<CardContent className="space-y-2 pt-6 text-sm">
-						<p>The assistant could not answer.</p>
+						<p>L’assistant n’a pas pu répondre.</p>
 						<p className="text-muted-foreground">
-							Retry the same question, or open Reports for the signed month.
+							Réessayez la même question, ou ouvrez Rapports pour le mois signé.
 						</p>
 					</CardContent>
 				</Card>
@@ -221,12 +252,12 @@ export function AssistantPanel() {
 			{history.length === 0 ? (
 				<Card>
 					<CardHeader>
-						<CardTitle>Proof dossier</CardTitle>
+						<CardTitle>Dossier de preuve</CardTitle>
 					</CardHeader>
 					<CardContent className="space-y-3 text-sm">
 						<p className="text-muted-foreground">
-							Each answer opens a dossier: signed definition, calculation
-							controls, and the citation of the figure.
+							Chaque réponse ouvre un dossier : définition signée, contrôles de
+							calcul, et citation du chiffre.
 						</p>
 						<ProofDossier dossier={pendingDossier} />
 					</CardContent>
@@ -235,7 +266,7 @@ export function AssistantPanel() {
 			{history.length > 1 ? (
 				<Card>
 					<CardHeader>
-						<CardTitle>History</CardTitle>
+						<CardTitle>Historique</CardTitle>
 					</CardHeader>
 					<CardContent className="space-y-2 text-sm">
 						{history.slice(0, -1).map((turn, index) => (
@@ -254,28 +285,31 @@ export function AssistantPanel() {
 			{result ? (
 				<Card>
 					<CardHeader>
-						<CardTitle>{result.refused ? "Refused" : "Answer"}</CardTitle>
+						<CardTitle>{result.refused ? "Refus" : "Réponse"}</CardTitle>
 					</CardHeader>
 					<CardContent className="space-y-4">
 						{result.refused ? (
 							<div className="space-y-2 text-sm text-muted-foreground">
-								<p>Reason: {result.reason ?? "refused"}</p>
+								<p>Motif : {result.reason ?? "refus"}</p>
 								<p>
-									Signed metrics:{" "}
+									Métriques signées :{" "}
 									{signedMetrics.length > 0
 										? signedMetrics
-												.map((item) => item.label || item.name)
+												.map((item) => metricTitle(item.name, item.label))
 												.join(", ")
-										: "MRR, ARR, Paying accounts"}
+										: "aucune"}
 								</p>
 							</div>
 						) : null}
-						<p>{result.text}</p>
+						<p>{frenchAnswer(result.text, result.metric)}</p>
 						{result.value && result.citations?.[0] && !result.refused ? (
 							<MetricFigure
 								value={result.value}
 								citation={result.citations[0].version}
-								unit={result.metric === "paying_accounts" ? undefined : "EUR"}
+								unit={
+									signedMetrics.find((item) => item.name === result.metric)
+										?.unit
+								}
 							/>
 						) : null}
 						{result.refused ? null : (
@@ -283,15 +317,21 @@ export function AssistantPanel() {
 								<div className="flex flex-wrap gap-3 text-sm">
 									{reportPeriod ? (
 										<Link
-											href={`/dashboard/reports?from=${reportPeriod}&to=${reportPeriod}`}
+											href={
+												reportPeriod === "all"
+													? `/dashboard/reports?domain=${domain}`
+													: `/dashboard/reports?from=${reportPeriod}&to=${reportPeriod}&domain=${domain}`
+											}
 											className="underline"
 										>
-											Open report for {reportPeriod}
+											{reportPeriod === "all"
+												? "Ouvrir le rapport"
+												: `Ouvrir le rapport de ${reportPeriod}`}
 										</Link>
 									) : null}
 									{dossier?.definition?.content_hash ? (
 										<span className="text-muted-foreground">
-											Signed hash{" "}
+											Empreinte signée{" "}
 											{truncateHash(dossier.definition.content_hash, 16)}
 										</span>
 									) : null}

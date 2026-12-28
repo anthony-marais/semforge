@@ -22,7 +22,7 @@ export function AdminPage({
 				<PagePrimaryBar>
 					<PageBreadcrumb
 						segments={[
-							{ label: "Revenue", href: "/dashboard" },
+							{ label: "Accueil", href: "/dashboard" },
 							{ label: "Admin", href: "/dashboard/admin" },
 							{ label: title },
 						]}

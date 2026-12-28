@@ -11,14 +11,15 @@ Control plane  TanStack Start
     │ JWT EdDSA 5 min
     ▼
 Data plane
-    ├── connexions  → Bronze Parquet
-    ├── ontologie   → brouillon de claims, packs proposés
-    ├── activation  → définition brouillon
+    ├── connexions  → Discover, puis Bronze Parquet
+    ├── ontologie   → connaissance de domaine, Domain Discovery, puis mapping
+    ├── rétention   → modèle tenant, définition brouillon
     ├── dbt         → Silver, Gold
     ├── Ossie       → contrat sémantique
     ├── signature   → publication
     ├── query_metric → chiffre cité
-    └── RAG         → documents, hors métrique
+    ├── RAG         → documents, hors métrique
+    └── Git         → définitions, plus tard ; ne publie pas
 ```
 
 ## Chemin d’un chiffre
@@ -37,4 +38,4 @@ Data plane
 
 ## Ce qui reste hors du SaaS
 
-Lignes client, secrets de source, lac, Gold, Ossie brouillon, index RAG. Le control plane garde comptes, orgs, notifications, audit.
+Lignes client, secrets de source, secrets Git, lac, Gold, Ossie brouillon, fichiers de définition, index RAG. Le control plane garde comptes, orgs, notifications, audit.

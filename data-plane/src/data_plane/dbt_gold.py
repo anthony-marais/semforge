@@ -274,6 +274,113 @@ def released_sql(pack_version: str) -> dict[str, str]:
     return released_models("saas_revenue", pack_version)
 
 
+def run_dbt_generic(
+    *,
+    sql_map: dict[str, str],
+    bronze_sources: dict[str, str],
+    gold_tables: list[str],
+) -> dict:
+    work = Path(tempfile.mkdtemp(prefix="semforge-dbt-tenant-"))
+    try:
+        models_dir = work / "models"
+        for rel, sql in sql_map.items():
+            check = validate_sql(sql.replace("{{", "").replace("}}", ""))
+            if not check["ok"] and any(
+                token in sql.lower() for token in ("insert", "update", "delete", "drop", "alter")
+            ):
+                return {"ok": False, "reason": f"{rel}:{check['reason']}"}
+            dest = models_dir / rel.replace("models/", "", 1)
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            dest.write_text(sql, encoding="utf-8")
+        (work / "dbt_project.yml").write_text(
+            "name: semforge\nversion: '1.0.0'\nprofile: semforge\nmodel-paths: ['models']\n",
+            encoding="utf-8",
+        )
+        source_lines = ["version: 2", "sources:", "  - name: bronze", "    tables:"]
+        for name, manifest in bronze_sources.items():
+            source_lines.extend(
+                [
+                    f"      - name: {name}",
+                    "        meta:",
+                    f"          external_location: '{_parquet_path(manifest)}'",
+                ]
+            )
+        source_lines.append("")
+        (models_dir / "sources.yml").write_text("\n".join(source_lines), encoding="utf-8")
+        (work / "profiles.yml").write_text(
+            "\n".join(
+                [
+                    "semforge:",
+                    "  target: duck",
+                    "  outputs:",
+                    "    duck:",
+                    "      type: duckdb",
+                    f"      path: '{work / 'gold.duckdb'}'",
+                    "      schema: main",
+                    "      threads: 1",
+                    "",
+                ]
+            ),
+            encoding="utf-8",
+        )
+        env = os.environ.copy()
+        env["DBT_SEND_ANONYMOUS_USAGE_STATS"] = "0"
+        proc = subprocess.run(
+            ["dbt", "run", "--project-dir", str(work), "--profiles-dir", str(work)],
+            capture_output=True,
+            text=True,
+            env=env,
+            timeout=120,
+            check=False,
+        )
+        if proc.returncode != 0:
+            return {"ok": False, "reason": (proc.stdout or proc.stderr)[-4000:]}
+        compiled = {}
+        compiled_root = work / "target" / "compiled" / "semforge" / "models"
+        if compiled_root.exists():
+            for path in compiled_root.rglob("*.sql"):
+                compiled[path.stem] = path.read_text(encoding="utf-8")
+        con = duckdb.connect(str(work / "gold.duckdb"), read_only=True)
+        tables: dict[str, dict] = {}
+        for table in gold_tables:
+            result = con.execute(f"SELECT * FROM {table}")
+            cols = [item[0] for item in result.description]
+            types = [str(item[1]) for item in result.description]
+            rows = []
+            for row in result.fetchall():
+                item = dict(zip(cols, row, strict=True))
+                rows.append(
+                    {
+                        key: (value.isoformat() if hasattr(value, "isoformat") else value)
+                        for key, value in item.items()
+                    }
+                )
+            tables[table] = {"columns": cols, "types": types, "rows": rows}
+        silver = {}
+        for rel in sql_map:
+            stem = rel.rsplit("/", 1)[-1].removesuffix(".sql")
+            if not stem.startswith("stg_"):
+                continue
+            preview = con.execute(f"SELECT * FROM {stem} LIMIT 20")
+            preview_cols = [item[0] for item in preview.description]
+            preview_rows = [dict(zip(preview_cols, row, strict=True)) for row in preview.fetchall()]
+            counted = con.execute(f"SELECT count(*) FROM {stem}").fetchone()[0]
+            silver[stem] = {
+                "row_count": int(counted),
+                "columns": preview_cols,
+                "preview": [
+                    {key: (value.isoformat() if hasattr(value, "isoformat") else value) for key, value in row.items()}
+                    for row in preview_rows
+                ],
+            }
+        con.close()
+        return {"ok": True, "tables": tables, "compiled": compiled, "silver": silver}
+    except Exception as exc:
+        return {"ok": False, "reason": str(exc)}
+    finally:
+        shutil.rmtree(work, ignore_errors=True)
+
+
 def run_dbt_events(*, sql_map: dict[str, str], events_manifest: str) -> dict:
     work = Path(tempfile.mkdtemp(prefix="semforge-dbt-ops-"))
     try:

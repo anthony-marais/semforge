@@ -9,7 +9,7 @@ Python service. Capabilities: `core`, `tenants`, `connections`, `extract`, `runs
 - [Extraction](extraction.md)
 - [Build and publication](construction.md)
 - [Packs, detection, bindings](packs.md)
-- [Ontology proposer](ontologie.md)
+- [Ontology and mapping](ontologie.md)
 - [Semantics, query_metric, signature](semantique.md)
 - [Identity](identite.md)
 - [Explain and reconcile](explain.md)

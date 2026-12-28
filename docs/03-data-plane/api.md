@@ -12,7 +12,7 @@ Runs : `POST /v1/runs` (`load` | `build` | `refresh`), liste, détail, logs, can
 
 Domaines : proposals, liste, détail, `PUT`, rollback, définition, sign, lineage, **`GET /v1/domains/{d}/build`**.
 
-Ontologie : `POST /v1/ontology/runs` propose claims, packs candidats et un brouillon Ossie. `GET /v1/ontology` relit le dernier brouillon. Aucune activation automatique.
+Ontologie : après Discover, `GET /v1/ontology/knowledge` lit les ontologies de domaine, le glossaire et les modèles tenant retenus. `POST /v1/ontology/runs` propose Domain Discovery et le mapping depuis le catalogue source. `POST /v1/ontology/domains/retain` retient un candidat et compile le modèle tenant. `GET /v1/ontology` relit le dernier brouillon. Aucune activation automatique. Bronze se charge ensuite, avant le build.
 
 Métriques : `GET /v1/metrics`, `POST /v1/metrics/query`, **`POST /v1/metrics/explain`**, **`POST /v1/metrics/reconcile`**.
 

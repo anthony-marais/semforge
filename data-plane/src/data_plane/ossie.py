@@ -44,7 +44,7 @@ def metric_map(model: dict) -> dict[str, dict]:
         out[metric["name"]] = {
             "name": metric["name"],
             "description": metric.get("description"),
-            "label": label.get("en") or metric["name"],
+            "label": label.get("fr") or label.get("en") or metric["name"],
             "unit": ext.get("unit"),
             "format": ext.get("format"),
             "time_aggregation": ext.get("time_aggregation"),
@@ -52,6 +52,7 @@ def metric_map(model: dict) -> dict[str, dict]:
             "dimensions": list(ext.get("dimensions") or []),
             "synonyms": ((metric.get("ai_context") or {}).get("synonyms") or []),
             "expression": ((metric.get("expression") or {}).get("sql")),
+            "dataset": ext.get("dataset"),
         }
     return out
 

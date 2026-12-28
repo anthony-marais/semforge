@@ -48,11 +48,14 @@ type Lineage = {
 
 export function CatalogPanel({
 	section = "all",
+	domain: domainOverride,
 }: {
 	section?: "all" | "metrics" | "gold";
+	domain?: string;
 } = {}) {
 	const context = trpc.semforge.context.useQuery();
-	const domain = useActiveDomain();
+	const activeDomain = useActiveDomain();
+	const domain = domainOverride ?? activeDomain;
 	const metrics = trpc.semforge.metrics.useQuery();
 	const schema = trpc.semforge.domainSchema.useQuery({
 		domain,
@@ -81,14 +84,14 @@ export function CatalogPanel({
 			{section === "gold" ? null : (
 				<Card>
 					<CardHeader>
-						<CardTitle>Signed metrics</CardTitle>
+						<CardTitle>Métriques signées</CardTitle>
 					</CardHeader>
 					<CardContent>
 						<Table>
 							<TableHeader>
 								<TableRow>
-									<TableHead>Metric</TableHead>
-									<TableHead>Unit</TableHead>
+									<TableHead>Métrique</TableHead>
+									<TableHead>Unité</TableHead>
 									<TableHead>Version</TableHead>
 									<TableHead>Dimensions</TableHead>
 								</TableRow>
@@ -97,7 +100,10 @@ export function CatalogPanel({
 								{metricRows.map((metric) => (
 									<TableRow key={metric.name}>
 										<TableCell>
-											<Link href="/dashboard/reports" className="underline">
+											<Link
+												href={`/dashboard/reports?domain=${domain}`}
+												className="underline"
+											>
 												{metric.label}
 											</Link>
 										</TableCell>
@@ -105,7 +111,7 @@ export function CatalogPanel({
 										<TableCell>
 											{metric.signed
 												? `${metric.name}@${metric.version}`
-												: "unsigned"}
+												: "non signée"}
 										</TableCell>
 										<TableCell>{metric.dimensions.join(", ")}</TableCell>
 									</TableRow>
@@ -113,8 +119,8 @@ export function CatalogPanel({
 							</TableBody>
 						</Table>
 						<p className="mt-2 text-xs text-muted-foreground">
-							Catalog lists definitions only. Amounts stay on Revenue, Reports
-							and Assistant.
+							Le catalogue liste les définitions seulement. Les montants restent
+							sur l’accueil, Rapports et Assistant.
 						</p>
 					</CardContent>
 				</Card>
@@ -123,7 +129,7 @@ export function CatalogPanel({
 				<>
 					<Card>
 						<CardHeader>
-							<CardTitle>Warehouse schema</CardTitle>
+							<CardTitle>Schéma entrepôt</CardTitle>
 						</CardHeader>
 						<CardContent className="space-y-4">
 							{schemaData?.built ? (
@@ -132,14 +138,14 @@ export function CatalogPanel({
 								))
 							) : (
 								<p className="text-sm text-muted-foreground">
-									No signed warehouse schema yet.
+									Pas encore de schéma entrepôt signé.
 								</p>
 							)}
 						</CardContent>
 					</Card>
 					<Card>
 						<CardHeader>
-							<CardTitle>Lineage</CardTitle>
+							<CardTitle>Lignage</CardTitle>
 						</CardHeader>
 						<CardContent className="space-y-2 text-sm">
 							<LineageGraph
@@ -148,7 +154,7 @@ export function CatalogPanel({
 							/>
 							{context.data?.role === "reader" ? (
 								<p className="text-xs text-muted-foreground">
-									Readers see the signed catalog only.
+									Les lecteurs voient seulement le catalogue signé.
 								</p>
 							) : null}
 						</CardContent>
@@ -166,19 +172,19 @@ function GoldTable({ table }: { table: Schema["tables"][number] }) {
 			<CollapsibleTrigger className="flex w-full items-center justify-between text-left text-sm font-medium">
 				<span>
 					{table.name}
-					{table.row_count !== null ? ` · ${table.row_count} rows` : ""}
+					{table.row_count !== null ? ` · ${table.row_count} lignes` : ""}
 				</span>
 				<span className="text-xs font-normal text-muted-foreground">
-					{open ? "Hide" : "Show"}
+					{open ? "Masquer" : "Afficher"}
 				</span>
 			</CollapsibleTrigger>
 			<CollapsibleContent className="mt-2 space-y-2">
 				<Table>
 					<TableHeader>
 						<TableRow>
-							<TableHead>Column</TableHead>
+							<TableHead>Colonne</TableHead>
 							<TableHead>Type</TableHead>
-							<TableHead>Key</TableHead>
+							<TableHead>Clé</TableHead>
 						</TableRow>
 					</TableHeader>
 					<TableBody>
@@ -192,10 +198,10 @@ function GoldTable({ table }: { table: Schema["tables"][number] }) {
 					</TableBody>
 				</Table>
 				<p className="text-xs text-muted-foreground">
-					Relations:{" "}
+					Relations :{" "}
 					{table.relations
 						.map((relation) => `${relation.on} → ${relation.to}`)
-						.join(" · ") || "none"}
+						.join(" · ") || "aucune"}
 				</p>
 			</CollapsibleContent>
 		</Collapsible>

@@ -13,24 +13,24 @@ export function EraseTenantCard({ slug }: { slug?: string | null }) {
 	return (
 		<Card className="mt-6">
 			<CardHeader>
-				<CardTitle>Erase tenant data</CardTitle>
+				<CardTitle>Effacer les données du tenant</CardTitle>
 			</CardHeader>
 			<CardContent className="space-y-3">
 				<p className="text-sm text-muted-foreground">
-					Type {slug ?? "the organization slug"} to erase Gold schemas and mark
-					the plane tenant as erased.
+					Saisissez {slug ?? "le slug de l’organisation"} pour effacer les
+					schémas Gold et marquer le tenant du plan comme effacé.
 				</p>
 				<Input
 					value={confirm}
 					onChange={(e) => setConfirm(e.target.value)}
-					placeholder={slug ?? "organization slug"}
+					placeholder={slug ?? "slug de l’organisation"}
 				/>
 				<Button
 					variant="destructive"
 					onClick={() => erase.mutate({ confirm })}
 					disabled={erase.isPending || !confirm}
 				>
-					Erase tenant
+					Effacer le tenant
 				</Button>
 			</CardContent>
 		</Card>

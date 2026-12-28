@@ -48,16 +48,25 @@ const STATUSES = [
 ];
 const KINDS = ["all", "load", "build", "refresh"];
 
-function runDuration(run: Run): string {
-	if (!run.started_at || !run.finished_at) return "";
-	const ms =
-		new Date(run.finished_at).getTime() - new Date(run.started_at).getTime();
-	if (!Number.isFinite(ms) || ms < 0) return "";
-	return `${Math.round(ms / 1000)}s`;
-}
+const STATUS_LABELS: Record<string, string> = {
+	all: "Tous",
+	queued: "En file",
+	running: "En cours",
+	succeeded: "Réussi",
+	failed: "Échec",
+	cancelled: "Annulé",
+};
+
+const KIND_LABELS: Record<string, string> = {
+	all: "Tous",
+	load: "Chargement",
+	build: "Construction",
+	refresh: "Actualisation",
+};
 
 function testLabel(code?: string | null): string {
-	if (!code) return "not tested";
+	if (!code) return "Non testé";
+	if (code === "ok") return "Réussi";
 	return code;
 }
 
@@ -77,14 +86,14 @@ export function MonitorPanel() {
 	const retry = trpc.semforge.retryRun.useMutation({
 		onSuccess: () => {
 			void utils.semforge.runs.invalidate();
-			toast.success("Run retried.");
+			toast.success("Exécution relancée.");
 		},
 		onError: (error) => toast.error(error.message),
 	});
 	const schedule = trpc.semforge.schedule.useMutation({
 		onSuccess: () => {
 			setScheduleEnabled(true);
-			toast.success("Daily schedule set to 06:00 Europe/Paris.");
+			toast.success("Planification quotidienne réglée à 06:00 Europe/Paris.");
 		},
 		onError: (error) => toast.error(error.message),
 	});
@@ -127,13 +136,16 @@ export function MonitorPanel() {
 		return (
 			<Card>
 				<CardContent className="space-y-2 pt-6 text-sm">
-					<p>Freshness could not be loaded.</p>
+					<p>La fraîcheur n’a pas pu être chargée.</p>
 					<p className="text-muted-foreground">
-						The data plane may be unavailable. Open Setup Sources after it
-						returns.
+						Le plan de données est peut-être indisponible. Ouvrez Sources après
+						son retour.
 					</p>
-					<Link href="/dashboard/setup?step=sources" className="underline">
-						Open Sources
+					<Link
+						href={`/dashboard/setup?step=sources&domain=${domain}`}
+						className="underline"
+					>
+						Ouvrir Sources
 					</Link>
 				</CardContent>
 			</Card>
@@ -142,23 +154,143 @@ export function MonitorPanel() {
 
 	return (
 		<div className="space-y-4">
+			{canIntegrate ? (
+				<Card>
+					<CardHeader>
+						<CardTitle>Exécutions</CardTitle>
+					</CardHeader>
+					<CardContent className="space-y-3">
+						{lastFailed ? (
+							<p className="rounded-md border border-border p-3 text-sm">
+								Dernière exécution en échec :{" "}
+								{KIND_LABELS[lastFailed.kind] ?? lastFailed.kind} ·{" "}
+								{lastFailed.id}
+								{lastFailed.error_code ? ` · ${lastFailed.error_code}` : ""}
+							</p>
+						) : null}
+						<div className="flex flex-wrap gap-3">
+							<label className="space-y-1 text-sm" htmlFor="run-status">
+								<span>Statut</span>
+								<select
+									id="run-status"
+									className="ml-2 rounded-md border border-border bg-background px-2 py-1"
+									value={statusFilter}
+									onChange={(event) => setStatusFilter(event.target.value)}
+								>
+									{STATUSES.map((item) => (
+										<option key={item} value={item}>
+											{STATUS_LABELS[item] ?? item}
+										</option>
+									))}
+								</select>
+							</label>
+							<label className="space-y-1 text-sm" htmlFor="run-kind">
+								<span>Type</span>
+								<select
+									id="run-kind"
+									className="ml-2 rounded-md border border-border bg-background px-2 py-1"
+									value={kindFilter}
+									onChange={(event) => setKindFilter(event.target.value)}
+								>
+									{KINDS.map((item) => (
+										<option key={item} value={item}>
+											{KIND_LABELS[item] ?? item}
+										</option>
+									))}
+								</select>
+							</label>
+						</div>
+						<Table>
+							<TableHeader>
+								<TableRow>
+									<TableHead>Type</TableHead>
+									<TableHead>Statut</TableHead>
+									<TableHead>Quand</TableHead>
+									<TableHead>Erreur</TableHead>
+									<TableHead />
+								</TableRow>
+							</TableHeader>
+							<TableBody>
+								{filteredRuns.map((run) => (
+									<TableRow key={run.id}>
+										<TableCell>{KIND_LABELS[run.kind] ?? run.kind}</TableCell>
+										<TableCell>
+											{STATUS_LABELS[run.status] ?? run.status}
+										</TableCell>
+										<TableCell>
+											{run.created_at ? formatParisDate(run.created_at) : "—"}
+										</TableCell>
+										<TableCell>{run.error_code ?? "—"}</TableCell>
+										<TableCell>
+											<div className="flex flex-wrap gap-2">
+												<Button
+													size="sm"
+													variant="outline"
+													onClick={() => setRunId(run.id)}
+												>
+													Journaux
+												</Button>
+												{run.status === "failed" ||
+												run.status === "cancelled" ? (
+													<Button
+														size="sm"
+														variant="outline"
+														onClick={() => retry.mutate({ id: run.id })}
+													>
+														Relancer
+													</Button>
+												) : null}
+											</div>
+										</TableCell>
+									</TableRow>
+								))}
+							</TableBody>
+						</Table>
+						{filteredRuns.length === 0 ? (
+							<p className="text-sm text-muted-foreground">
+								Aucune exécution ne correspond à ces filtres.
+							</p>
+						) : null}
+						{runId ? (
+							<div className="rounded-md border border-border p-3 text-xs">
+								<p className="mb-2 text-sm font-medium">Journaux · {runId}</p>
+								{logLines.length === 0 ? (
+									<p className="text-muted-foreground">Pas encore de lignes.</p>
+								) : (
+									logLines.map((line, index) => (
+										<p key={index}>
+											{line.at ? `${formatParisDate(line.at)} · ` : ""}
+											{line.message}
+										</p>
+									))
+								)}
+							</div>
+						) : null}
+					</CardContent>
+				</Card>
+			) : (
+				<p className="text-sm text-muted-foreground">
+					Les lecteurs voient l’accueil, les rapports et l’assistant. L’activité
+					reste chez les intégrateurs.
+				</p>
+			)}
 			<Card>
 				<CardHeader>
-					<CardTitle>Freshness</CardTitle>
+					<CardTitle>Fraîcheur</CardTitle>
 				</CardHeader>
 				<CardContent>
 					{connectionRows.length === 0 ? (
 						<p className="text-sm text-muted-foreground">
-							No connections yet. Connect a source in Setup.
+							Aucune connexion. Connectez une source dans le parcours.
 						</p>
 					) : (
 						<Table>
 							<TableHeader>
 								<TableRow>
-									<TableHead>Connection</TableHead>
-									<TableHead>Connector</TableHead>
-									<TableHead>Last test</TableHead>
-									<TableHead>Last load</TableHead>
+									<TableHead>Connexion</TableHead>
+									<TableHead>Connecteur</TableHead>
+									<TableHead>Dernier test</TableHead>
+									<TableHead>Dernier chargement</TableHead>
 								</TableRow>
 							</TableHeader>
 							<TableBody>
@@ -180,19 +312,19 @@ export function MonitorPanel() {
 			{context.data?.canSign ? (
 				<Card>
 					<CardHeader>
-						<CardTitle>Schedule</CardTitle>
+						<CardTitle>Planification</CardTitle>
 					</CardHeader>
 					<CardContent className="space-y-2 text-sm">
 						<p>
 							{scheduleEnabled
-								? "Daily extract and rebuild at 06:00 Europe/Paris is enabled."
-								: "Daily extract and rebuild at 06:00 Europe/Paris is disabled."}
+								? "L’extraction et la reconstruction quotidiennes à 06:00 Europe/Paris sont activées."
+								: "L’extraction et la reconstruction quotidiennes à 06:00 Europe/Paris sont désactivées."}
 						</p>
 						<p className="text-muted-foreground">
-							Owner and admin can enable it. Publishing still requires a
-							signature in{" "}
+							Le owner et l’admin peuvent l’activer. La publication exige
+							toujours une signature dans le{" "}
 							<Link href="/dashboard/setup?step=sign" className="underline">
-								Setup
+								parcours
 							</Link>
 							.
 						</p>
@@ -200,129 +332,13 @@ export function MonitorPanel() {
 							onClick={() => schedule.mutate({ domain, cadence: "daily" })}
 							disabled={schedule.isPending || scheduleEnabled}
 						>
-							{scheduleEnabled ? "Daily 06:00 enabled" : "Enable daily 06:00"}
+							{scheduleEnabled
+								? "Quotidien 06:00 activé"
+								: "Activer le quotidien 06:00"}
 						</Button>
 					</CardContent>
 				</Card>
 			) : null}
-			{canIntegrate ? (
-				<Card>
-					<CardHeader>
-						<CardTitle>Runs</CardTitle>
-					</CardHeader>
-					<CardContent className="space-y-3">
-						{lastFailed ? (
-							<p className="rounded-md border border-border p-3 text-sm">
-								Last failed run: {lastFailed.kind} · {lastFailed.id}
-								{lastFailed.error_code ? ` · ${lastFailed.error_code}` : ""}
-							</p>
-						) : null}
-						<div className="flex flex-wrap gap-3">
-							<label className="space-y-1 text-sm" htmlFor="run-status">
-								<span>Status</span>
-								<select
-									id="run-status"
-									className="ml-2 rounded-md border border-border bg-background px-2 py-1"
-									value={statusFilter}
-									onChange={(event) => setStatusFilter(event.target.value)}
-								>
-									{STATUSES.map((item) => (
-										<option key={item} value={item}>
-											{item}
-										</option>
-									))}
-								</select>
-							</label>
-							<label className="space-y-1 text-sm" htmlFor="run-kind">
-								<span>Kind</span>
-								<select
-									id="run-kind"
-									className="ml-2 rounded-md border border-border bg-background px-2 py-1"
-									value={kindFilter}
-									onChange={(event) => setKindFilter(event.target.value)}
-								>
-									{KINDS.map((item) => (
-										<option key={item} value={item}>
-											{item}
-										</option>
-									))}
-								</select>
-							</label>
-						</div>
-						<Table>
-							<TableHeader>
-								<TableRow>
-									<TableHead>Kind</TableHead>
-									<TableHead>Status</TableHead>
-									<TableHead>When</TableHead>
-									<TableHead>Duration</TableHead>
-									<TableHead>Error</TableHead>
-									<TableHead />
-								</TableRow>
-							</TableHeader>
-							<TableBody>
-								{filteredRuns.map((run) => (
-									<TableRow key={run.id}>
-										<TableCell>{run.kind}</TableCell>
-										<TableCell>{run.status}</TableCell>
-										<TableCell>
-											{run.created_at ? formatParisDate(run.created_at) : "—"}
-										</TableCell>
-										<TableCell>{runDuration(run) || "—"}</TableCell>
-										<TableCell>{run.error_code ?? "—"}</TableCell>
-										<TableCell>
-											<div className="flex gap-2">
-												<Button
-													size="sm"
-													variant="outline"
-													onClick={() => setRunId(run.id)}
-												>
-													Logs
-												</Button>
-												{run.status === "failed" ||
-												run.status === "cancelled" ? (
-													<Button
-														size="sm"
-														variant="outline"
-														onClick={() => retry.mutate({ id: run.id })}
-													>
-														Retry
-													</Button>
-												) : null}
-											</div>
-										</TableCell>
-									</TableRow>
-								))}
-							</TableBody>
-						</Table>
-						{filteredRuns.length === 0 ? (
-							<p className="text-sm text-muted-foreground">
-								No runs match these filters.
-							</p>
-						) : null}
-						{runId ? (
-							<div className="rounded-md border border-border p-3 text-xs">
-								<p className="mb-2 text-sm font-medium">Logs · {runId}</p>
-								{logLines.length === 0 ? (
-									<p className="text-muted-foreground">No log lines yet.</p>
-								) : (
-									logLines.map((line, index) => (
-										<p key={index}>
-											{line.at ? `${formatParisDate(line.at)} · ` : ""}
-											{line.message}
-										</p>
-									))
-								)}
-							</div>
-						) : null}
-					</CardContent>
-				</Card>
-			) : (
-				<p className="text-sm text-muted-foreground">
-					Readers see signed Revenue, Reports, and Assistant. Activity stays
-					with integrators.
-				</p>
-			)}
 		</div>
 	);
 }

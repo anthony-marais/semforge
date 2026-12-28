@@ -229,11 +229,11 @@ export function SubscriptionSettingsTab({
 				<CardHeader className="border-b">
 					<div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
 						<div className="space-y-1">
-							<CardTitle>Current Plan</CardTitle>
+							<CardTitle>Offre actuelle</CardTitle>
 							<CardDescription>
 								{isAdmin
-									? "Your current subscription and billing information"
-									: "Only organization owners and admins can manage billing"}
+									? "Abonnement et informations de facturation"
+									: "Seuls le propriétaire et les admins peuvent gérer la facturation"}
 							</CardDescription>
 						</div>
 						<div className="flex flex-wrap items-center gap-2">
@@ -429,11 +429,11 @@ export function SubscriptionSettingsTab({
 			{!isFreePlan && (
 				<Card>
 					<CardHeader>
-						<CardTitle>Recent Invoices</CardTitle>
+						<CardTitle>Factures récentes</CardTitle>
 						<CardDescription>
 							{isAdmin
-								? "View and download your invoices"
-								: "You can view invoices, but only owners and admins can open the billing portal"}
+								? "Consultez et téléchargez vos factures"
+								: "Vous pouvez voir les factures. Seuls le propriétaire et les admins ouvrent le portail de facturation"}
 						</CardDescription>
 					</CardHeader>
 					<CardContent>

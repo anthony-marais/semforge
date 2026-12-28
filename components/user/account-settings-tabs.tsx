@@ -43,8 +43,8 @@ export function AccountSettingsTabs({
 			onValueChange={(value) => setTab(value as TabValue)}
 		>
 			<UnderlinedTabsList className="mb-6 sm:-ml-4">
-				<UnderlinedTabsTrigger value="profile">Profile</UnderlinedTabsTrigger>
-				<UnderlinedTabsTrigger value="security">Security</UnderlinedTabsTrigger>
+				<UnderlinedTabsTrigger value="profile">Profil</UnderlinedTabsTrigger>
+				<UnderlinedTabsTrigger value="security">Sécurité</UnderlinedTabsTrigger>
 				<UnderlinedTabsTrigger value="sessions">Sessions</UnderlinedTabsTrigger>
 			</UnderlinedTabsList>
 			<UnderlinedTabsContent value="profile">

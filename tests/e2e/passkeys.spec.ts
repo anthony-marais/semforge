@@ -92,7 +92,7 @@ test("a user can add, rename, use, and delete a passkey", async ({ page }) => {
 			name: "Delete passkey",
 		});
 		await deleteDialog.getByRole("button", { name: "Delete passkey" }).click();
-		await expect(page.getByText("No passkeys yet")).toBeVisible();
+		await expect(page.getByText("Aucune passkey pour l’instant")).toBeVisible();
 	} finally {
 		await cdp.send("WebAuthn.removeVirtualAuthenticator", { authenticatorId });
 	}

@@ -228,6 +228,7 @@ POLICY = {
     "run.write": {"admin", "editor"},
     "domain.read": {"admin", "editor", "reader"},
     "domain.write": {"admin", "editor"},
+    "domain.forget": {"admin"},
     "domain.rollback": {"admin"},
     "definition.read": {"admin", "editor", "reader"},
     "definition.write": {"admin", "editor"},
@@ -242,7 +243,7 @@ POLICY = {
     "status.read": {"admin", "editor", "reader"},
     "usage.read": {"admin"},
 }
-IMPERSONATION_BLOCKED = {"definition.sign", "tenant.erase", "bi.credentials"}
+IMPERSONATION_BLOCKED = {"definition.sign", "domain.forget", "tenant.erase", "bi.credentials"}
 
 
 @dataclass
@@ -448,8 +449,9 @@ def content_hash(definition: dict) -> str:
         payload["matches_hash"] = definition["matches_hash"]
     pack_id = definition.get("domain") or definition.get("pack_id") or "saas_revenue"
     version = str(definition.get("pack_version") or "1.0.0")
-    if definition.get("ossie_hash"):
-        payload["ossie_hash"] = definition["ossie_hash"]
+    tenant_ossie = definition.get("ossie_hash") or (definition.get("metrics_meta") or {}).get("ossie_hash")
+    if tenant_ossie:
+        payload["ossie_hash"] = tenant_ossie
     else:
         from data_plane.ossie import ossie_hash
 

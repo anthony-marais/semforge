@@ -1,0 +1,44 @@
+{
+	"$schema": "https://json-schema.org/draft/2020-12/schema",
+	"title": "Semforge canonical dimensional model",
+	"type": "object",
+	"required": ["id", "version", "domain", "objects"],
+	"properties": {
+		"id": { "type": "string", "minLength": 1 },
+		"version": { "type": "string", "minLength": 1 },
+		"domain": { "type": "string", "minLength": 1 },
+		"objects": {
+			"type": "array",
+			"minItems": 1,
+			"items": {
+				"type": "object",
+				"required": [
+					"id",
+					"kind",
+					"concept",
+					"grain",
+					"attributes",
+					"dbt_model",
+					"ossie_dataset"
+				],
+				"properties": {
+					"id": { "type": "string", "minLength": 1 },
+					"kind": { "enum": ["dimension", "fact"] },
+					"concept": { "type": "string", "minLength": 1 },
+					"grain": {
+						"type": "array",
+						"minItems": 1,
+						"items": { "type": "string", "minLength": 1 }
+					},
+					"attributes": {
+						"type": "array",
+						"minItems": 1,
+						"items": { "type": "string", "minLength": 1 }
+					},
+					"dbt_model": { "type": "string", "minLength": 1 },
+					"ossie_dataset": { "type": "string", "minLength": 1 }
+				}
+			}
+		}
+	}
+}

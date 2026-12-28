@@ -57,9 +57,9 @@ export function ChangePasswordCard(): React.JSX.Element {
 	return (
 		<Card>
 			<CardHeader>
-				<CardTitle>Update your Password</CardTitle>
+				<CardTitle>Mot de passe</CardTitle>
 				<CardDescription>
-					Update your password to keep your account secure.
+					Mettez à jour votre mot de passe pour protéger le compte.
 				</CardDescription>
 			</CardHeader>
 			<CardContent>
@@ -72,7 +72,7 @@ export function ChangePasswordCard(): React.JSX.Element {
 								render={({ field }) => (
 									<FormItem asChild>
 										<Field>
-											<FormLabel>Current password</FormLabel>
+											<FormLabel>Mot de passe actuel</FormLabel>
 											<FormControl>
 												<InputPassword
 													autoComplete="current-password"
@@ -90,7 +90,7 @@ export function ChangePasswordCard(): React.JSX.Element {
 								render={({ field }) => (
 									<FormItem asChild>
 										<Field>
-											<FormLabel>New password</FormLabel>
+											<FormLabel>Nouveau mot de passe</FormLabel>
 											<FormControl>
 												<InputPassword autoComplete="new-password" {...field} />
 											</FormControl>
@@ -112,7 +112,7 @@ export function ChangePasswordCard(): React.JSX.Element {
 									loading={methods.formState.isSubmitting}
 									type="submit"
 								>
-									Update Password
+									Enregistrer le mot de passe
 								</Button>
 							</div>
 						</div>

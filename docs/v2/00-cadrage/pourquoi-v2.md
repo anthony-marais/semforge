@@ -8,7 +8,8 @@ Le dépôt actuel est une tranche verticale réussie : un éditeur SaaS, quatre 
 | --------------- | -------------------------------------- | --------------------------------------------- |
 | Client          | Éditeur SaaS                           | Entreprise, startup, tout domaine             |
 | Sources         | Quatre connecteurs fermés              | Catalogue le plus large possible              |
-| Après connexion | Détection `saas_revenue` par synonymes | Ontologie et liaisons inter-sources           |
+| Connaissance    | Pack SQL et synonymes                  | Ontologie de domaine, puis mapping            |
+| Après connexion | Détection `saas_revenue` par synonymes | Mapping des concepts vers les sources         |
 | Pack            | Un pack écrit à la main                | Domaines proposés puis activés                |
 | Construction    | Gold MRR ; Python puis dbt candidat    | Médaillon dbt jusqu’au modèle sémantique      |
 | Sémantique      | Métriques codées ; Ossie nommé         | Ossie signé en Gold                           |

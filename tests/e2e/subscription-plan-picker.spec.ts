@@ -30,7 +30,7 @@ test("an organization owner can compare subscription billing intervals", async (
 	await expect(page).toHaveURL(/\/dashboard\/organization/);
 	await page.goto("/dashboard/organization/settings?tab=subscription");
 
-	await expect(page.getByText("Current Plan", { exact: true })).toBeVisible();
+	await expect(page.getByText("Offre actuelle", { exact: true })).toBeVisible();
 	await expect(
 		page.getByRole("heading", { name: "Upgrade your plan" }),
 	).toBeVisible();

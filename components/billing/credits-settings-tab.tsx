@@ -128,11 +128,11 @@ export function CreditsSettingsTab({ isAdmin }: CreditsSettingsTabProps) {
 				<CardHeader className="pb-3">
 					<div className="flex items-start justify-between">
 						<div className="space-y-1">
-							<CardTitle>Credit Balance</CardTitle>
+							<CardTitle>Solde de crédits</CardTitle>
 							<CardDescription>
 								{isAdmin
-									? "Credits are used for AI features like chat and document analysis"
-									: "Only organization owners and admins can buy credits"}
+									? "Les crédits servent aux fonctions d’IA comme le chat"
+									: "Seuls le propriétaire et les admins peuvent acheter des crédits"}
 							</CardDescription>
 						</div>
 						<Button
@@ -141,7 +141,7 @@ export function CreditsSettingsTab({ isAdmin }: CreditsSettingsTabProps) {
 							disabled={!isAdmin}
 						>
 							<PlusIcon className="size-4 shrink-0" />
-							Buy Credits
+							Acheter des crédits
 						</Button>
 					</div>
 				</CardHeader>
@@ -152,7 +152,7 @@ export function CreditsSettingsTab({ isAdmin }: CreditsSettingsTabProps) {
 							{balance?.balance.toLocaleString() ?? 0}
 						</span>
 						<span className="text-sm text-muted-foreground">
-							credits available
+							crédits disponibles
 						</span>
 					</div>
 
@@ -160,7 +160,7 @@ export function CreditsSettingsTab({ isAdmin }: CreditsSettingsTabProps) {
 					<div className="flex flex-wrap gap-x-8 gap-y-2 border-t pt-4">
 						<div className="space-y-0.5">
 							<p className="text-[10px] font-medium tracking-wider text-muted-foreground uppercase">
-								Purchased
+								Achetés
 							</p>
 							<p className="text-sm font-semibold tabular-nums">
 								{balance?.lifetimePurchased.toLocaleString() ?? 0}
@@ -176,7 +176,7 @@ export function CreditsSettingsTab({ isAdmin }: CreditsSettingsTabProps) {
 						</div>
 						<div className="space-y-0.5">
 							<p className="text-[10px] font-medium tracking-wider text-muted-foreground uppercase">
-								Used
+								Utilisés
 							</p>
 							<p className="text-sm font-semibold tabular-nums">
 								{balance?.lifetimeUsed.toLocaleString() ?? 0}
@@ -191,8 +191,10 @@ export function CreditsSettingsTab({ isAdmin }: CreditsSettingsTabProps) {
 				<CardHeader>
 					<div className="flex items-center justify-between">
 						<div>
-							<CardTitle>Recent Activity</CardTitle>
-							<CardDescription>Your credit transaction history</CardDescription>
+							<CardTitle>Activité récente</CardTitle>
+							<CardDescription>
+								Historique des mouvements de crédits
+							</CardDescription>
 						</div>
 						{transactionPage > 0 && (
 							<span className="text-sm text-muted-foreground">

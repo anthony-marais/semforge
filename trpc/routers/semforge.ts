@@ -336,6 +336,14 @@ export const semforgeRouter = createTRPCRouter({
 		}
 		return withPlane(ctx, (plane) => plane.request("GET", "/v1/ontology"));
 	}),
+	ontologyKnowledge: protectedOrganizationProcedure.query(({ ctx }) => {
+		if (!canIntegrate(ctx.membership.role)) {
+			throw new TRPCError({ code: "FORBIDDEN" });
+		}
+		return withPlane(ctx, (plane) =>
+			plane.request("GET", "/v1/ontology/knowledge"),
+		);
+	}),
 	proposeOntology: protectedOrganizationProcedure.mutation(({ ctx }) => {
 		if (!canIntegrate(ctx.membership.role)) {
 			throw new TRPCError({ code: "FORBIDDEN" });
@@ -344,9 +352,48 @@ export const semforgeRouter = createTRPCRouter({
 			plane.request("POST", "/v1/ontology/runs", {}),
 		);
 	}),
+	retainDomain: protectedOrganizationProcedure
+		.input(z.object({ candidateId: z.string().min(1) }))
+		.mutation(({ ctx, input }) => {
+			if (!canIntegrate(ctx.membership.role)) {
+				throw new TRPCError({ code: "FORBIDDEN" });
+			}
+			return withPlane(ctx, (plane) =>
+				plane.request("POST", "/v1/ontology/domains/retain", {
+					candidate_id: input.candidateId,
+				}),
+			);
+		}),
 	domains: protectedOrganizationProcedure.query(({ ctx }) =>
 		withPlane(ctx, (plane) => plane.request("GET", "/v1/domains")),
 	),
+	forgetDomain: protectedOrganizationProcedure
+		.input(z.object({ domain: z.string().min(1) }))
+		.mutation(({ ctx, input }) => {
+			if (!canSign(ctx.membership.role)) {
+				throw new TRPCError({ code: "FORBIDDEN" });
+			}
+			if (ctx.session.impersonatedBy) {
+				throw new TRPCError({ code: "FORBIDDEN" });
+			}
+			return withPlane(ctx, (plane) =>
+				plane.request(
+					"DELETE",
+					`/v1/domains/${encodeURIComponent(input.domain)}`,
+				),
+			);
+		}),
+	resetDomains: protectedOrganizationProcedure.mutation(({ ctx }) => {
+		if (!canSign(ctx.membership.role)) {
+			throw new TRPCError({ code: "FORBIDDEN" });
+		}
+		if (ctx.session.impersonatedBy) {
+			throw new TRPCError({ code: "FORBIDDEN" });
+		}
+		return withPlane(ctx, (plane) =>
+			plane.request("POST", "/v1/domains/reset", {}),
+		);
+	}),
 	activateDomain: protectedOrganizationProcedure
 		.input(z.object({ domain: z.string() }))
 		.mutation(({ ctx, input }) =>

@@ -16,18 +16,18 @@ export function UserAvatarCard(): React.JSX.Element {
 	return (
 		<Card>
 			<CardHeader>
-				<CardTitle>Your Profile Picture</CardTitle>
+				<CardTitle>Photo de profil</CardTitle>
 				<CardDescription>
-					Please choose a photo to upload as your profile picture.
+					Choisissez une photo à afficher sur votre profil.
 				</CardDescription>
 			</CardHeader>
 			<CardContent>
 				<UserAvatarUpload
 					onError={() => {
-						toast.error("Could not update avatar");
+						toast.error("La photo n’a pas pu être mise à jour");
 					}}
 					onSuccess={() => {
-						toast.success("Avatar was updated successfully");
+						toast.success("Photo de profil mise à jour");
 					}}
 				/>
 			</CardContent>

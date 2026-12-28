@@ -32,9 +32,12 @@ import {
 import { useActiveDomain } from "@/hooks/use-active-domain";
 import { useProgressRouter } from "@/hooks/use-progress-router";
 import { useSession } from "@/hooks/use-session";
+import { domainTitle } from "@/lib/semforge/domain";
 import { formatMetricFigure } from "@/lib/semforge/format-metric";
+import { metricTitle } from "@/lib/semforge/metric-title";
 import {
 	formatParisDate,
+	periodLabel,
 	SERIES_FROM,
 	SERIES_TO,
 	textValue,
@@ -69,7 +72,7 @@ const chartConfig = {
 } satisfies ChartConfig;
 
 const MOVEMENT_METRICS = [
-	["mrr_new", "New MRR"],
+	["mrr_new", "Nouveau MRR"],
 	["mrr_expansion", "Expansion"],
 	["mrr_churn", "Churn"],
 	["nrr", "NRR"],
@@ -193,9 +196,10 @@ export function HomePanel() {
 		return (
 			<Card>
 				<CardContent className="space-y-2 pt-6 text-sm">
-					<p>The workspace could not be loaded.</p>
+					<p>L’espace n’a pas pu être chargé.</p>
 					<p className="text-muted-foreground">
-						Retry from this page, or open Organization if the tenant is missing.
+						Réessayez depuis cette page, ou ouvrez Organisation si le tenant
+						manque.
 					</p>
 				</CardContent>
 			</Card>
@@ -233,26 +237,28 @@ export function HomePanel() {
 	const copyHash = async (value?: string) => {
 		if (!value) return;
 		await navigator.clipboard.writeText(value);
-		toast.success("Hash copied.");
+		toast.success("Empreinte copiée.");
 	};
 
 	const openMonth = (month?: string) => {
 		if (!month) return;
-		router.push(`/dashboard/reports?from=${month}&to=${month}`);
+		router.push(
+			`/dashboard/reports?from=${month}&to=${month}&domain=${domain}`,
+		);
 	};
 
 	return (
 		<div className="space-y-6">
 			<div className="flex flex-wrap items-center gap-3">
 				<p className="text-sm text-muted-foreground">
-					{context.data?.organizationName ?? "Organization"}
+					Organisation · {context.data?.organizationName ?? "Organisation"}
 				</p>
 				{context.data?.canSign && isPendingTenant ? (
 					<Button
 						onClick={() => openTenant.mutate()}
 						disabled={openTenant.isPending}
 					>
-						Open workspace
+						Ouvrir l’espace
 					</Button>
 				) : null}
 			</div>
@@ -260,15 +266,15 @@ export function HomePanel() {
 				<Card>
 					<CardContent className="space-y-2 pt-6 text-sm text-muted-foreground">
 						<p>
-							The workspace is pending. Open it, connect sources, then sign a
-							draft before signed figures appear.
+							L’espace est en attente. Ouvrez-le, connectez les sources, puis
+							signez un brouillon avant d’afficher les chiffres signés.
 						</p>
 						{context.data?.canIntegrate ? (
 							<Link href="/dashboard/setup?step=sources" className="underline">
-								Open Setup
+								Ouvrir le parcours
 							</Link>
 						) : (
-							<p>A signed definition will appear here after publication.</p>
+							<p>Une définition signée apparaîtra ici après publication.</p>
 						)}
 					</CardContent>
 				</Card>
@@ -283,14 +289,14 @@ export function HomePanel() {
 			{metricsFailed ? (
 				<Card>
 					<CardContent className="space-y-2 pt-6 text-sm">
-						<p>Signed figures could not be loaded.</p>
+						<p>Les chiffres signés n’ont pas pu être chargés.</p>
 						<p className="text-muted-foreground">
-							The data plane may be unavailable. Open Activity to check
-							freshness, then retry.
+							Le plan de données est peut-être indisponible. Ouvrez Activité
+							pour vérifier la fraîcheur, puis réessayez.
 						</p>
 						{context.data?.canIntegrate ? (
 							<Link href="/dashboard/activity" className="underline">
-								Open Activity
+								Ouvrir Activité
 							</Link>
 						) : null}
 					</CardContent>
@@ -334,7 +340,7 @@ export function HomePanel() {
 					<Card>
 						<CardHeader>
 							<CardTitle>
-								Paying accounts ·{" "}
+								Comptes payants ·{" "}
 								{lastPaying?.period ?? last.period ?? "latest"}
 							</CardTitle>
 						</CardHeader>
@@ -354,9 +360,11 @@ export function HomePanel() {
 					<Card>
 						<CardHeader>
 							<CardTitle>
-								{catalog.find((item) => item.name === headlineMetric)?.label ??
-									headlineMetric}{" "}
-								· {last.period ?? "latest"}
+								{metricTitle(
+									headlineMetric,
+									catalog.find((item) => item.name === headlineMetric)?.label,
+								)}{" "}
+								· {periodLabel(last.period)}
 							</CardTitle>
 						</CardHeader>
 						<CardContent className="space-y-2">
@@ -379,26 +387,32 @@ export function HomePanel() {
 			{last && !metricsPending ? (
 				<div className="flex flex-wrap items-center gap-3">
 					<p className="text-xs text-muted-foreground">
-						As of {formatParisDate(headlineData?.citation.data_as_of)} · quality{" "}
+						Au {formatParisDate(headlineData?.citation.data_as_of)} · qualité{" "}
 						{headlineData?.citation.quality ?? "—"}
 					</p>
 					<Link
-						href={`/dashboard/reports?from=${lastPeriod}&to=${lastPeriod}`}
+						href={
+							lastPeriod === "all"
+								? `/dashboard/reports?domain=${domain}`
+								: `/dashboard/reports?from=${lastPeriod}&to=${lastPeriod}&domain=${domain}`
+						}
 						className="text-sm underline"
 					>
-						Open report for {lastPeriod}
+						{lastPeriod === "all"
+							? "Ouvrir le rapport"
+							: `Ouvrir le rapport de ${lastPeriod}`}
 					</Link>
 				</div>
 			) : null}
 			{hasMovements && last && !metricsPending ? (
 				<Card>
 					<CardHeader>
-						<CardTitle>Board movements · {lastPeriod}</CardTitle>
+						<CardTitle>Mouvements · {lastPeriod}</CardTitle>
 					</CardHeader>
 					<CardContent className="grid gap-4 sm:grid-cols-2 md:grid-cols-4">
 						{(
 							[
-								["New MRR", movementNew.data, "EUR"],
+								["Nouveau MRR", movementNew.data, "EUR"],
 								["Expansion", movementExpansion.data, "EUR"],
 								["Churn", movementChurn.data, "EUR"],
 								["NRR", movementNrr.data, undefined],
@@ -426,12 +440,12 @@ export function HomePanel() {
 			{signed ? (
 				<Card>
 					<CardHeader>
-						<CardTitle>Signed definition</CardTitle>
+						<CardTitle>Définition signée</CardTitle>
 					</CardHeader>
 					<CardContent className="space-y-2 text-sm">
 						<p>
-							{domain} version {signed.version}
-							{signed.pack_version ? ` · pack ${signed.pack_version}` : ""}
+							{domainTitle(domain, "fr")} version {signed.version}
+							{signed.pack_version ? ` · modèle ${signed.pack_version}` : ""}
 						</p>
 						{Object.entries(signed.parameters ?? {}).map(([key, value]) => (
 							<p key={key} className="text-muted-foreground">
@@ -440,23 +454,29 @@ export function HomePanel() {
 						))}
 						<div className="flex flex-wrap items-center gap-2">
 							<p className="text-muted-foreground" title={signed.content_hash}>
-								Fingerprint {truncateHash(signed.content_hash, 16)}
+								Empreinte {truncateHash(signed.content_hash, 16)}
 							</p>
 							<Button
 								size="sm"
 								variant="outline"
 								onClick={() => void copyHash(signed.content_hash)}
 							>
-								Copy hash
+								Copier l’empreinte
 							</Button>
 						</div>
 						{context.data?.canIntegrate ? (
-							<Link href="/dashboard/setup?step=sign" className="underline">
-								Review signature
+							<Link
+								href={`/dashboard/setup?step=sign&domain=${domain}`}
+								className="underline"
+							>
+								Revoir la signature
 							</Link>
 						) : (
-							<Link href="/dashboard/setup" className="underline">
-								View signed definition
+							<Link
+								href={`/dashboard/setup?domain=${domain}`}
+								className="underline"
+							>
+								Voir la définition signée
 							</Link>
 						)}
 					</CardContent>
@@ -467,24 +487,19 @@ export function HomePanel() {
 					<CardContent className="space-y-3 pt-6 text-sm text-muted-foreground">
 						{context.data?.canIntegrate ? (
 							<>
-								<p>No signed batch yet. Follow Setup through signature.</p>
-								<ol className="list-decimal space-y-1 pl-5">
-									<li>Connect sources</li>
-									<li>Propose the ontology</li>
-									<li>Install a pack</li>
-									<li>Bind streams and parameters</li>
-									<li>Check the draft</li>
-									<li>Sign</li>
-								</ol>
-								<Link
-									href="/dashboard/setup?step=sources"
-									className="underline"
+								<p>Aucun lot signé pour ce domaine.</p>
+								<Button
+									onClick={() =>
+										router.push(
+											`/dashboard/setup?step=sources&domain=${domain}`,
+										)
+									}
 								>
-									Open Setup
-								</Link>
+									Continuer le parcours
+								</Button>
 							</>
 						) : (
-							<p>No signed batch yet. A signed definition will appear here.</p>
+							<p>Aucun lot signé. Une définition signée apparaîtra ici.</p>
 						)}
 					</CardContent>
 				</Card>
@@ -492,7 +507,7 @@ export function HomePanel() {
 			{mrrData?.rows?.length && !metricsPending ? (
 				<Card>
 					<CardHeader>
-						<CardTitle>Monthly signed series</CardTitle>
+						<CardTitle>Série mensuelle signée</CardTitle>
 					</CardHeader>
 					<CardContent className="space-y-3">
 						<ChartContainer
@@ -519,20 +534,22 @@ export function HomePanel() {
 							</LineChart>
 						</ChartContainer>
 						<p className="text-xs text-muted-foreground">
-							Click a month to open its report.
+							Cliquez un mois pour ouvrir son rapport.
 						</p>
 						<Collapsible open={showTable} onOpenChange={setShowTable}>
 							<CollapsibleTrigger className="text-sm underline">
-								{showTable ? "Hide monthly table" : "Show monthly table"}
+								{showTable
+									? "Masquer le tableau mensuel"
+									: "Afficher le tableau mensuel"}
 							</CollapsibleTrigger>
 							<CollapsibleContent>
 								<Table>
 									<TableHeader>
 										<TableRow>
-											<TableHead>Month</TableHead>
+											<TableHead>Mois</TableHead>
 											<TableHead>MRR</TableHead>
 											<TableHead>ARR</TableHead>
-											<TableHead>Paying</TableHead>
+											<TableHead>Payants</TableHead>
 										</TableRow>
 									</TableHeader>
 									<TableBody>
@@ -541,7 +558,7 @@ export function HomePanel() {
 												<TableCell>
 													{row.period ? (
 														<Link
-															href={`/dashboard/reports?from=${row.period}&to=${row.period}`}
+															href={`/dashboard/reports?from=${row.period}&to=${row.period}&domain=${domain}`}
 														>
 															{row.period}
 														</Link>

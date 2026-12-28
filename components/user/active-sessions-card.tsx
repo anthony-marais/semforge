@@ -46,7 +46,7 @@ function getSessionDetails(userAgent: string | null | undefined): {
 					? "Firefox"
 					: /Safari\//i.test(value)
 						? "Safari"
-						: "Unknown browser";
+						: "Navigateur inconnu";
 	const operatingSystem = /iPad/i.test(value)
 		? "iPadOS"
 		: /iPhone|iPod/i.test(value)
@@ -59,7 +59,7 @@ function getSessionDetails(userAgent: string | null | undefined): {
 						? "Windows"
 						: /Linux/i.test(value)
 							? "Linux"
-							: "Unknown OS";
+							: "système inconnu";
 	const deviceType: DeviceType = /iPad|Tablet/i.test(value)
 		? "tablet"
 		: /Mobile|iPhone|iPod|Android/i.test(value)
@@ -80,7 +80,7 @@ function DeviceIcon({ type }: { type: DeviceType }): React.JSX.Element {
 }
 
 function formatSessionExpiry(expiresAt: Date | string): string {
-	return new Intl.DateTimeFormat("en-US", {
+	return new Intl.DateTimeFormat("fr-FR", {
 		day: "numeric",
 		month: "short",
 		year: "numeric",
@@ -89,16 +89,16 @@ function formatSessionExpiry(expiresAt: Date | string): string {
 
 function formatIpAddress(ipAddress: string | null | undefined): string {
 	if (!ipAddress) {
-		return "Unknown IP";
+		return "IP inconnue";
 	}
 
 	if (!ipAddress.includes(":")) {
-		return ipAddress === "127.0.0.1" ? "Local session" : ipAddress;
+		return ipAddress === "127.0.0.1" ? "Session locale" : ipAddress;
 	}
 
 	const normalizedAddress = ipAddress.toLowerCase();
 	if (normalizedAddress === "::" || normalizedAddress === "::1") {
-		return "Local session";
+		return "Session locale";
 	}
 	if (normalizedAddress.includes("::")) {
 		return normalizedAddress
@@ -134,7 +134,7 @@ function formatIpAddress(ipAddress: string | null | undefined): string {
 					.join(":")}`
 			: segments.join(":");
 
-	return compactAddress === "::" ? "Local session" : compactAddress;
+	return compactAddress === "::" ? "Session locale" : compactAddress;
 }
 
 export function ActiveSessionsCard(): React.JSX.Element {
@@ -162,14 +162,16 @@ export function ActiveSessionsCard(): React.JSX.Element {
 			},
 			{
 				onSuccess: async () => {
-					toast.success("Session revoked");
+					toast.success("Session révoquée");
 					await utils.user.getActiveSessions.invalidate();
 					await utils.user.getActiveSessions.refetch();
 					void router.refresh();
 					setIsRevoking(null);
 				},
 				onError: (ctx) => {
-					toast.error(ctx.error.message || "Failed to revoke session");
+					toast.error(
+						ctx.error.message || "La session n’a pas pu être révoquée",
+					);
 					setIsRevoking(null);
 				},
 			},
@@ -179,10 +181,10 @@ export function ActiveSessionsCard(): React.JSX.Element {
 	return (
 		<Card>
 			<CardHeader>
-				<CardTitle>Active Sessions</CardTitle>
+				<CardTitle>Sessions actives</CardTitle>
 				<CardDescription>
-					Review the devices signed in to your account and revoke access you do
-					not recognize.
+					Vérifiez les appareils connectés et révoquez ceux que vous ne
+					reconnaissez pas.
 				</CardDescription>
 			</CardHeader>
 			<CardContent>
@@ -198,7 +200,7 @@ export function ActiveSessionsCard(): React.JSX.Element {
 						</div>
 					) : sortedSessions.length === 0 ? (
 						<p className="p-4 text-sm text-muted-foreground">
-							No active sessions found.
+							Aucune session active.
 						</p>
 					) : (
 						<div className="divide-y">
@@ -219,14 +221,14 @@ export function ActiveSessionsCard(): React.JSX.Element {
 										<div className="min-w-0 flex-1">
 											<div className="flex flex-wrap items-center gap-2">
 												<p className="truncate text-sm font-medium">
-													{details.browser} on {details.operatingSystem}
+													{details.browser} sur {details.operatingSystem}
 												</p>
 												{isCurrent && (
-													<Badge variant="secondary">Current</Badge>
+													<Badge variant="secondary">Actuelle</Badge>
 												)}
 											</div>
 											<p className="truncate text-xs text-muted-foreground">
-												{formatIpAddress(session.ipAddress)} · Expires{" "}
+												{formatIpAddress(session.ipAddress)} · Expire le{" "}
 												{formatSessionExpiry(session.expiresAt)}
 											</p>
 										</div>
@@ -239,10 +241,10 @@ export function ActiveSessionsCard(): React.JSX.Element {
 												disabled={isRevoking === session.token}
 												onClick={() =>
 													NiceModal.show(ConfirmationModal, {
-														title: "Revoke session",
+														title: "Révoquer la session",
 														message:
-															"Are you sure you want to revoke this session? This will immediately sign out that device.",
-														confirmLabel: "Revoke session",
+															"Révoquer cette session ? L’appareil sera déconnecté immédiatement.",
+														confirmLabel: "Révoquer la session",
 														destructive: true,
 														onConfirm: () => revokeSession(session.token),
 													})
@@ -253,7 +255,7 @@ export function ActiveSessionsCard(): React.JSX.Element {
 												) : (
 													<LogOutIcon className="size-3.5" />
 												)}
-												Revoke
+												Révoquer
 											</Button>
 										)}
 									</div>

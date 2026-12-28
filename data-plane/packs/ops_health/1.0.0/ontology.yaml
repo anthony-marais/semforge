@@ -1,0 +1,47 @@
+id: ops_health
+version: 1.0.0
+domain: ops_health
+bounded_context: Operations events
+title:
+  en: Ops health
+  fr: Sante ops
+purpose: Canonical knowledge for operational events counted by month. Independent of the source system that emitted the events.
+concepts:
+  - id: event
+    name: Event
+    kind: entity
+    definition: An operational occurrence recorded by a source system.
+    properties:
+      - id: event_id
+        definition: Stable identifier of the event.
+      - id: month
+        definition: Month grain of the event.
+    source_hints: [event, events, ops, ops_events]
+  - id: month
+    name: Month
+    kind: time
+    definition: Calendar month used as the grain of event counts.
+    properties:
+      - id: month
+        definition: First day of the month, or an equivalent period key.
+    source_hints: [month, period]
+relations:
+  - id: event_observed_in_month
+    from: event
+    type: observed_in
+    to: month
+    statement: An event is observed at month grain.
+rules:
+  - An event belongs to this operations context, not to SaaS revenue.
+  - Month is the time grain of this domain.
+metric_concepts:
+  - id: event_count
+    name: Event count
+    definition: Number of events in a month. The signed pack fixes the count rule.
+data_contract:
+  expects:
+    - An event identifier on every observation.
+    - A month grain for event counts.
+correspondences:
+  - to_domain: saas_revenue
+    note: No shared identity with saas_revenue in the proof packs.

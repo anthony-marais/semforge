@@ -4,9 +4,11 @@ Un pack publié vit sous `data-plane/packs/{id}/{version}/`.
 
 ```
 pack.yaml
+ontology.yaml
 models/staging/*.sql
 models/intermediate/*.sql
 models/gold/*.sql
+metrics/{id}.ossie.yaml
 ```
 
 ## pack.yaml
@@ -15,6 +17,8 @@ models/gold/*.sql
 - `inputs` : streams attendus, synonymes de colonnes, méthodes `table` ou `stripe`
 - `parameters` : les six choix de calcul
 - `metrics`, `reports`
+- `ontology.yaml` : concepts, relations, règles, concepts de métrique, contrat de données. Indépendant des sources.
+- Ossie : Semantic Layer signé. Il ne se déduit pas tout seul de l’ontologie.
 
 Les packs livrés `saas_revenue` 1.0.0 et 1.1.0, ainsi que `ops_health` 1.0.0, ne sont pas éditables. La recette live reste la référence 1.0.0. Le 1.1.0 s’ouvre en brouillon ; mouvements et NRR après signature.
 

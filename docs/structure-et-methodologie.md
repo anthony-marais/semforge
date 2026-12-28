@@ -7,7 +7,7 @@ Cette page décrit le dépôt tel qu’il tourne aujourd’hui : promesse, pile,
 Semforge est une **plateforme data de bout en bout**. Les sources disparates deviennent des lectures signées. Aujourd’hui le pack revenus SaaS est la première activation.
 
 1. Brancher des sources (Postgres, MySQL, Stripe, HubSpot, CSV, documents).
-2. Activer le pack `saas_revenue`, lier les streams, figer six choix de calcul.
+2. Juste après, lire l’ontologie de domaine, mapper les streams, activer le pack `saas_revenue`, lier, figer six choix de calcul.
 3. Construire un Gold, comparer le brouillon au live, résoudre les identités.
 4. Signer. Rien n’est publié sans signature.
 5. Lire, expliquer, réconcilier, exporter, interroger l’assistant. Chaque montant cite `mrr@version`, la fraîcheur et la qualité.
@@ -182,6 +182,8 @@ npm run typecheck
 ```
 
 Santé : `GET /api/health` (app), `GET /healthz` (plane).
+
+Démarrage manuel, sans Make : [08-exploitation/demarrer-manuellement.md](08-exploitation/demarrer-manuellement.md).
 
 Après un changement Python du plane : reconstruire ou redémarrer `plane-api`, puis relancer la recette.
 

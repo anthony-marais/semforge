@@ -368,7 +368,7 @@ export function ConceptsPage({ locale }: { locale: MarketingLocale }) {
 				],
 				[
 					"Ontologie",
-					"Le proposeur lit schémas et Bronze, puis émet claims, liaisons et packs candidats. L’ontologie propose. L’humain active. Elle ne publie pas.",
+					"Modèle de connaissance d’un domaine : concepts, relations, règles, glossaire. Indépendant des tables. Le mapping vient ensuite. L’humain active. Rien n’est publié ici.",
 				],
 				[
 					"Pack",
@@ -415,7 +415,7 @@ export function ConceptsPage({ locale }: { locale: MarketingLocale }) {
 				],
 				[
 					"Ontology",
-					"The proposer reads schemas and Bronze, then emits claims, bindings, and candidate packs. The ontology proposes. A person activates. It does not publish.",
+					"Domain knowledge model: concepts, relations, rules, glossary. Independent of tables. Mapping comes next. A person activates. Nothing is published here.",
 				],
 				[
 					"Pack",

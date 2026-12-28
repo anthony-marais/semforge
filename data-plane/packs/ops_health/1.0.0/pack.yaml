@@ -9,7 +9,8 @@ inputs:
     required: true
     methods:
       table:
-        connectors: [postgres, csv, mysql, sqlserver, excel, parquet, s3, jdbc, rest]
+        connectors:
+          [postgres, csv, mysql, sqlserver, excel, parquet, s3, jdbc, rest]
         stream_hints: [events, ops_events]
     columns:
       event_id: { type: string, required: true, synonyms: [id] }

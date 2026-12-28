@@ -33,7 +33,7 @@ const COPY: Localized<{
 			},
 			{
 				title: "Ontology",
-				body: "Claims, keys, and bindings. Candidate packs. Nothing is activated on its own.",
+				body: "Right after Bronze: domain concepts, then mapping of streams. Candidate packs. Nothing is activated on its own.",
 				visual: "ontology",
 			},
 			{
@@ -82,7 +82,7 @@ const COPY: Localized<{
 			},
 			{
 				title: "Ontologie",
-				body: "Claims, clés et liaisons. Packs candidats. Rien n’est activé seul.",
+				body: "Juste après Bronze : concepts du domaine, puis mapping des streams. Packs candidats. Rien n’est activé seul.",
 				visual: "ontology",
 			},
 			{

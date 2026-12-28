@@ -888,6 +888,148 @@
 				}
 			}
 		},
+		"/v1/ontology/knowledge": {
+			"get": {
+				"summary": "Ontology Knowledge",
+				"operationId": "read_ontology_knowledge_v1_ontology_knowledge_get",
+				"parameters": [
+					{
+						"name": "authorization",
+						"in": "header",
+						"required": false,
+						"schema": {
+							"anyOf": [{ "type": "string" }, { "type": "null" }],
+							"title": "Authorization"
+						}
+					}
+				],
+				"responses": {
+					"200": {
+						"description": "Successful Response",
+						"content": {
+							"application/json": {
+								"schema": {
+									"additionalProperties": true,
+									"type": "object",
+									"title": "Response Ontology Knowledge V1 Ontology Knowledge Get"
+								}
+							}
+						}
+					}
+				}
+			}
+		},
+		"/v1/ontology/blast-radius": {
+			"get": {
+				"summary": "Ontology Blast Radius",
+				"operationId": "read_ontology_blast_radius_v1_ontology_blast_radius_get",
+				"parameters": [
+					{
+						"name": "domain",
+						"in": "query",
+						"required": true,
+						"schema": { "type": "string", "title": "Domain" }
+					},
+					{
+						"name": "from_version",
+						"in": "query",
+						"required": true,
+						"schema": { "type": "string", "title": "From Version" }
+					},
+					{
+						"name": "to_version",
+						"in": "query",
+						"required": true,
+						"schema": { "type": "string", "title": "To Version" }
+					},
+					{
+						"name": "authorization",
+						"in": "header",
+						"required": false,
+						"schema": {
+							"anyOf": [{ "type": "string" }, { "type": "null" }],
+							"title": "Authorization"
+						}
+					}
+				],
+				"responses": {
+					"200": {
+						"description": "Successful Response",
+						"content": {
+							"application/json": {
+								"schema": {
+									"additionalProperties": true,
+									"type": "object",
+									"title": "Response Ontology Blast Radius V1 Ontology Blast Radius Get"
+								}
+							}
+						}
+					}
+				}
+			}
+		},
+		"/v1/ontology": {
+			"get": {
+				"summary": "Read Ontology",
+				"operationId": "read_ontology_v1_ontology_get",
+				"parameters": [
+					{
+						"name": "authorization",
+						"in": "header",
+						"required": false,
+						"schema": {
+							"anyOf": [{ "type": "string" }, { "type": "null" }],
+							"title": "Authorization"
+						}
+					}
+				],
+				"responses": {
+					"200": {
+						"description": "Successful Response",
+						"content": {
+							"application/json": {
+								"schema": {
+									"additionalProperties": true,
+									"type": "object",
+									"title": "Response Read Ontology V1 Ontology Get"
+								}
+							}
+						}
+					}
+				}
+			}
+		},
+		"/v1/ontology/runs": {
+			"post": {
+				"summary": "Create Ontology Run",
+				"operationId": "create_ontology_run_v1_ontology_runs_post",
+				"parameters": [
+					{
+						"name": "authorization",
+						"in": "header",
+						"required": false,
+						"schema": {
+							"anyOf": [{ "type": "string" }, { "type": "null" }],
+							"title": "Authorization"
+						}
+					}
+				],
+				"responses": {
+					"200": {
+						"description": "Successful Response",
+						"content": {
+							"application/json": {
+								"schema": {
+									"additionalProperties": true,
+									"type": "object",
+									"title": "Response Create Ontology Run V1 Ontology Runs Post"
+								}
+							}
+						}
+					}
+				}
+			}
+		},
 		"/v1/domains/proposals": {
 			"get": {
 				"summary": "Domain Proposals",

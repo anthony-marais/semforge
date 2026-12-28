@@ -34,9 +34,12 @@ def load_pack(pack_id: str = "saas_revenue", version: str = "1.0.0") -> dict:
     if not path.exists():
         raise FileNotFoundError(pack_id)
     pack = yaml.safe_load(path.read_text(encoding="utf-8"))
+    from data_plane.knowledge import load_canonical_model, load_domain_ontology
     from data_plane.ossie import load_ossie
 
     load_ossie(pack_id, version)
+    load_domain_ontology(pack_id, version)
+    load_canonical_model(pack_id, version)
     return pack
 
 

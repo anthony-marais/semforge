@@ -58,9 +58,9 @@ export function ChangeEmailCard(): React.JSX.Element {
 	return (
 		<Card>
 			<CardHeader>
-				<CardTitle>Update your Email</CardTitle>
+				<CardTitle>E-mail</CardTitle>
 				<CardDescription>
-					Update your email address you use to login to your account.
+					Mettez à jour l’adresse e-mail utilisée pour vous connecter.
 				</CardDescription>
 			</CardHeader>
 			<CardContent>
@@ -74,7 +74,7 @@ export function ChangeEmailCard(): React.JSX.Element {
 						}}
 					>
 						<Field data-disabled="true">
-							<Label htmlFor="current-email">Current Email</Label>
+							<Label htmlFor="current-email">E-mail actuel</Label>
 							<Input
 								id="current-email"
 								type="email"
@@ -87,7 +87,7 @@ export function ChangeEmailCard(): React.JSX.Element {
 							render={({ field }) => (
 								<FormItem asChild>
 									<Field>
-										<FormLabel>New Email</FormLabel>
+										<FormLabel>Nouvel e-mail</FormLabel>
 										<FormControl>
 											<Input
 												required
@@ -113,7 +113,7 @@ export function ChangeEmailCard(): React.JSX.Element {
 									)
 								}
 							>
-								Update Email Address
+								Enregistrer l’e-mail
 							</Button>
 						</div>
 					</form>

@@ -30,17 +30,19 @@ export function OrganizationMembersCard(): React.JSX.Element {
 		<Card>
 			<CardHeader className="flex flex-row justify-between">
 				<div className="flex flex-col space-y-1.5">
-					<CardTitle>Members</CardTitle>
+					<CardTitle>Membres</CardTitle>
 					<CardDescription>
-						See all active members and the pending invites of your organization.
+						Membres actifs et invitations en attente de l’organisation.
 					</CardDescription>
 				</div>
 			</CardHeader>
 			<CardContent>
 				<Tabs onValueChange={(tab) => setActiveTab(tab)} value={activeTab}>
 					<TabsList className="mb-4">
-						<TabsTrigger value="members">Active Members</TabsTrigger>
-						<TabsTrigger value="invitations">Pending Invitations</TabsTrigger>
+						<TabsTrigger value="members">Membres actifs</TabsTrigger>
+						<TabsTrigger value="invitations">
+							Invitations en attente
+						</TabsTrigger>
 					</TabsList>
 					<TabsContent value="members">
 						<OrganizationMembersTable organizationId={organization.id} />

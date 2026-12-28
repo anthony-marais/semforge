@@ -11,9 +11,17 @@ from data_plane.engine import build_gold, extract_stream, log_run, refresh_build
 
 def process_run(run_id: str) -> None:
     with connect() as conn:
-        run = conn.execute("SELECT * FROM plane.runs WHERE run_id=%s", (run_id,)).fetchone()
+        run = conn.execute(
+            "SELECT * FROM plane.runs WHERE run_id=%s FOR UPDATE",
+            (run_id,),
+        ).fetchone()
         if not run or run["status"] not in {"queued", "running"}:
             return
+        heartbeat = run.get("heartbeat_at")
+        if run["status"] == "running" and heartbeat is not None:
+            age = (utcnow() - heartbeat).total_seconds()
+            if age < 30:
+                return
         conn.execute(
             "UPDATE plane.runs SET status='running', started_at=coalesce(started_at, now()), attempts=attempts+1, heartbeat_at=now() WHERE run_id=%s",
             (run_id,),
@@ -136,7 +144,7 @@ def loop() -> None:
             if row:
                 run_id = str(row["run_id"])
                 conn.execute(
-                    "UPDATE plane.runs SET status='running', worker_id=%s, heartbeat_at=now() WHERE run_id=%s",
+                    "UPDATE plane.runs SET worker_id=%s WHERE run_id=%s AND status='queued'",
                     (worker_id, run_id),
                 )
         if run_id:

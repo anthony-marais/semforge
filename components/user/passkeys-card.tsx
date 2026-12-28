@@ -89,9 +89,9 @@ export function PasskeysCard(): React.JSX.Element {
 
 	const confirmDelete = (passkey: Passkey) => {
 		void NiceModal.show(ConfirmationModal, {
-			title: "Delete passkey",
-			message: `Delete ${getPasskeyLabel(passkey)}? You will no longer be able to use it to sign in.`,
-			confirmLabel: "Delete passkey",
+			title: "Supprimer la passkey",
+			message: `Supprimer ${getPasskeyLabel(passkey)} ? Elle ne pourra plus servir à se connecter.`,
+			confirmLabel: "Supprimer la passkey",
 			destructive: true,
 			onConfirm: async () => {
 				try {
@@ -108,7 +108,7 @@ export function PasskeysCard(): React.JSX.Element {
 			<CardHeader>
 				<CardTitle>Passkeys</CardTitle>
 				<CardDescription>
-					Sign in securely with your device instead of a password.
+					Connectez-vous avec votre appareil, sans mot de passe.
 				</CardDescription>
 				<CardAction>
 					<Button
@@ -117,7 +117,7 @@ export function PasskeysCard(): React.JSX.Element {
 						type="button"
 					>
 						<PlusIcon data-icon="inline-start" />
-						Add passkey
+						Ajouter une passkey
 					</Button>
 				</CardAction>
 			</CardHeader>
@@ -157,10 +157,10 @@ export function PasskeysCard(): React.JSX.Element {
 							<EmptyMedia variant="icon">
 								<KeyRoundIcon />
 							</EmptyMedia>
-							<EmptyTitle>No passkeys yet</EmptyTitle>
+							<EmptyTitle>Aucune passkey pour l’instant</EmptyTitle>
 							<EmptyDescription>
-								Add one to sign in with Touch ID, Face ID, Windows Hello, or a
-								security key.
+								Ajoutez-en une pour vous connecter avec Touch ID, Face ID,
+								Windows Hello ou une clé de sécurité.
 							</EmptyDescription>
 						</EmptyHeader>
 					</Empty>

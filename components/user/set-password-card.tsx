@@ -47,17 +47,16 @@ export function SetPasswordCard(): React.JSX.Element {
 	return (
 		<Card id="set-password">
 			<CardHeader>
-				<CardTitle>Your Password</CardTitle>
+				<CardTitle>Mot de passe</CardTitle>
 				<CardDescription>
-					You have not set a password yet. To set one, you need to go through
-					the password reset flow. Click the button below to send an email to
-					reset your password and follow the instructions in the email
+					Aucun mot de passe n’est encore défini. Envoyez un e-mail de
+					réinitialisation, puis suivez les instructions.
 				</CardDescription>
 			</CardHeader>
 			<CardContent>
 				<div>
 					<Button loading={submitting} onClick={onSubmit} type="button">
-						Set password
+						Définir le mot de passe
 					</Button>
 				</div>
 			</CardContent>

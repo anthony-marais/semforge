@@ -30,7 +30,7 @@ const COPY: Localized<{
 		pilot: "Talk about your project",
 		how: "How it works",
 		channels:
-			"Sources · ontology · medallion · signed Ossie · dashboard, PDF, Power BI, assistant",
+			"Sources · ontology · mapping · medallion · signed Ossie · dashboard, PDF, Power BI, assistant",
 	},
 	fr: {
 		badge: "Plateforme data horizontale · partenaires de conception ouverts",
@@ -41,7 +41,7 @@ const COPY: Localized<{
 		pilot: "Parler de votre projet",
 		how: "Comment ça marche",
 		channels:
-			"Sources · ontologie · médaillon · Ossie signé · tableau de bord, PDF, Power BI, assistant",
+			"Sources · ontologie · mapping · médaillon · Ossie signé · tableau de bord, PDF, Power BI, assistant",
 	},
 };
 

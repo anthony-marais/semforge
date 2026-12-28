@@ -9,18 +9,18 @@ const dashboardRoute = getRouteApi("/dashboard");
 const buildSearchSchema = z.object({
 	tab: z.enum(["models", "dag", "sql", "gold"]).optional(),
 	node: z.string().optional(),
+	domain: z.string().optional(),
 });
 
 export const Route = createFileRoute("/dashboard/build")({
 	validateSearch: buildSearchSchema,
-	head: () => ({ meta: [{ title: "Build" }] }),
+	head: () => ({ meta: [{ title: "Atelier" }] }),
 	component: () => {
 		const { sidebarOpen, sidebarWidth } = dashboardRoute.useRouteContext();
 		const search = Route.useSearch();
 		return (
 			<DashboardShell
-				title="Build"
-				kicker="Draft models"
+				title="Atelier"
 				sidebarOpen={sidebarOpen}
 				sidebarWidth={sidebarWidth}
 			>

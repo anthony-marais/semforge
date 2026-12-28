@@ -1,6 +1,6 @@
 # Atelier dbt V2
 
-L’atelier est le poste de l’intégrateur sur le médaillon. La v1 montre DAG, SQL, tests, Gold, santé. La V2 vise le geste d’un poste dbt vivant, sur le modèle de wickd, reconstruit dans Semforge.
+L’atelier est le poste graphique de l’intégrateur sur le médaillon. Build montre l’arbre des modèles, le DAG live, l’inspecteur, la preview, les tests et l’historique. Le geste suit wickd ; le code reste Semforge. wickd n’est pas embarqué.
 
 ## À livrer
 
@@ -21,4 +21,6 @@ L’atelier est le poste de l’intégrateur sur le médaillon. La v1 montre DAG
 
 ## Hors atelier
 
-Binaire wickd. Terminal bash. Git client. `profiles.yml` libre. SQL libre du lecteur. Dashboards MetricFlow comme Gold. Assistant qui répond un montant depuis les lignes.
+Binaire wickd. Terminal bash. Client Git dans l’atelier. `profiles.yml` libre. SQL libre du lecteur. Dashboards MetricFlow comme Gold. Assistant qui répond un montant depuis les lignes.
+
+Le versioning Git des définitions est un chantier ultérieur, hors de cet atelier. Voir [versioning Git](versioning-git.md).

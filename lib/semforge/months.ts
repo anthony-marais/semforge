@@ -16,11 +16,17 @@ export function seriesMonths(): string[] {
 	return months;
 }
 
+export function periodLabel(period?: string | null): string {
+	if (!period || period === "all") return "lot entier";
+	if (period === "latest") return "dernier mois";
+	return period;
+}
+
 export function formatParisDate(value?: string | null): string {
 	if (!value) return "—";
 	const date = new Date(value);
 	if (Number.isNaN(date.getTime())) return value;
-	return new Intl.DateTimeFormat("en-GB", {
+	return new Intl.DateTimeFormat("fr-FR", {
 		timeZone: "Europe/Paris",
 		dateStyle: "medium",
 		timeStyle: "short",

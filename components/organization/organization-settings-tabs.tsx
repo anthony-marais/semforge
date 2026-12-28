@@ -44,15 +44,15 @@ export function OrganizationSettingsTabs({
 			onValueChange={(value) => setTab(value as TabValue)}
 		>
 			<UnderlinedTabsList className="mb-6 sm:-ml-4">
-				<UnderlinedTabsTrigger value="general">General</UnderlinedTabsTrigger>
-				<UnderlinedTabsTrigger value="members">Members</UnderlinedTabsTrigger>
+				<UnderlinedTabsTrigger value="general">Général</UnderlinedTabsTrigger>
+				<UnderlinedTabsTrigger value="members">Membres</UnderlinedTabsTrigger>
 				{billingConfig.enabled && (
 					<UnderlinedTabsTrigger value="subscription">
-						Subscription
+						Abonnement
 					</UnderlinedTabsTrigger>
 				)}
 				{billingConfig.enabled && (
-					<UnderlinedTabsTrigger value="credits">Credits</UnderlinedTabsTrigger>
+					<UnderlinedTabsTrigger value="credits">Crédits</UnderlinedTabsTrigger>
 				)}
 			</UnderlinedTabsList>
 			<UnderlinedTabsContent value="general">

@@ -76,11 +76,11 @@ export function OrganizationInviteMemberCard({
 		<Card>
 			<CardHeader className="flex flex-row justify-between">
 				<div className="flex flex-col space-y-1.5">
-					<CardTitle>Invite Member</CardTitle>
+					<CardTitle>Inviter un membre</CardTitle>
 					<CardDescription>
 						{canManage
-							? "Send an invite to a team mate by email and assign them a role."
-							: "Only organization owners and admins can invite members."}
+							? "Envoyez une invitation par e-mail et attribuez un rôle."
+							: "Seuls le propriétaire et les admins peuvent inviter des membres."}
 					</CardDescription>
 				</div>
 			</CardHeader>
@@ -95,7 +95,7 @@ export function OrganizationInviteMemberCard({
 									render={({ field }) => (
 										<FormItem asChild>
 											<Field>
-												<FormLabel>Email address</FormLabel>
+												<FormLabel>Adresse e-mail</FormLabel>
 												<FormControl>
 													<Input
 														type="email"
@@ -117,7 +117,7 @@ export function OrganizationInviteMemberCard({
 									render={({ field }) => (
 										<FormItem asChild>
 											<Field>
-												<FormLabel>Role</FormLabel>
+												<FormLabel>Rôle</FormLabel>
 												<FormControl>
 													<OrganizationRoleSelect
 														value={field.value ?? "reader"}
@@ -138,7 +138,7 @@ export function OrganizationInviteMemberCard({
 								loading={methods.formState.isSubmitting}
 								disabled={!canManage}
 							>
-								Send Invite
+								Envoyer l’invitation
 							</Button>
 						</div>
 					</form>

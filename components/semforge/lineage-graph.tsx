@@ -40,7 +40,7 @@ export function LineageGraph({
 	if (nodes.length === 0) {
 		return (
 			<p className="text-sm text-muted-foreground">
-				Build a draft to see the graph.
+				Construisez un brouillon pour voir le graphe.
 			</p>
 		);
 	}

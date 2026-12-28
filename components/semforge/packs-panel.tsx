@@ -24,7 +24,7 @@ type PackSummary = {
 	id: string;
 	version: string;
 	title?: { en?: string; fr?: string };
-	description?: { en?: string };
+	description?: { en?: string; fr?: string };
 	metrics?: string[];
 	reports?: string[];
 };
@@ -131,7 +131,7 @@ function PackCatalogCard({
 				<CardTitle className="flex items-center gap-2">
 					<PackMark id={item.id} />
 					<span>
-						{item.title?.en ?? item.id}
+						{item.title?.fr ?? item.title?.en ?? item.id}
 						<span className="ml-2 font-normal text-muted-foreground">
 							{item.version}
 						</span>
@@ -139,14 +139,16 @@ function PackCatalogCard({
 				</CardTitle>
 			</CardHeader>
 			<CardContent className="space-y-3 text-sm">
-				<p className="text-muted-foreground">{item.description?.en}</p>
+				<p className="text-muted-foreground">
+					{item.description?.fr ?? item.description?.en}
+				</p>
 				<div className="flex flex-wrap gap-1.5">
 					{isSigned ? (
-						<Badge>Signed {item.version}</Badge>
+						<Badge>Signé {item.version}</Badge>
 					) : (
-						<Badge variant="outline">Available {item.version}</Badge>
+						<Badge variant="outline">Disponible {item.version}</Badge>
 					)}
-					{isProposed ? <Badge>Proposed</Badge> : null}
+					{isProposed ? <Badge>Proposé</Badge> : null}
 					{(item.metrics ?? []).map((metric) => (
 						<Badge key={metric} variant="outline">
 							<GaugeIcon />
@@ -156,17 +158,17 @@ function PackCatalogCard({
 				</div>
 				<p className="text-xs text-muted-foreground">
 					{(item.reports ?? []).length === 1
-						? "1 report"
-						: `${(item.reports ?? []).length} reports`}{" "}
-					· no figures on this pack
+						? "1 rapport"
+						: `${(item.reports ?? []).length} rapports`}{" "}
+					· aucun chiffre sur ce pack
 				</p>
 				<div className="flex flex-wrap gap-2">
 					<Button variant={isOpen ? "default" : "outline"} onClick={onOpen}>
-						Open pack
+						Ouvrir le pack
 					</Button>
 					{canIntegrate ? (
 						<Button disabled={installPending} onClick={onInstall}>
-							Install
+							Installer
 						</Button>
 					) : null}
 				</div>
@@ -227,8 +229,8 @@ export function PacksPanel({
 	const propose = trpc.semforge.proposePack.useMutation();
 	const saveDraft = trpc.semforge.savePackDraft.useMutation({
 		onSuccess: () => {
-			toast.success("Proposal saved as tenant draft.");
-			router.push("/dashboard/build?tab=sql");
+			toast.success("Proposition enregistrée comme brouillon tenant.");
+			router.push(`/dashboard/build?tab=sql&domain=${packId}`);
 		},
 		onError: (error) => toast.error(error.message),
 	});
@@ -275,12 +277,14 @@ export function PacksPanel({
 					packVersion: version,
 				});
 				await utils.semforge.definition.invalidate();
-				toast.success(`Draft opened on ${id} ${version}. Live stays signed.`);
+				toast.success(
+					`Brouillon ouvert sur ${id} ${version}. Le live reste signé.`,
+				);
 			} else {
-				toast.success(`${id} ${version} installed. Bind the streams next.`);
+				toast.success(`${id} ${version} installé. Liez ensuite les streams.`);
 			}
 			if (onUsePack) onUsePack();
-			else router.push("/dashboard/setup?step=bind");
+			else router.push(`/dashboard/setup?step=bind&domain=${id}`);
 		} catch (error) {
 			toast.error(
 				error instanceof Error ? error.message : "Could not install pack",
@@ -330,13 +334,13 @@ export function PacksPanel({
 						</CardTitle>
 					</CardHeader>
 					<CardContent className="space-y-4 text-sm">
-						<p>Released pack. Figures never appear here.</p>
+						<p>Pack publié. Les chiffres n’apparaissent jamais ici.</p>
 						{context.data?.canIntegrate ? (
 							<Button
 								disabled={activate.isPending || saveDefinition.isPending}
 								onClick={() => void installPack(detail.id, detail.version)}
 							>
-								Install
+								Installer
 							</Button>
 						) : null}
 						<PackFlow
@@ -472,28 +476,28 @@ export function PacksPanel({
 			{context.data?.canIntegrate ? (
 				<Card>
 					<CardHeader>
-						<CardTitle>Propose a pack</CardTitle>
+						<CardTitle>Proposer un pack</CardTitle>
 					</CardHeader>
 					<CardContent className="space-y-3">
 						<Textarea
 							value={description}
 							onChange={(event) => setDescription(event.target.value)}
-							placeholder="Describe the domain in natural language. The proposal never includes a metric amount."
+							placeholder="Décrivez le domaine en langage naturel. La proposition n’inclut jamais un montant de métrique."
 						/>
 						<Button
 							disabled={!description}
 							onClick={() => propose.mutate({ description })}
 						>
-							Propose
+							Proposer
 						</Button>
 						{proposal ? (
 							<div className="space-y-2 text-sm">
 								<p>
-									{proposal.pack_id} {proposal.version} · confidence{" "}
+									{proposal.pack_id} {proposal.version} · confiance{" "}
 									{proposal.confidence}
 								</p>
 								<p className="text-muted-foreground">{proposal.note}</p>
-								<p>Reasons: {proposal.reasons.join(", ")}</p>
+								<p>Motifs : {proposal.reasons.join(", ")}</p>
 								<Button
 									disabled={
 										saveDraft.isPending ||
@@ -508,7 +512,7 @@ export function PacksPanel({
 										})
 									}
 								>
-									Apply as tenant draft
+									Appliquer comme brouillon tenant
 								</Button>
 							</div>
 						) : null}

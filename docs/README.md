@@ -2,11 +2,11 @@
 
 This documentation is the source of truth for the rebuild. `doc_rework/` remains the original snapshot. `graphisme/` remains the source of the visual assets.
 
-The numbered pages below describe the running product. The V2 target, written on 27 December 2026, lives in [v2/](v2/README.md). Pages touched by V2 follow the code: several connectors, several packs, signed Ossie, ontology proposal, documentary RAG.
+The numbered pages below describe the running product. The V2 target, written on 27 December 2026, lives in [v2/](v2/README.md). Pages touched by V2 follow the code: several connectors, domain ontology after sources, mapping, several packs, signed Ossie, documentary RAG.
 
 ## Promise
 
-Semforge is an end-to-end data platform. An organization connects sources, an ontology proposes domains, dbt builds a medallion, and signed Apache Ossie models feed dashboards, PDF, Power BI, and the assistant. `saas_revenue` remains the proof pack: a European SaaS publisher can connect Postgres, Stripe, HubSpot, CSV, MySQL, or documents. The sponsor signs. Each read cites the signed version, freshness, and quality. The live recipe stays signed on `saas_revenue` 1.0.0. 1.1.0 opens as a draft; movements and NRR after signature. `ops_health` proves a second domain.
+Semforge is an end-to-end data platform. An organization connects sources, then reads the domain ontology and maps concepts to streams. dbt builds a medallion, and signed Apache Ossie models feed dashboards, PDF, Power BI, and the assistant. `saas_revenue` remains the proof pack: a European SaaS publisher can connect Postgres, Stripe, HubSpot, CSV, MySQL, or documents. The sponsor signs. Each read cites the signed version, freshness, and quality. The live recipe stays signed on `saas_revenue` 1.0.0. 1.1.0 opens as a draft; movements and NRR after signature. `ops_health` proves a second domain.
 
 ## Actual stack
 

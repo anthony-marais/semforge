@@ -165,6 +165,34 @@ def test_reader_cannot_read_ontology_draft():
     assert denied.status_code == 403
     allowed = _call("GET", "/v1/ontology", admin)
     assert allowed.status_code == 200
+    body = allowed.json()
+    assert body["published"] is False
+    assert isinstance(body.get("domain_candidates", []), list)
+    denied_knowledge = _call("GET", "/v1/ontology/knowledge", reader)
+    assert denied_knowledge.status_code == 403
+    allowed_knowledge = _call("GET", "/v1/ontology/knowledge", admin)
+    assert allowed_knowledge.status_code == 200
+    assert allowed_knowledge.json()["published"] is False
+    denied_blast = _call(
+        "GET",
+        "/v1/ontology/blast-radius?domain=saas_revenue&from_version=1.0.0&to_version=1.1.0",
+        reader,
+    )
+    assert denied_blast.status_code == 403
+    allowed_blast = _call(
+        "GET",
+        "/v1/ontology/blast-radius?domain=saas_revenue&from_version=1.0.0&to_version=1.1.0",
+        admin,
+    )
+    assert allowed_blast.status_code == 200
+    assert allowed_blast.json()["published"] is False
+    denied_retain = _call(
+        "POST",
+        "/v1/ontology/domains/retain",
+        reader,
+        json={"candidate_id": "discovered_tmp_import_deals"},
+    )
+    assert denied_retain.status_code == 403
 
 
 def test_impersonation_cannot_sign():

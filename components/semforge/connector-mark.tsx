@@ -32,7 +32,7 @@ function Glyph({ children, label }: { children: ReactNode; label: string }) {
 const MARKS: Record<string, Mark> = {
 	postgres: {
 		title: "PostgreSQL",
-		detail: "Application tables, read-only extract",
+		detail: "Tables applicatives, lecture seule",
 		family: "database",
 		glyph: (
 			<Glyph label="PostgreSQL">
@@ -45,7 +45,7 @@ const MARKS: Record<string, Mark> = {
 	},
 	mysql: {
 		title: "MySQL",
-		detail: "Application tables, read-only extract",
+		detail: "Tables applicatives, lecture seule",
 		family: "database",
 		glyph: (
 			<Glyph label="MySQL">
@@ -57,7 +57,7 @@ const MARKS: Record<string, Mark> = {
 	},
 	sqlserver: {
 		title: "SQL Server",
-		detail: "Application tables, read-only extract",
+		detail: "Tables applicatives, lecture seule",
 		family: "database",
 		glyph: (
 			<Glyph label="SQL Server">
@@ -68,7 +68,7 @@ const MARKS: Record<string, Mark> = {
 	},
 	stripe: {
 		title: "Stripe",
-		detail: "Billing objects",
+		detail: "Objets de facturation",
 		family: "saas",
 		glyph: (
 			<Glyph label="Stripe">
@@ -80,7 +80,7 @@ const MARKS: Record<string, Mark> = {
 	},
 	hubspot: {
 		title: "HubSpot",
-		detail: "CRM companies for identity matches",
+		detail: "Sociétés CRM pour les rapprochements d’identité",
 		family: "saas",
 		glyph: (
 			<Glyph label="HubSpot">
@@ -94,7 +94,7 @@ const MARKS: Record<string, Mark> = {
 	},
 	csv: {
 		title: "CSV",
-		detail: "Signed upload, one file is one stream",
+		detail: "Un fichier CSV devient un stream",
 		family: "file",
 		glyph: (
 			<Glyph label="CSV">
@@ -106,7 +106,7 @@ const MARKS: Record<string, Mark> = {
 	},
 	excel: {
 		title: "Excel",
-		detail: "Workbook sheets become streams",
+		detail: "Chaque feuille du classeur devient un stream",
 		family: "file",
 		glyph: (
 			<Glyph label="Excel">
@@ -117,7 +117,7 @@ const MARKS: Record<string, Mark> = {
 	},
 	s3: {
 		title: "S3",
-		detail: "CSV, Excel, or Parquet objects in a bucket",
+		detail: "Objets CSV, Excel ou Parquet dans un bucket",
 		family: "file",
 		glyph: (
 			<Glyph label="S3">
@@ -128,7 +128,7 @@ const MARKS: Record<string, Mark> = {
 	},
 	parquet: {
 		title: "Parquet",
-		detail: "Tabular file extract",
+		detail: "Fichier tabulaire",
 		family: "warehouse",
 		glyph: (
 			<Glyph label="Parquet">
@@ -138,7 +138,7 @@ const MARKS: Record<string, Mark> = {
 	},
 	documents: {
 		title: "Documents",
-		detail: "PDF, pages, and tickets for cited RAG",
+		detail: "PDF, pages et tickets pour le RAG cité",
 		family: "document",
 		glyph: (
 			<Glyph label="Documents">
@@ -150,7 +150,7 @@ const MARKS: Record<string, Mark> = {
 	},
 	jdbc: {
 		title: "JDBC",
-		detail: "postgresql, mysql, or sqlserver URL",
+		detail: "URL postgresql, mysql ou sqlserver",
 		family: "generic",
 		glyph: (
 			<Glyph label="JDBC">
@@ -162,7 +162,7 @@ const MARKS: Record<string, Mark> = {
 	},
 	rest: {
 		title: "REST",
-		detail: "Declared streams or OpenAPI GET paths",
+		detail: "Streams déclarés ou chemins GET OpenAPI",
 		family: "generic",
 		glyph: (
 			<Glyph label="REST">
@@ -194,19 +194,19 @@ const PACK_MARKS: Record<string, { title: string; glyph: ReactNode }> = {
 };
 
 export const FAMILY_LABELS: Record<string, string> = {
-	database: "Databases",
-	warehouse: "Warehouses",
+	database: "Bases",
+	warehouse: "Entrepôts",
 	saas: "SaaS",
-	file: "Files",
+	file: "Fichiers",
 	document: "Documents",
-	generic: "Generic",
+	generic: "Générique",
 };
 
 export function connectorMark(id: string) {
 	return (
 		MARKS[id] ?? {
 			title: id,
-			detail: "Registered connector",
+			detail: "Connecteur enregistré",
 			family: "generic",
 			glyph: (
 				<Glyph label={id}>

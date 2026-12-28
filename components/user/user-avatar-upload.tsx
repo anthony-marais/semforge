@@ -155,14 +155,14 @@ export function UserAvatarUpload({
 								onClick={handleRemove}
 								disabled={uploading || deleting}
 							>
-								Remove
+								Retirer
 							</Button>
 						</div>
 					) : (
 						<>
-							<span className="text-sm">Upload a Profile Picture</span>
+							<span className="text-sm">Téléverser une photo de profil</span>
 							<span className="text-xs">
-								Choose a photo to upload as your profile picture.
+								Choisissez une photo à afficher sur votre profil.
 							</span>
 						</>
 					)}

@@ -15,6 +15,7 @@ import {
 } from "@/components/ui/collapsible";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useActiveDomain } from "@/hooks/use-active-domain";
+import { metricTitle } from "@/lib/semforge/metric-title";
 import {
 	formatParisDate,
 	SERIES_TO,
@@ -42,12 +43,18 @@ const MONTHS = seriesMonths();
 const VISUAL_LABELS: Record<string, string> = {
 	mrr: "MRR",
 	arr: "ARR",
-	paying_accounts: "Paying accounts",
-	event_count: "Event count",
+	paying_accounts: "Comptes payants",
+	event_count: "Nombre d’événements",
 };
 
 function visualLabel(id: string): string {
-	return VISUAL_LABELS[id] ?? id;
+	return VISUAL_LABELS[id] ?? metricTitle(id);
+}
+
+function explainStep(step: string): string {
+	if (step.startsWith("read ")) return `lire ${step.slice(5)}`;
+	if (step === "cite signed version") return "citer la version signée";
+	return step;
 }
 
 function ReportSection({
@@ -67,7 +74,7 @@ function ReportSection({
 					<CollapsibleTrigger className="flex w-full items-center justify-between text-left">
 						<CardTitle>{title}</CardTitle>
 						<span className="text-xs text-muted-foreground">
-							{open ? "Hide" : "Show"}
+							{open ? "Masquer" : "Afficher"}
 						</span>
 					</CollapsibleTrigger>
 				</CardHeader>
@@ -123,14 +130,14 @@ export function ReportsPanel({
 	});
 	const createThreshold = trpc.semforge.createThreshold.useMutation({
 		onSuccess: () => {
-			toast.success("Threshold saved.");
+			toast.success("Seuil enregistré.");
 			void thresholds.refetch();
 		},
 		onError: (error) => toast.error(error.message),
 	});
 	const subscribeReport = trpc.semforge.subscribeReport.useMutation({
 		onSuccess: () => {
-			toast.success("Report subscription saved.");
+			toast.success("Abonnement au rapport enregistré.");
 			void subscriptions.refetch();
 		},
 		onError: (error) => toast.error(error.message),
@@ -246,12 +253,18 @@ export function ReportsPanel({
 			link.download = `${domain}.pbip.zip`;
 			link.click();
 			URL.revokeObjectURL(url);
-			toast.success("PBIP archive downloaded.");
+			toast.success("Archive PBIP téléchargée.");
 		},
 		onError: (error) => toast.error(error.message),
 	});
 	const data = report.data as Report | undefined;
 	const citation = data?.visuals[0]?.result.citation;
+	const isTimeless = Boolean(
+		data?.visuals.length &&
+		data.visuals.every((visual) =>
+			visual.result.rows.every((row) => !row.period || row.period === "all"),
+		),
+	);
 	const explainData = explain.data as
 		| {
 				plan?: string[];
@@ -299,7 +312,7 @@ export function ReportsPanel({
 			`/api/reports/pdf?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`,
 		);
 		if (!response.ok) {
-			toast.error("PDF export failed.");
+			toast.error("L’export PDF a échoué.");
 			return;
 		}
 		const blob = await response.blob();
@@ -319,68 +332,6 @@ export function ReportsPanel({
 			<div className="hidden print:block">
 				<Logo />
 			</div>
-			{printMode ? null : (
-				<div className="flex flex-wrap items-end gap-3 print:hidden">
-					<label className="space-y-1 text-sm" htmlFor="report-from">
-						<span>From</span>
-						<select
-							id="report-from"
-							className="block rounded-md border border-border bg-background px-2 py-1"
-							value={from}
-							onChange={(e) => setFrom(e.target.value)}
-						>
-							{MONTHS.map((month) => (
-								<option key={month} value={month}>
-									{month}
-								</option>
-							))}
-						</select>
-					</label>
-					<label className="space-y-1 text-sm" htmlFor="report-to">
-						<span>To</span>
-						<select
-							id="report-to"
-							className="block rounded-md border border-border bg-background px-2 py-1"
-							value={to}
-							onChange={(e) => setTo(e.target.value)}
-						>
-							{MONTHS.map((month) => (
-								<option key={month} value={month}>
-									{month}
-								</option>
-							))}
-						</select>
-					</label>
-					{isRevenueDomain ? (
-						<label className="space-y-1 text-sm" htmlFor="report-plan">
-							<span>Plan</span>
-							<select
-								id="report-plan"
-								className="block rounded-md border border-border bg-background px-2 py-1"
-								value={plan}
-								onChange={(e) => setPlan(e.target.value)}
-							>
-								<option value="">All plans</option>
-								{planOptions.map((item) => (
-									<option key={item} value={item}>
-										{item}
-									</option>
-								))}
-							</select>
-						</label>
-					) : null}
-					<Button onClick={() => void downloadPdf()}>Download PDF</Button>
-					{context.data?.canIntegrate ? (
-						<Button
-							variant="outline"
-							onClick={() => exportPbip.mutate({ domain })}
-							disabled={exportPbip.isPending}
-						>
-							Export Power BI
-						</Button>
-					) : null}
-				</div>
-			)}
 			{report.isPending ? (
 				<div className="grid gap-4 sm:grid-cols-1 md:grid-cols-3">
 					<Skeleton className="h-32" />
@@ -390,12 +341,12 @@ export function ReportsPanel({
 			) : report.isError ? (
 				<Card>
 					<CardContent className="space-y-2 pt-6 text-sm">
-						<p>The signed report could not be loaded.</p>
+						<p>Le rapport signé n’a pas pu être chargé.</p>
 						<p className="text-muted-foreground">
-							Check that a signed batch is live, then retry this month.
+							Vérifiez qu’un lot signé est live, puis réessayez ce mois.
 						</p>
-						<Link href="/dashboard" className="underline">
-							Open Revenue
+						<Link href={`/dashboard?domain=${domain}`} className="underline">
+							Ouvrir l’accueil
 						</Link>
 					</CardContent>
 				</Card>
@@ -412,7 +363,9 @@ export function ReportsPanel({
 										key={`${visual.id}-${row.period ?? "p"}-${row.plan ?? "all"}`}
 									>
 										<p className="text-xs text-muted-foreground">
-											{row.period ?? `${from} → ${to}`}
+											{row.period === "all" || !row.period
+												? "lot entier"
+												: (row.period ?? `${from} → ${to}`)}
 											{row.plan ? ` · ${row.plan}` : ""}
 										</p>
 										<MetricFigure
@@ -427,10 +380,81 @@ export function ReportsPanel({
 					))}
 				</div>
 			)}
+			{printMode ? null : (
+				<div className="flex flex-wrap items-end gap-3 print:hidden">
+					{isTimeless ? (
+						<p className="text-sm text-muted-foreground">
+							Ces métriques n’ont pas de mois. Le rapport lit le lot signé
+							entier.
+						</p>
+					) : (
+						<>
+							<label className="space-y-1 text-sm" htmlFor="report-from">
+								<span>De</span>
+								<select
+									id="report-from"
+									className="block rounded-md border border-border bg-background px-2 py-1"
+									value={from}
+									onChange={(e) => setFrom(e.target.value)}
+								>
+									{MONTHS.map((month) => (
+										<option key={month} value={month}>
+											{month}
+										</option>
+									))}
+								</select>
+							</label>
+							<label className="space-y-1 text-sm" htmlFor="report-to">
+								<span>À</span>
+								<select
+									id="report-to"
+									className="block rounded-md border border-border bg-background px-2 py-1"
+									value={to}
+									onChange={(e) => setTo(e.target.value)}
+								>
+									{MONTHS.map((month) => (
+										<option key={month} value={month}>
+											{month}
+										</option>
+									))}
+								</select>
+							</label>
+						</>
+					)}
+					{isRevenueDomain ? (
+						<label className="space-y-1 text-sm" htmlFor="report-plan">
+							<span>Plan</span>
+							<select
+								id="report-plan"
+								className="block rounded-md border border-border bg-background px-2 py-1"
+								value={plan}
+								onChange={(e) => setPlan(e.target.value)}
+							>
+								<option value="">Tous les plans</option>
+								{planOptions.map((item) => (
+									<option key={item} value={item}>
+										{item}
+									</option>
+								))}
+							</select>
+						</label>
+					) : null}
+					<Button onClick={() => void downloadPdf()}>Télécharger le PDF</Button>
+					{context.data?.canIntegrate ? (
+						<Button
+							variant="outline"
+							onClick={() => exportPbip.mutate({ domain })}
+							disabled={exportPbip.isPending}
+						>
+							Exporter Power BI
+						</Button>
+					) : null}
+				</div>
+			)}
 			{hasMovements && movementNew.data ? (
 				<Card>
 					<CardHeader>
-						<CardTitle>Board movements</CardTitle>
+						<CardTitle>Mouvements</CardTitle>
 					</CardHeader>
 					<CardContent className="grid gap-4 md:grid-cols-3">
 						{(
@@ -477,15 +501,15 @@ export function ReportsPanel({
 				</>
 			) : (
 				<>
-					<ReportSection title="Explain" defaultOpen>
+					<ReportSection title="Expliquer" defaultOpen>
 						{isRevenueDomain ? (
 							<p>
-								{counted ?? "—"} paying accounts counted
-								{inactive != null ? `, ${inactive} inactive` : ""}.
+								{counted ?? "—"} comptes payants comptés
+								{inactive != null ? `, ${inactive} inactifs` : ""}.
 							</p>
 						) : null}
 						<p className="text-muted-foreground">
-							Plan: {explainData?.plan?.join(" → ") ?? "—"}
+							Plan : {explainData?.plan?.map(explainStep).join(" → ") ?? "—"}
 						</p>
 						{(explainData?.controls?.status ?? []).map((row) => (
 							<p key={row.status_reason} className="text-muted-foreground">
@@ -495,7 +519,7 @@ export function ReportsPanel({
 					</ReportSection>
 					{isRevenueDomain ? (
 						<>
-							<ReportSection title="Reconcile">
+							<ReportSection title="Rapprocher">
 								{reconcileData?.signed_total ? (
 									<MetricFigure
 										value={reconcileData.signed_total}
@@ -503,10 +527,10 @@ export function ReportsPanel({
 										unit="EUR"
 									/>
 								) : (
-									<p>Signed —</p>
+									<p>Signé —</p>
 								)}
 								<p>
-									Delta{" "}
+									Écart{" "}
 									{reconcileData?.delta ? (
 										<MetricFigure
 											className="[&_.metric-figure]:text-base"
@@ -520,10 +544,13 @@ export function ReportsPanel({
 									)}
 								</p>
 							</ReportSection>
-							<ReportSection title="Why this differs from Stripe" defaultOpen>
+							<ReportSection
+								title="Pourquoi ce chiffre diffère de Stripe"
+								defaultOpen
+							>
 								{stripeGapData?.app_total ? (
 									<>
-										<p>Signed app MRR</p>
+										<p>MRR applicatif signé</p>
 										<MetricFigure
 											value={stripeGapData.app_total}
 											citation={citation?.version ?? ""}
@@ -535,7 +562,7 @@ export function ReportsPanel({
 											citation={citation?.version ?? ""}
 											unit="EUR"
 										/>
-										<p>Gap</p>
+										<p>Écart</p>
 										<MetricFigure
 											value={stripeGapData.gap ?? "0"}
 											citation={citation?.version ?? ""}
@@ -558,18 +585,19 @@ export function ReportsPanel({
 										{stripeNeedsLoad ? (
 											<div className="space-y-2">
 												<p className="text-muted-foreground">
-													Stripe streams are not loaded yet.
+													Les streams Stripe ne sont pas encore chargés.
 												</p>
 												{context.data?.canIntegrate ? (
 													<Link
-														href="/dashboard/setup?step=sources"
+														href={`/dashboard/setup?step=sources&domain=${domain}`}
 														className="inline-flex h-8 items-center rounded-lg bg-primary px-2.5 text-sm text-primary-foreground"
 													>
-														Load Stripe streams
+														Charger les streams Stripe
 													</Link>
 												) : (
 													<p className="text-muted-foreground">
-														Ask an integrator to load Stripe streams.
+														Demandez à un intégrateur de charger les streams
+														Stripe.
 													</p>
 												)}
 											</div>
@@ -579,15 +607,15 @@ export function ReportsPanel({
 									<div className="space-y-2">
 										<p className="text-muted-foreground">
 											{hasStripeConnection
-												? "Stripe streams are not loaded yet."
-												: "Connect Stripe and load subscription_month to explain the gap."}
+												? "Les streams Stripe ne sont pas encore chargés."
+												: "Connectez Stripe et chargez subscription_month pour expliquer l’écart."}
 										</p>
 										{hasStripeConnection && context.data?.canIntegrate ? (
 											<Link
-												href="/dashboard/setup?step=sources"
+												href={`/dashboard/setup?step=sources&domain=${domain}`}
 												className="inline-flex h-8 items-center rounded-lg bg-primary px-2.5 text-sm text-primary-foreground"
 											>
-												Load Stripe streams
+												Charger les streams Stripe
 											</Link>
 										) : null}
 									</div>
@@ -598,21 +626,21 @@ export function ReportsPanel({
 				</>
 			)}
 			<p className="text-xs text-muted-foreground">
-				Citation {citation?.version ?? "—"} · as of{" "}
-				{formatParisDate(citation?.data_as_of)} · quality{" "}
+				Citation {citation?.version ?? "—"} · au{" "}
+				{formatParisDate(citation?.data_as_of)} · qualité{" "}
 				{citation?.quality ?? "—"}
 			</p>
 			{printMode ? null : (
 				<>
 					{context.data?.canSign ? (
 						<div className="print:hidden">
-							<ReportSection title="Thresholds">
+							<ReportSection title="Seuils">
 								<div className="flex flex-wrap items-end gap-2">
 									<label
 										className="space-y-1 text-sm"
 										htmlFor="threshold-value"
 									>
-										<span>MRR threshold for {from}</span>
+										<span>Seuil MRR pour {from}</span>
 										<input
 											id="threshold-value"
 											className="block rounded-md border border-border bg-background px-2 py-1"
@@ -631,7 +659,7 @@ export function ReportsPanel({
 										}
 										disabled={createThreshold.isPending}
 									>
-										Save threshold
+										Enregistrer le seuil
 									</Button>
 								</div>
 								{(thresholds.data ?? []).map((rule) => (
@@ -644,7 +672,7 @@ export function ReportsPanel({
 						</div>
 					) : null}
 					<div className="print:hidden">
-						<ReportSection title="Report subscription">
+						<ReportSection title="Abonnement au rapport">
 							<div className="flex flex-wrap items-end gap-2">
 								<label className="space-y-1 text-sm" htmlFor="subscribe-email">
 									<span>Email</span>
@@ -661,7 +689,7 @@ export function ReportsPanel({
 									}
 									disabled={subscribeReport.isPending}
 								>
-									Subscribe
+									S’abonner
 								</Button>
 							</div>
 							{(subscriptions.data ?? []).map((item) => (

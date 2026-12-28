@@ -86,19 +86,19 @@ export function DeleteAccountCard(): React.JSX.Element {
 	return (
 		<Card className="border border-destructive">
 			<CardHeader>
-				<CardTitle>Danger Zone</CardTitle>
+				<CardTitle>Zone sensible</CardTitle>
 				<CardDescription>
-					This section contains actions that are irreversible.
+					Cette section contient des actions irréversibles.
 				</CardDescription>
 			</CardHeader>
 			<CardContent>
 				<div className="flex flex-col space-y-4">
 					<div className="flex flex-col space-y-1">
-						<span className="text-sm font-medium">Delete your Account</span>
+						<span className="text-sm font-medium">Supprimer votre compte</span>
 						<p className="text-sm text-muted-foreground">
-							This permanently deletes your account. Organizations you solely
-							own must be transferred or deleted first. This action cannot be
-							undone.
+							Cette action supprime définitivement votre compte. Les
+							organisations dont vous êtes le seul propriétaire doivent d’abord
+							être transférées ou supprimées.
 						</p>
 					</div>
 					<div>
@@ -107,7 +107,7 @@ export function DeleteAccountCard(): React.JSX.Element {
 							variant="destructive"
 							onClick={() => confirmDelete()}
 						>
-							Delete your Account
+							Supprimer votre compte
 						</Button>
 					</div>
 				</div>

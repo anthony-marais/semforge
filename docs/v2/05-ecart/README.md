@@ -7,9 +7,11 @@ Couverture du dépôt après les tranches T1–T9 et la suite T10–T13. 27 déc
 | Auth, org, tenant, deux plans     | Présent                                                                                     | Réutilisable                                         |
 | Contrat connecteur à 4 opérations | Présent                                                                                     | Catalogue ouvert par familles                        |
 | Maximum de sources                | postgres, mysql, sqlserver, stripe, hubspot, csv, excel, parquet, s3, documents, jdbc, rest | BigQuery, Snowflake, Salesforce, Oracle plus tard    |
-| Ontologie inter-sources           | Étape Setup avec graphe, claims, packs candidats, brouillon Ossie                           | Pas d’activation automatique                         |
+| Ontologie de domaine              | Modèle tenant compilé à la rétention, glossaire, Setup · Ontology juste après Sources       | Édition libre hors brouillon retenu                  |
+| Domain Discovery                  | Domaines candidats depuis le catalogue source, rétention humaine                            | Règles métier MRR/NRR sans relecture                 |
+| Mapping inter-sources             | Même écran Ontology : claims, packs candidats, brouillon Ossie                              | Pas d’activation automatique                         |
 | Proposition de packs              | `saas_revenue` et `ops_health`                                                              | Second pack métier réel en production client         |
-| Activation d’un domaine           | Multi-packs                                                                                 | Lectures et rapports suivent le domaine signé        |
+| Activation d’un domaine           | Rétention d’un candidat, modèle tenant hashé                                                | Lectures et rapports suivent le domaine signé        |
 | Médaillon dbt                     | Bronze, Silver, Gold ; dbt seul calculateur                                                 | —                                                    |
 | Ossie Gold                        | Fichiers pack, `query_metric`, hash, PBIP                                                   | —                                                    |
 | Signature                         | Refresh et planning ne publient pas le live sans signature                                  | —                                                    |
@@ -18,11 +20,12 @@ Couverture du dépôt après les tranches T1–T9 et la suite T10–T13. 27 déc
 | RAG                               | Documents, extraits cités, hors montants                                                    | —                                                    |
 | Reporting BI                      | PDF, PBIP compilé depuis Ossie, rôle `g_<tenant>_bi` live                                   | Power BI Desktop hors Linux                          |
 | Moteur de lecture Gold            | Postgres ; spike SereneDB rejoue l’oracle                                                   | Produit SereneDB après ADR                           |
+| Versioning Git des définitions    | Absent. Versions internes : brouillon, hash, signature, rollback d’un cran                  | Chantier 17, ADR V2-12. Construction ultérieure      |
 
 ## Invariants tenus
 
-Deux plans, tenant, Bronze, pack, signature, `query_metric`, citation, rôles, oracle `saas_revenue`. L’ontologie propose. L’humain active. La signature publie. `saas_revenue` reste le pack de preuve.
+Deux plans, tenant, Bronze, modèle tenant, signature, `query_metric`, citation, rôles, oracle `saas_revenue`. L’ontologie propose. L’humain retient. La signature publie. `saas_revenue` reste le pack de preuve.
 
 ## Hors suite immédiate
 
-Migration Gold hors Postgres. Cluster SereneDB. Intégration binaire d’un projet de veille. Facturation Semforge. SQL libre lecteur.
+Migration Gold hors Postgres. Cluster SereneDB. Intégration binaire d’un projet de veille. Facturation Semforge. SQL libre lecteur. Versioning Git des définitions : décidé, construction ultérieure.

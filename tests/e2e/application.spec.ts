@@ -134,10 +134,10 @@ test("owner can navigate account and organization surfaces", async ({
 			.filter({ hasText: "E2E Organization" }),
 	).toBeVisible();
 	await page.goto("/dashboard/organization/settings?tab=general");
-	await expect(page.getByText("Danger Zone", { exact: true })).toBeVisible();
+	await expect(page.getByText("Zone sensible", { exact: true })).toBeVisible();
 	await page.goto("/dashboard/organization/settings?tab=members");
 	await expect(
-		page.getByRole("heading", { name: "Organization Settings" }),
+		page.getByRole("heading", { name: "Organisation" }),
 	).toBeVisible();
 	const roleSelect = page.getByRole("combobox", { name: "Role" });
 	await roleSelect.click();
@@ -167,9 +167,7 @@ test("owner can navigate account and organization surfaces", async ({
 		await expect(page).not.toHaveURL(/auth\/sign-in/);
 	}
 	await page.goto("/dashboard/settings");
-	await expect(
-		page.getByRole("heading", { name: "Account Settings" }),
-	).toBeVisible();
+	await expect(page.getByRole("heading", { name: "Compte" })).toBeVisible();
 
 	const sidebarWrapper = page.locator('[data-slot="sidebar-wrapper"]');
 	const sidebarRail = page.locator('[data-slot="sidebar-rail"]');
@@ -411,7 +409,9 @@ test("non-owners see but cannot delete an organization", async ({
 		expect(setActiveResponse.ok()).toBe(true);
 
 		await page.goto("/dashboard/organization/settings?tab=general");
-		await expect(page.getByText("Danger Zone", { exact: true })).toBeVisible();
+		await expect(
+			page.getByText("Zone sensible", { exact: true }),
+		).toBeVisible();
 		await expect(
 			page.getByRole("button", { name: "Delete Organization" }),
 		).toBeDisabled();

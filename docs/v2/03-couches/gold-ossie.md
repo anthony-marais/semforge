@@ -12,6 +12,8 @@ Datasets, champs, métriques, dimensions, relations, `ai_context` (instructions,
 
 `content_hash` de la définition : pack, liaisons, paramètres, métadonnées Ossie. Diff sémantique avant signature. Blast radius : métriques, vues, rapports touchés. Signer publie le brouillon vérifié. Rollback d’un cran.
 
+Plus tard, une organisation pourra relier un provider Git. Le tag `{domain}/v{n}` reprendra le même `content_hash`. Un merge Git ne publiera pas le Gold. Voir [versioning Git](versioning-git.md).
+
 ## Vues
 
 Le pack déclare des vues de lecture. Les outils BI lisent ces vues ou le modèle. Ils ne recalculent pas.

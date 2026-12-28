@@ -1,13 +1,13 @@
 # Promesse V2
 
-Semforge est une plateforme data horizontale. Une entreprise, une startup ou une autre organisation arrive, quel que soit son domaine. Elle connecte ses logiciels internes, ses bases et ses fichiers. Semforge propose les domaines métier que ces sources permettent, construit un médaillon, et publie des modèles sémantiques Apache Ossie signés. Les LLM et les outils de reporting lisent ces modèles.
+Semforge est une plateforme data horizontale. Une entreprise, une startup ou une autre organisation arrive, quel que soit son domaine. Elle connecte ses logiciels internes, ses bases et ses fichiers. Juste après cette connexion, Semforge lit l’ontologie de domaine et mappe les sources sur ces concepts. Puis il construit un médaillon et publie des modèles sémantiques Apache Ossie signés. Les LLM et les outils de reporting lisent ces modèles.
 
 ## Parcours
 
 1. L’organisation ouvre un tenant isolé.
 2. Elle branche le plus de sources possible.
-3. Un moteur d’ontologie trouve termes, clés et liaisons, puis propose des packs ou domaines.
-4. Un humain active un pack et ses liaisons.
+3. Juste après Discover, Domain Discovery propose des domaines candidats. Le mapping suit.
+4. Un humain retient un domaine. Le plane compile le modèle tenant. Bronze se charge ensuite.
 5. dbt construit le médaillon : Bronze, Silver, Gold. Un RAG s’ajoute seulement si une source documentaire l’exige.
 6. Le Gold porte un modèle Ossie : datasets, métriques, dimensions.
 7. Un responsable signe. Rien de sémantique n’est publié sans signature.

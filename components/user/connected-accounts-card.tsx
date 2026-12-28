@@ -53,9 +53,9 @@ export function ConnectedAccountsCard(): React.JSX.Element {
 	return (
 		<Card>
 			<CardHeader>
-				<CardTitle>Connected accounts</CardTitle>
+				<CardTitle>Comptes liés</CardTitle>
 				<CardDescription>
-					Sign in faster to your account by linking it to Google.
+					Connectez-vous plus vite en liant le compte à Google.
 				</CardDescription>
 			</CardHeader>
 			<CardContent>
@@ -85,7 +85,7 @@ export function ConnectedAccountsCard(): React.JSX.Element {
 												: connect(provider as OAuthProvider)
 										}
 									>
-										{isLinked ? "Disconnect" : "Connect"}
+										{isLinked ? "Délier" : "Lier"}
 									</Button>
 								)}
 							</div>

@@ -197,6 +197,7 @@ def erase_tenant(
         conn.execute("DELETE FROM plane.schedules WHERE tenant_id=%s", (caller.tenant,))
         conn.execute("DELETE FROM plane.activations WHERE tenant_id=%s", (caller.tenant,))
         conn.execute("DELETE FROM plane.definitions WHERE tenant_id=%s", (caller.tenant,))
+        conn.execute("DELETE FROM plane.domain_models WHERE tenant_id=%s", (caller.tenant,))
         conn.execute("DELETE FROM plane.gold_batches WHERE tenant_id=%s", (caller.tenant,))
         conn.execute(
             "DELETE FROM plane.streams WHERE connection_id IN (SELECT connection_id FROM plane.connections WHERE tenant_id=%s)",
@@ -243,6 +244,12 @@ def get_pack(
 ) -> dict:
     caller = caller_from(authorization, None)
     require(caller, "catalog.read")
+    from data_plane.tenant_domain import load_domain_model, tenant_pack_view
+
+    with connect() as conn:
+        tenant_model = load_domain_model(conn, caller.tenant, pack_id)
+        if tenant_model:
+            return tenant_pack_view(tenant_model)
     try:
         pack = load_pack_version(pack_id, version or "1.0.0")
     except FileNotFoundError as exc:
@@ -260,6 +267,16 @@ def get_pack_model(
 ) -> dict:
     caller = caller_from(authorization, None)
     require(caller, "catalog.read")
+    from data_plane.tenant_domain import load_domain_model
+
+    with connect() as conn:
+        tenant_model = load_domain_model(conn, caller.tenant, pack_id)
+        if tenant_model:
+            models = tenant_model.get("models") or {}
+            sql = models.get(model_path) or models.get(f"models/{model_path}")
+            if not sql:
+                raise PlaneError("NOT_FOUND", "model not found")
+            return {"path": model_path, "sql": sql}
     try:
         sql = read_model(pack_id, model_path, version or "1.0.0")
     except (FileNotFoundError, ValueError) as exc:
@@ -277,6 +294,7 @@ def public_connection(row: dict) -> dict:
         "last_test": row.get("last_test_code"),
         "last_test_at": row["last_test_at"].isoformat() if row.get("last_test_at") else None,
         "last_load_at": row["last_load_at"].isoformat() if row.get("last_load_at") else None,
+        "selected_stream_count": int(row.get("selected_stream_count") or 0),
         "selected_streams": [],
     }
 
@@ -291,7 +309,10 @@ def list_connections(authorization: str | None = Header(default=None)) -> list:
             SELECT c.*, (
                 SELECT max(e.extracted_at) FROM plane.extracts e
                 WHERE e.connection_id = c.connection_id AND e.status = 'landed'
-            ) AS last_load_at
+            ) AS last_load_at, (
+                SELECT count(*) FROM plane.streams s
+                WHERE s.connection_id = c.connection_id AND s.selected
+            ) AS selected_stream_count
             FROM plane.connections c
             WHERE c.tenant_id=%s
             """,
@@ -343,7 +364,20 @@ def read_connection(connection_id: str, authorization: str | None = Header(defau
     with connect() as conn:
         row = get_connection(conn, caller.tenant, connection_id)
         streams = conn.execute("SELECT * FROM plane.streams WHERE connection_id=%s", (connection_id,)).fetchall()
-    payload = public_connection(row)
+        loaded = conn.execute(
+            """
+            SELECT max(extracted_at) AS last_load_at FROM plane.extracts
+            WHERE connection_id=%s AND status='landed'
+            """,
+            (connection_id,),
+        ).fetchone()
+    payload = public_connection(
+        {
+            **row,
+            "last_load_at": (loaded or {}).get("last_load_at"),
+            "selected_stream_count": sum(1 for stream in streams if stream.get("selected")),
+        }
+    )
     payload["streams"] = [
         {
             "stream": s["stream"],
@@ -458,14 +492,16 @@ def discover_conn(connection_id: str, authorization: str | None = Header(default
 def preview(connection_id: str, stream: str, limit: int = 50, authorization: str | None = Header(default=None)) -> dict:
     caller = caller_from(authorization, None)
     require(caller, "connection.read")
-    from data_plane.engine import latest_extract, read_parquet_rows
+    from data_plane.engine import latest_extract, try_read_parquet_rows
 
     with connect() as conn:
         extract = latest_extract(conn, caller.tenant, connection_id, stream)
         if extract:
-            rows = read_parquet_rows(extract["manifest_key"])[: min(max(limit, 1), 50)]
-            columns = list(rows[0].keys()) if rows else []
-            return {"extract_id": str(extract["extract_id"]), "extracted_at": extract["extracted_at"].isoformat(), "columns": columns, "rows": rows, "hashed": True}
+            rows = try_read_parquet_rows(extract["manifest_key"])
+            if rows is not None:
+                rows = rows[: min(max(limit, 1), 50)]
+                columns = list(rows[0].keys()) if rows else []
+                return {"extract_id": str(extract["extract_id"]), "extracted_at": extract["extracted_at"].isoformat(), "columns": columns, "rows": rows, "hashed": True}
         row = get_connection(conn, caller.tenant, connection_id)
         stream_row = conn.execute(
             "SELECT * FROM plane.streams WHERE connection_id=%s AND stream=%s",
@@ -684,17 +720,58 @@ def domain_proposals(authorization: str | None = Header(default=None)) -> list:
 def create_ontology_run(body: dict | None = None, authorization: str | None = Header(default=None)) -> dict:
     caller = caller_from(authorization, None)
     require(caller, "domain.write")
-    from data_plane.ontology import propose_ontology
+    from data_plane.ontology import latest_ontology, propose_ontology
 
     _ = body  # blind to business questions
     with connect() as conn:
-        return propose_ontology(conn, caller.tenant, caller.sub)
+        propose_ontology(conn, caller.tenant, caller.sub)
+        return latest_ontology(conn, caller.tenant)
+
+
+@app.get("/v1/ontology/knowledge")
+def read_ontology_knowledge(authorization: str | None = Header(default=None)) -> dict:
+    caller = caller_from(authorization, None)
+    require(caller, "domain.write")
+    from data_plane.knowledge import knowledge_view
+
+    with connect() as conn:
+        return knowledge_view(conn, caller.tenant)
+
+
+@app.post("/v1/ontology/domains/retain")
+def retain_ontology_domain(body: dict, authorization: str | None = Header(default=None)) -> dict:
+    caller = caller_from(authorization, None)
+    require(caller, "domain.write")
+    from data_plane.ontology import profile_sources
+    from data_plane.tenant_domain import retain_candidate
+
+    candidate_id = str(body.get("candidate_id") or "")
+    if not candidate_id:
+        raise PlaneError("VALIDATION_FAILED", "candidate_id required")
+    with connect() as conn:
+        return retain_candidate(conn, caller.tenant, candidate_id, caller.sub, profile_sources(conn, caller.tenant))
+
+
+@app.get("/v1/ontology/blast-radius")
+def read_ontology_blast_radius(
+    domain: str = Query(...),
+    from_version: str = Query(...),
+    to_version: str = Query(...),
+    authorization: str | None = Header(default=None),
+) -> dict:
+    caller = caller_from(authorization, None)
+    require(caller, "domain.write")
+    from data_plane.knowledge import ontology_blast_radius
+
+    _ = caller
+    return ontology_blast_radius(domain, from_version, to_version)
 
 
 @app.get("/v1/ontology")
 def read_ontology(authorization: str | None = Header(default=None)) -> dict:
     caller = caller_from(authorization, None)
     require(caller, "domain.write")
+    from data_plane.knowledge import knowledge_view
     from data_plane.ontology import latest_ontology
 
     with connect() as conn:
@@ -705,11 +782,23 @@ def read_ontology(authorization: str | None = Header(default=None)) -> dict:
                 "claims": [],
                 "ossie_draft": None,
                 "pack_candidates": [],
+                "domain_candidates": [],
                 "graph": {"nodes": [], "edges": []},
+                "knowledge": knowledge_view(conn, caller.tenant),
                 "activated": False,
                 "published": False,
             }
         return row
+
+
+@app.post("/v1/domains/reset")
+def reset_retained_domains(authorization: str | None = Header(default=None)) -> dict:
+    caller = caller_from(authorization, None)
+    require(caller, "domain.forget")
+    from data_plane.domain_reset import reset_domains
+
+    with connect() as conn:
+        return reset_domains(conn, caller.tenant)
 
 
 @app.get("/v1/domains")
@@ -750,14 +839,29 @@ def get_domain(domain: str, authorization: str | None = Header(default=None)) ->
     return items[0]
 
 
+@app.delete("/v1/domains/{domain}")
+def delete_domain(domain: str, authorization: str | None = Header(default=None)) -> dict:
+    caller = caller_from(authorization, None)
+    require(caller, "domain.forget")
+    from data_plane.domain_reset import forget_domain
+
+    with connect() as conn:
+        return forget_domain(conn, caller.tenant, domain)
+
+
 @app.put("/v1/domains/{domain}")
 def put_domain(domain: str, body: dict, authorization: str | None = Header(default=None)) -> dict:
     caller = caller_from(authorization, None)
     require(caller, "domain.write")
     from data_plane.packs import latest_released_version
+    from data_plane.tenant_domain import load_domain_model
 
-    pack = load_pack_version(domain, body.get("pack_version") or latest_released_version(domain))
     with connect() as conn:
+        tenant_model = load_domain_model(conn, caller.tenant, domain)
+        pack_version = str((tenant_model or {}).get("version") or body.get("pack_version") or "")
+        if not tenant_model:
+            pack = load_pack_version(domain, body.get("pack_version") or latest_released_version(domain))
+            pack_version = pack["version"]
         conn.execute(
             """
             INSERT INTO plane.activations(tenant_id, domain, status, activated_by, activated_at)
@@ -773,9 +877,9 @@ def put_domain(domain: str, body: dict, authorization: str | None = Header(defau
         if not existing:
             draft = {
                 "domain": domain,
-                "pack_version": pack["version"],
+                "pack_version": pack_version,
                 "bindings": {},
-                "parameters": default_parameters(),
+                "parameters": default_parameters() if not tenant_model else {},
                 "metrics_meta": {},
             }
             conn.execute(
@@ -786,7 +890,7 @@ def put_domain(domain: str, body: dict, authorization: str | None = Header(defau
                 (
                     caller.tenant,
                     domain,
-                    pack["version"],
+                    pack_version,
                     jsonb({}),
                     jsonb(draft["parameters"]),
                     jsonb({}),
@@ -854,6 +958,7 @@ def save_definition(domain: str, body: dict, authorization: str | None = Header(
                 (caller.tenant, domain),
             ).fetchone()
             draft = {
+                "domain": domain,
                 "version": last["v"] + 1,
                 "pack_version": body.get("pack_version") or (signed["pack_version"] if signed else "1.0.0"),
                 "bindings": signed["bindings"] if signed else {},
@@ -889,7 +994,7 @@ def save_definition(domain: str, body: dict, authorization: str | None = Header(
             "metrics_meta": body.get("metrics_meta") or draft["metrics_meta"],
         }
         updated["matches_hash"] = matches_fingerprint(conn, caller.tenant, domain)
-        digest = content_hash(updated)
+        digest = content_hash({**updated, "domain": domain})
         conn.execute(
             """
             UPDATE plane.definitions SET pack_version=%s, bindings=%s, parameters=%s, metrics_meta=%s, content_hash=%s
@@ -954,6 +1059,10 @@ def sign_definition(domain: str, body: dict, authorization: str | None = Header(
         conn.execute(
             "UPDATE plane.activations SET signed_version=%s WHERE tenant_id=%s AND domain=%s",
             (draft["version"], caller.tenant, domain),
+        )
+        conn.execute(
+            "UPDATE plane.domain_models SET status='signed' WHERE tenant_id=%s AND domain=%s AND status='draft'",
+            (caller.tenant, domain),
         )
         conn.execute("UPDATE plane.gold_batches SET status='live' WHERE batch_id=%s", (batch["batch_id"],))
     emit_event(
@@ -1152,6 +1261,7 @@ def put_pack_draft(domain: str, body: dict, authorization: str | None = Header(d
         meta["pack_draft_hash"] = canonical_hash({"pack_yaml": pack_yaml, "models": models})
         digest = content_hash(
             {
+                "domain": domain,
                 "pack_version": draft["pack_version"],
                 "bindings": draft["bindings"],
                 "parameters": draft["parameters"],
@@ -1256,7 +1366,7 @@ def get_identity(domain: str, authorization: str | None = Header(default=None)) 
     caller = caller_from(authorization, None)
     require(caller, "definition.read")
     with connect() as conn:
-        pairs = identity_pairs(conn, caller.tenant)
+        pairs = identity_pairs(conn, caller.tenant, domain)
     return {"pairs": pairs, "unresolved": [p for p in pairs if p["relation"] == "unresolved"]}
 
 
@@ -1329,6 +1439,7 @@ def put_matches(domain: str, body: dict, authorization: str | None = Header(defa
         if draft:
             digest = content_hash(
                 {
+                    "domain": domain,
                     "pack_version": draft["pack_version"],
                     "bindings": draft["bindings"],
                     "parameters": draft["parameters"],
@@ -1393,14 +1504,30 @@ def semantic_diff(
     with connect() as conn:
         month = period or _latest_signed_month(conn, caller.tenant)
         window = {"from": month, "to": month}
+        from data_plane.engine import list_catalog_metrics
+
+        catalog = [
+            item["name"]
+            for item in list_catalog_metrics(conn, caller.tenant)
+            if item.get("domain") == domain
+        ]
+        metric_name = "mrr" if "mrr" in catalog or domain == "saas_revenue" else (catalog[0] if catalog else "mrr")
         if draft:
             try:
-                figures["draft"] = query_metric(conn, caller, {"metric": "mrr", "period": window, "target": "draft"})
+                figures["draft"] = query_metric(
+                    conn,
+                    caller,
+                    {"metric": metric_name, "period": window, "target": "draft", "domain": domain},
+                )
             except Exception:
                 conn.rollback()
                 figures["draft"] = None
         try:
-            figures["live"] = query_metric(conn, caller, {"metric": "mrr", "period": window, "target": "live"})
+            figures["live"] = query_metric(
+                conn,
+                caller,
+                {"metric": metric_name, "period": window, "target": "live", "domain": domain},
+            )
         except Exception:
             conn.rollback()
             figures["live"] = None
@@ -1409,11 +1536,40 @@ def semantic_diff(
     bindings_changed = bool(draft) and draft.get("bindings") != (signed or {}).get("bindings")
     ossie_changed = False
     if draft and signed and draft.get("pack_version") != signed.get("pack_version"):
-        from data_plane.ossie import metric_map, load_ossie
+        from data_plane.engine import _tenant_ossie
+        from data_plane.ossie import load_ossie, metric_map
 
-        draft_metrics = set(metric_map(load_ossie(domain, str(draft.get("pack_version")))))
-        signed_metrics = set(metric_map(load_ossie(domain, str(signed.get("pack_version")))))
-        ossie_changed = draft_metrics != signed_metrics
+        with connect() as conn:
+            draft_ossie = _tenant_ossie(conn, caller.tenant, domain, signed=False)
+            signed_ossie = _tenant_ossie(conn, caller.tenant, domain, signed=True)
+        try:
+            draft_metrics = set(
+                metric_map(draft_ossie or load_ossie(domain, str(draft.get("pack_version"))))
+            )
+            signed_metrics = set(
+                metric_map(signed_ossie or load_ossie(domain, str(signed.get("pack_version"))))
+            )
+            ossie_changed = draft_metrics != signed_metrics
+        except Exception:
+            ossie_changed = True
+    from data_plane.knowledge import empty_ontology_blast_radius, ontology_blast_radius
+
+    blast = empty_ontology_blast_radius(
+        domain,
+        str((signed or draft or {}).get("pack_version") or "") or None,
+    )
+    if draft and signed:
+        try:
+            blast = ontology_blast_radius(
+                domain,
+                str(signed.get("pack_version") or "1.0.0"),
+                str(draft.get("pack_version") or "1.0.0"),
+            )
+        except Exception:
+            blast = empty_ontology_blast_radius(
+                domain,
+                str(draft.get("pack_version") or "") or None,
+            )
     return {
         "parameters_changed": parameters_changed,
         "bindings_changed": bindings_changed,
@@ -1425,6 +1581,7 @@ def semantic_diff(
         "figures": figures,
         "identity": get_identity(domain, authorization),
         "has_draft": bool(draft),
+        "ontology_blast_radius": blast,
     }
 
 

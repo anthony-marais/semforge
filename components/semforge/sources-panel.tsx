@@ -13,7 +13,6 @@ import {
 } from "@/components/semforge/connector-mark";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
 	Dialog,
@@ -34,6 +33,7 @@ import {
 	Sheet,
 	SheetContent,
 	SheetDescription,
+	SheetFooter,
 	SheetHeader,
 	SheetTitle,
 } from "@/components/ui/sheet";
@@ -47,6 +47,7 @@ import {
 	TableRow,
 } from "@/components/ui/table";
 import { formatParisDate, textValue } from "@/lib/semforge/months";
+import { cn } from "@/lib/utils";
 import { trpc } from "@/trpc/client";
 
 type Connector = {
@@ -67,30 +68,30 @@ const FILE_CONNECTORS = new Set(["csv", "documents", "excel", "parquet"]);
 const HIDDEN_FILE_FIELDS = new Set(["filename"]);
 
 const FIELD_LABELS: Record<string, string> = {
-	host: "Host",
+	host: "Hôte",
 	port: "Port",
-	database: "Database",
-	user: "User",
-	sslmode: "SSL mode",
-	schemas: "Schemas",
-	password: "Password",
-	account_label: "Account label",
-	api_base: "API base URL",
-	api_key: "API key",
-	access_token: "Access token",
-	filename: "File name",
-	stream: "Stream name",
-	endpoint: "Endpoint",
-	region: "Region",
+	database: "Base",
+	user: "Utilisateur",
+	sslmode: "Mode SSL",
+	schemas: "Schémas",
+	password: "Mot de passe",
+	account_label: "Libellé du compte",
+	api_base: "URL de base de l’API",
+	api_key: "Clé API",
+	access_token: "Jeton d’accès",
+	filename: "Nom du fichier",
+	stream: "Nom du stream",
+	endpoint: "Point d’accès",
+	region: "Région",
 	bucket: "Bucket",
-	prefix: "Prefix",
-	access_key: "Access key",
-	secret_key: "Secret key",
-	url: "JDBC URL",
-	base_url: "Base URL",
-	openapi_url: "OpenAPI URL",
+	prefix: "Préfixe",
+	access_key: "Clé d’accès",
+	secret_key: "Clé secrète",
+	url: "URL JDBC",
+	base_url: "URL de base",
+	openapi_url: "URL OpenAPI",
 	streams: "Streams",
-	token: "Bearer token",
+	token: "Jeton Bearer",
 };
 
 type Stream = {
@@ -108,8 +109,11 @@ type Connection = {
 	connector: string;
 	last_test?: string | null;
 	last_load_at?: string | null;
+	selected_stream_count?: number;
 	streams?: Stream[];
 };
+
+type InstallStep = "connect" | "streams";
 
 const SSL_MODES = [
 	"disable",
@@ -146,9 +150,9 @@ function fieldLabel(key: string): string {
 }
 
 function testLabel(code: string | null | undefined): string {
-	if (!code) return "Not tested";
-	if (code === "ok") return "Test succeeded";
-	return `Test failed · ${code}`;
+	if (!code) return "Non testé";
+	if (code === "ok") return "Test réussi";
+	return "Test échoué";
 }
 
 function connectorLabel(id: string, catalog: Connector[]): string {
@@ -171,24 +175,17 @@ export function SourcesPanel() {
 	});
 	const discover = trpc.semforge.discoverConnection.useMutation();
 	const patch = trpc.semforge.patchConnection.useMutation();
-	const load = trpc.semforge.loadConnection.useMutation({
-		onSuccess: () => {
-			void utils.semforge.connections.invalidate();
-			toast.success("Selected streams loaded.");
-		},
-		onError: (error) => toast.error(error.message),
-	});
 	const remove = trpc.semforge.deleteConnection.useMutation({
 		onSuccess: () => {
 			void utils.semforge.connections.invalidate();
-			toast.success("Connection deleted.");
+			toast.success("Connexion supprimée.");
 		},
 		onError: (error) => toast.error(error.message),
 	});
 	const rename = trpc.semforge.patchConnection.useMutation({
 		onSuccess: () => {
 			void utils.semforge.connections.invalidate();
-			toast.success("Connection renamed.");
+			toast.success("Connexion renommée.");
 		},
 		onError: (error) => toast.error(error.message),
 	});
@@ -199,6 +196,8 @@ export function SourcesPanel() {
 	const [query, setQuery] = useState("");
 	const [familyFilter, setFamilyFilter] = useState("all");
 	const [installOpen, setInstallOpen] = useState(false);
+	const [catalogOpen, setCatalogOpen] = useState(false);
+	const [installStep, setInstallStep] = useState<InstallStep>("connect");
 	const [connectorId, setConnectorId] = useState("");
 	const selectedConnector = catalog.find((item) => item.id === connectorId);
 	const [name, setName] = useState("");
@@ -240,6 +239,8 @@ export function SourcesPanel() {
 		setPreviewRows([]);
 		setPreviewStream("");
 		setActiveId(existingId ?? null);
+		setInstallStep(existingId ? "streams" : "connect");
+		setCatalogOpen(false);
 		setInstallOpen(true);
 	};
 
@@ -292,7 +293,7 @@ export function SourcesPanel() {
 	if (!context.data?.canIntegrate) {
 		return (
 			<p className="text-sm text-muted-foreground">
-				Sources are hidden for readers.
+				Les sources sont masquées pour les lecteurs.
 			</p>
 		);
 	}
@@ -312,6 +313,16 @@ export function SourcesPanel() {
 		return false;
 	};
 
+	const preview = async (id: string, stream: string) => {
+		const rows = await utils.semforge.preview.fetch({ id, stream });
+		setPreviewRows(
+			((rows as { rows?: Array<Record<string, unknown>> }).rows ?? []) as Array<
+				Record<string, unknown>
+			>,
+		);
+		setPreviewStream(stream);
+	};
+
 	const discoverStreams = async (id: string) => {
 		try {
 			const discovered = (await discover.mutateAsync({ id })) as {
@@ -326,6 +337,7 @@ export function SourcesPanel() {
 			}));
 			setActiveId(id);
 			setStreams(next);
+			setInstallStep("streams");
 			const firstSelected = next.find((item) => item.selected)?.stream ?? "";
 			setPreviewStream(firstSelected);
 			if (firstSelected) {
@@ -333,17 +345,22 @@ export function SourcesPanel() {
 					await preview(id, firstSelected);
 				} catch (error) {
 					toast.error(
-						error instanceof Error ? error.message : "Preview failed",
+						error instanceof Error ? error.message : "L’aperçu a échoué",
 					);
 				}
 			}
 			if (next.length === 0) {
-				toast.error("Discover returned no streams.");
+				toast.error("La découverte n’a renvoyé aucun stream.");
 				return;
 			}
-			toast.success("Streams discovered. Noise tables stay unchecked.");
+			await utils.semforge.connections.invalidate();
+			toast.success(
+				"Streams découverts. Les tables de bruit restent décochées.",
+			);
 		} catch (error) {
-			toast.error(error instanceof Error ? error.message : "Discover failed");
+			toast.error(
+				error instanceof Error ? error.message : "La découverte a échoué",
+			);
 		}
 	};
 
@@ -369,7 +386,7 @@ export function SourcesPanel() {
 					},
 				});
 				if (!response.ok) {
-					toast.error("Upload failed");
+					toast.error("Le téléversement a échoué");
 					return;
 				}
 				nextConfig = {
@@ -394,20 +411,22 @@ export function SourcesPanel() {
 				secret: Object.keys(secret).length > 0 ? secret : undefined,
 			})) as { id?: string };
 			if (!created.id) {
-				toast.error("Save failed");
+				toast.error("L’enregistrement a échoué");
 				return;
 			}
-			toast.success("Connection saved.");
+			toast.success("Connexion enregistrée.");
 			setActiveId(created.id);
 			const result = await test.mutateAsync({ id: created.id });
 			if ((result as { ok?: boolean }).ok) {
-				toast.success("Connection test succeeded.");
+				toast.success("Test de connexion réussi.");
 				await discoverStreams(created.id);
 			} else {
-				toast.error("Connection test failed.");
+				toast.error("Le test de connexion a échoué.");
 			}
 		} catch (error) {
-			toast.error(error instanceof Error ? error.message : "Save failed");
+			toast.error(
+				error instanceof Error ? error.message : "L’enregistrement a échoué",
+			);
 		} finally {
 			setInstallBusy(false);
 		}
@@ -424,32 +443,25 @@ export function SourcesPanel() {
 				sensitive_columns: stream.sensitive_columns ?? [],
 			})),
 		});
-		toast.success("Stream selection saved.");
-	};
-
-	const preview = async (id: string, stream: string) => {
-		const rows = await utils.semforge.preview.fetch({ id, stream });
-		setPreviewRows(
-			((rows as { rows?: Array<Record<string, unknown>> }).rows ?? []) as Array<
-				Record<string, unknown>
-			>,
-		);
-		setPreviewStream(stream);
+		await utils.semforge.connections.invalidate();
+		toast.success("Sélection des streams enregistrée.");
 	};
 
 	const runTest = async (id: string) => {
 		const result = await test.mutateAsync({ id });
 		if ((result as { ok?: boolean }).ok) {
-			toast.success("Connection test succeeded.");
+			toast.success("Test de connexion réussi.");
 			return true;
 		}
-		toast.error("Connection test failed.");
+		toast.error("Le test de connexion a échoué.");
 		return false;
 	};
 
 	const previewColumns = previewRows[0] ? Object.keys(previewRows[0]) : [];
 	const connectionRows = (connections.data as Connection[] | undefined) ?? [];
 	const renameTarget = connectionRows.find((item) => item.id === renameId);
+	const activeConnection = connectionRows.find((item) => item.id === activeId);
+	const selectedCount = streams.filter((stream) => stream.selected).length;
 	const families = [
 		"all",
 		...new Set(
@@ -459,234 +471,100 @@ export function SourcesPanel() {
 		),
 	];
 
-	const streamTable =
-		activeId && streams.length > 0 ? (
-			<div className="space-y-3">
-				<Table>
-					<TableHeader>
-						<TableRow>
-							<TableHead>Use</TableHead>
-							<TableHead>Stream</TableHead>
-							<TableHead>Sensitive columns</TableHead>
-							<TableHead />
-						</TableRow>
-					</TableHeader>
-					<TableBody>
-						{streams.map((stream) => {
-							const emailColumns = (stream.columns ?? []).filter((column) =>
-								looksSensitive(column.name),
-							);
-							const otherColumns = (stream.columns ?? []).filter(
-								(column) => !looksSensitive(column.name),
-							);
-							return (
-								<TableRow key={stream.stream}>
-									<TableCell>
-										<Checkbox
-											checked={Boolean(stream.selected)}
-											onCheckedChange={(value) =>
-												setStreams((current) =>
-													current.map((item) =>
-														item.stream === stream.stream
-															? { ...item, selected: value === true }
-															: item,
-													),
-												)
-											}
-										/>
-									</TableCell>
-									<TableCell>
-										{stream.stream}
-										{stream.excluded ? (
-											<span className="ml-2 text-xs text-muted-foreground">
-												noise
-											</span>
-										) : null}
-									</TableCell>
-									<TableCell className="space-y-2 text-xs">
-										{emailColumns.map((column) => (
-											<label
-												key={column.name}
-												className="mr-2 inline-flex items-center gap-1"
-											>
-												<Checkbox
-													checked={(stream.sensitive_columns ?? []).includes(
-														column.name,
-													)}
-													onCheckedChange={(value) =>
-														setStreams((current) =>
-															current.map((item) => {
-																if (item.stream !== stream.stream) return item;
-																const selected = new Set(
-																	item.sensitive_columns ?? [],
-																);
-																if (value === true) selected.add(column.name);
-																else selected.delete(column.name);
-																return {
-																	...item,
-																	sensitive_columns: [...selected],
-																};
-															}),
-														)
-													}
-												/>
-												{column.name}
-											</label>
-										))}
-										<div className="flex flex-wrap items-center gap-2">
-											<select
-												className="rounded-md border border-border bg-background px-2 py-1"
-												value={sensitivePick[stream.stream] ?? ""}
-												onChange={(event) =>
-													setSensitivePick((current) => ({
-														...current,
-														[stream.stream]: event.target.value,
-													}))
-												}
-											>
-												<option value="">Add sensitive column</option>
-												{otherColumns.map((column) => (
-													<option key={column.name} value={column.name}>
-														{column.name}
-													</option>
-												))}
-											</select>
-											<Button
-												size="sm"
-												variant="outline"
-												disabled={!sensitivePick[stream.stream]}
-												onClick={() => {
-													const column = sensitivePick[stream.stream];
-													if (!column) return;
-													setStreams((current) =>
-														current.map((item) => {
-															if (item.stream !== stream.stream) return item;
-															const selected = new Set(
-																item.sensitive_columns ?? [],
-															);
-															selected.add(column);
-															return {
-																...item,
-																sensitive_columns: [...selected],
-															};
-														}),
-													);
-												}}
-											>
-												Add
-											</Button>
-										</div>
-										<p className="text-muted-foreground">
-											{(stream.sensitive_columns ?? []).join(", ") ||
-												"No extra sensitive columns"}
-										</p>
-									</TableCell>
-									<TableCell>
-										<Button
-											size="sm"
-											variant="outline"
-											onClick={() => void preview(activeId, stream.stream)}
-										>
-											Preview
-										</Button>
-									</TableCell>
-								</TableRow>
-							);
-						})}
-					</TableBody>
-				</Table>
-				<div className="flex flex-wrap gap-2">
-					<Button variant="outline" onClick={() => void saveSelection()}>
-						Save selection
-					</Button>
-					<Button
-						disabled={load.isPending}
-						onClick={async () => {
-							await saveSelection();
-							load.mutate({ id: activeId });
-						}}
-					>
-						Load selected
+	return (
+		<div className="space-y-4">
+			<div className="flex flex-wrap items-center justify-between gap-2">
+				<p className="text-sm text-muted-foreground">
+					{connectionRows.length === 0
+						? "Aucune source pour l’instant."
+						: `${connectionRows.length} source${connectionRows.length > 1 ? "s" : ""} branchée${connectionRows.length > 1 ? "s" : ""}.`}
+				</p>
+				<Button onClick={() => setCatalogOpen(true)}>Ajouter une source</Button>
+			</div>
+			{connectionRows.length === 0 ? (
+				<div className="rounded-lg border border-dashed border-border px-4 py-8 text-center">
+					<p className="text-sm font-medium">Commencez par une source</p>
+					<p className="mt-1 text-sm text-muted-foreground">
+						PostgreSQL, Stripe, HubSpot ou un fichier. Ensuite vous choisirez
+						les streams.
+					</p>
+					<Button className="mt-4" onClick={() => setCatalogOpen(true)}>
+						Choisir un connecteur
 					</Button>
 				</div>
-			</div>
-		) : null;
-
-	return (
-		<div className="space-y-6">
-			<div className="space-y-3">
-				<p className="text-sm font-medium">Connections</p>
-				{connectionRows.length === 0 ? (
-					<p className="text-sm text-muted-foreground">
-						No connections yet. Install a connector from the catalog.
-					</p>
-				) : null}
-				{connectionRows.map((connection) => (
-					<Card key={connection.id}>
-						<CardHeader>
-							<CardTitle className="flex items-center gap-2">
+			) : (
+				<ul className="divide-y divide-border rounded-lg border border-border">
+					{connectionRows.map((connection) => (
+						<li
+							key={connection.id}
+							className="flex flex-wrap items-center justify-between gap-3 px-4 py-3"
+						>
+							<div className="flex min-w-0 items-start gap-3">
 								<ConnectorMark id={connection.connector} size="sm" />
-								{connection.name}
-								<span className="font-normal text-muted-foreground">
-									· {connectorLabel(connection.connector, catalog)}
-								</span>
-							</CardTitle>
-						</CardHeader>
-						<CardContent className="space-y-2">
-							<p className="text-sm text-muted-foreground">
-								{testLabel(connection.last_test)}
-							</p>
-							<p className="text-sm text-muted-foreground">
-								Last load: {formatParisDate(connection.last_load_at)}
-							</p>
+								<div className="min-w-0 space-y-1">
+									<p className="font-medium">{connection.name}</p>
+									<p className="text-xs text-muted-foreground">
+										{connectorLabel(connection.connector, catalog)}
+										{" · "}
+										{connection.selected_stream_count ?? 0} stream
+										{(connection.selected_stream_count ?? 0) > 1
+											? "s"
+											: ""}{" "}
+										retenu
+										{(connection.selected_stream_count ?? 0) > 1 ? "s" : ""}
+										{connection.last_load_at
+											? ` · Bronze ${formatParisDate(connection.last_load_at)}`
+											: ""}
+									</p>
+								</div>
+							</div>
 							<div className="flex flex-wrap items-center gap-2">
-								<Button
-									variant="outline"
-									onClick={() => void runTest(connection.id)}
-									disabled={test.isPending}
+								<Badge
+									variant={
+										connection.last_test === "ok" ? "secondary" : "outline"
+									}
 								>
-									Test
-								</Button>
+									{testLabel(connection.last_test)}
+								</Badge>
 								<Button
 									onClick={() => {
 										openInstall(connection.connector, connection.id);
 										void discoverStreams(connection.id);
 									}}
 								>
-									Discover
-								</Button>
-								<Button
-									onClick={() => load.mutate({ id: connection.id })}
-									disabled={load.isPending}
-								>
-									Load
+									Choisir les streams
 								</Button>
 								<DropdownMenu>
 									<DropdownMenuTrigger asChild>
 										<Button
 											size="icon"
 											variant="outline"
-											aria-label="More actions"
+											aria-label="Plus d’actions"
 										>
 											<MoreHorizontalIcon className="size-4" />
 										</Button>
 									</DropdownMenuTrigger>
 									<DropdownMenuContent align="end">
 										<DropdownMenuItem
+											onClick={() => void runTest(connection.id)}
+										>
+											Tester la connexion
+										</DropdownMenuItem>
+										<DropdownMenuItem
 											onClick={() => {
 												setRenameId(connection.id);
 												setRenameName(connection.name);
 											}}
 										>
-											Rename
+											Renommer
 										</DropdownMenuItem>
 										<DropdownMenuItem
 											variant="destructive"
 											onClick={() =>
 												void NiceModal.show(ConfirmationModal, {
-													title: "Delete connection",
-													message: `Delete ${connection.name}? Extracts for this connection are removed.`,
-													confirmLabel: "Delete",
+													title: "Supprimer la connexion",
+													message: `Supprimer ${connection.name} ? Les extraits de cette connexion seront retirés.`,
+													confirmLabel: "Supprimer",
 													destructive: true,
 													onConfirm: async () => {
 														await remove.mutateAsync({ id: connection.id });
@@ -694,15 +572,15 @@ export function SourcesPanel() {
 												})
 											}
 										>
-											Delete
+											Supprimer
 										</DropdownMenuItem>
 									</DropdownMenuContent>
 								</DropdownMenu>
 							</div>
-						</CardContent>
-					</Card>
-				))}
-			</div>
+						</li>
+					))}
+				</ul>
+			)}
 			<Dialog
 				open={Boolean(renameTarget)}
 				onOpenChange={(open) => {
@@ -711,7 +589,7 @@ export function SourcesPanel() {
 			>
 				<DialogContent>
 					<DialogHeader>
-						<DialogTitle>Rename connection</DialogTitle>
+						<DialogTitle>Renommer la connexion</DialogTitle>
 					</DialogHeader>
 					<Input
 						value={renameName}
@@ -719,7 +597,7 @@ export function SourcesPanel() {
 					/>
 					<DialogFooter>
 						<Button variant="outline" onClick={() => setRenameId(null)}>
-							Cancel
+							Annuler
 						</Button>
 						<Button
 							disabled={!renameName.trim() || !renameId}
@@ -729,85 +607,82 @@ export function SourcesPanel() {
 								setRenameId(null);
 							}}
 						>
-							Save
+							Enregistrer
 						</Button>
 					</DialogFooter>
 				</DialogContent>
 			</Dialog>
-			<div className="space-y-3">
-				<div>
-					<p className="text-sm font-medium">Connector catalog</p>
-					<p className="text-sm text-muted-foreground">
-						Install a registered connector. Secrets stay in the plane. A tile
-						appears only when the connector is implemented.
-					</p>
-				</div>
-				<div className="flex flex-col gap-2 md:flex-row">
-					<Input
-						value={query}
-						onChange={(event) => setQuery(event.target.value)}
-						placeholder="Search connectors"
-						aria-label="Search connectors"
-					/>
-					<select
-						className="rounded-md border border-border bg-background px-2 py-1 text-sm"
-						value={familyFilter}
-						onChange={(event) => setFamilyFilter(event.target.value)}
-						aria-label="Filter by family"
-					>
-						{families.map((family) => (
-							<option key={family} value={family}>
-								{family === "all"
-									? "All families"
-									: (FAMILY_LABELS[family] ?? family)}
-							</option>
-						))}
-					</select>
-				</div>
-				{filteredCatalog.length === 0 ? (
-					<p className="text-sm text-muted-foreground">
-						No connector matches this search.
-					</p>
-				) : (
-					<div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-						{filteredCatalog.map((connector) => {
-							const mark = connectorMark(connector.id);
-							const family =
-								connector.family ?? connectorMark(connector.id).family;
-							const needsSecret = (connector.secret_fields ?? []).length > 0;
-							const needsFile = FILE_CONNECTORS.has(connector.id);
-							return (
-								<Card key={connector.id}>
-									<CardHeader>
-										<CardTitle className="flex items-center gap-2">
-											<ConnectorMark id={connector.id} />
-											{connector.label}
-										</CardTitle>
-									</CardHeader>
-									<CardContent className="space-y-3 text-sm text-muted-foreground">
-										<p>{mark.detail}</p>
-										<div className="flex flex-wrap gap-1.5">
-											<Badge variant="outline">
-												{FAMILY_LABELS[family] ?? family}
-											</Badge>
-											<Badge variant="outline">
-												{needsFile
-													? "file upload"
-													: needsSecret
-														? "secret stored in plane"
-														: "no secret"}
-											</Badge>
-										</div>
-										<Button onClick={() => openInstall(connector.id)}>
-											Install
-										</Button>
-									</CardContent>
-								</Card>
-							);
-						})}
+			<Sheet open={catalogOpen} onOpenChange={setCatalogOpen}>
+				<SheetContent
+					side="right"
+					className="overflow-y-auto data-[side=right]:w-full data-[side=right]:sm:max-w-lg"
+				>
+					<SheetHeader>
+						<SheetTitle>Choisir un connecteur</SheetTitle>
+						<SheetDescription>
+							Le secret reste dans le plane. Semforge ne copie pas encore les
+							lignes.
+						</SheetDescription>
+					</SheetHeader>
+					<div className="space-y-3 px-4 pb-6">
+						<div className="flex flex-col gap-2 sm:flex-row">
+							<Input
+								value={query}
+								onChange={(event) => setQuery(event.target.value)}
+								placeholder="Rechercher un connecteur"
+								aria-label="Rechercher un connecteur"
+							/>
+							<select
+								className="h-9 rounded-md border border-border bg-background px-2 text-sm"
+								value={familyFilter}
+								onChange={(event) => setFamilyFilter(event.target.value)}
+								aria-label="Filtrer par famille"
+							>
+								{families.map((family) => (
+									<option key={family} value={family}>
+										{family === "all"
+											? "Toutes les familles"
+											: (FAMILY_LABELS[family] ?? family)}
+									</option>
+								))}
+							</select>
+						</div>
+						{filteredCatalog.length === 0 ? (
+							<p className="text-sm text-muted-foreground">
+								Aucun connecteur ne correspond.
+							</p>
+						) : (
+							<ul className="divide-y divide-border rounded-lg border border-border">
+								{filteredCatalog.map((connector) => {
+									const family =
+										connector.family ?? connectorMark(connector.id).family;
+									return (
+										<li key={connector.id}>
+											<button
+												type="button"
+												className="flex w-full items-center gap-3 px-3 py-3 text-left hover:bg-muted/50"
+												onClick={() => openInstall(connector.id)}
+											>
+												<ConnectorMark id={connector.id} />
+												<span className="min-w-0 flex-1">
+													<span className="block font-medium">
+														{connector.label}
+													</span>
+													<span className="block text-xs text-muted-foreground">
+														{connectorMark(connector.id).detail}
+														{" · "}
+														{FAMILY_LABELS[family] ?? family}
+													</span>
+												</span>
+											</button>
+										</li>
+									);
+								})}
+							</ul>
+						)}
 					</div>
-				)}
-			</div>
+				</SheetContent>
+			</Sheet>
 			<Sheet
 				open={installOpen}
 				onOpenChange={(open) => {
@@ -820,33 +695,59 @@ export function SourcesPanel() {
 			>
 				<SheetContent
 					side="right"
-					className="w-full overflow-y-auto sm:max-w-xl"
+					className="flex flex-col overflow-hidden data-[side=right]:w-full data-[side=right]:sm:max-w-2xl"
 				>
 					<SheetHeader>
 						<SheetTitle className="flex items-center gap-2">
 							{selectedConnector ? (
 								<ConnectorMark id={selectedConnector.id} size="sm" />
 							) : null}
-							{selectedConnector
-								? `Install ${selectedConnector.label}`
-								: "Install connector"}
+							{installStep === "connect"
+								? selectedConnector
+									? `Brancher ${selectedConnector.label}`
+									: "Brancher une source"
+								: `Streams · ${activeConnection?.name ?? selectedConnector?.label ?? ""}`}
 						</SheetTitle>
 						<SheetDescription>
-							Save the connection, then test, discover, select streams, and
-							load. The catalog stays available for another source.
+							{installStep === "connect"
+								? "Ces identifiants servent seulement à lire le catalogue. Le mot de passe n’est pas renvoyé à l’écran."
+								: "Cochez les streams utiles. Les tables de bruit restent décochées. Bronze se charge plus tard, à l’étape Lier."}
 						</SheetDescription>
+						<ol className="mt-3 flex gap-2 text-xs">
+							<li
+								className={cn(
+									"rounded-md border px-2 py-1",
+									installStep === "connect"
+										? "border-foreground bg-foreground text-background"
+										: "border-border text-muted-foreground",
+								)}
+							>
+								1. Connexion
+							</li>
+							<li
+								className={cn(
+									"rounded-md border px-2 py-1",
+									installStep === "streams"
+										? "border-foreground bg-foreground text-background"
+										: "border-border text-muted-foreground",
+								)}
+							>
+								2. Streams
+							</li>
+						</ol>
 					</SheetHeader>
-					<div className="space-y-4 px-4 pb-6">
-						{selectedConnector && !activeId ? (
-							<div className="grid gap-3">
-								<div className="space-y-1">
+					<div className="min-h-0 flex-1 overflow-y-auto px-4 pb-4">
+						{installStep === "connect" && selectedConnector ? (
+							<div className="grid gap-3 sm:grid-cols-2">
+								<div className="space-y-1 sm:col-span-2">
 									<Label htmlFor="connection-name">
-										Name <span className="text-destructive">*</span>
+										Nom <span className="text-destructive">*</span>
 									</Label>
 									<Input
 										id="connection-name"
 										value={name}
 										onChange={(event) => setName(event.target.value)}
+										placeholder="ex. base-atelier"
 									/>
 								</div>
 								{Object.entries(properties).map(([key]) => {
@@ -857,8 +758,13 @@ export function SourcesPanel() {
 										return null;
 									}
 									const required = requiredFields.has(key);
+									const wide =
+										key === "host" || key === "url" || key === "base_url";
 									return (
-										<div key={key} className="space-y-1">
+										<div
+											key={key}
+											className={cn("space-y-1", wide ? "sm:col-span-2" : "")}
+										>
 											<Label htmlFor={key}>
 												{fieldLabel(key)}
 												{required ? (
@@ -868,7 +774,7 @@ export function SourcesPanel() {
 											{key === "sslmode" ? (
 												<select
 													id={key}
-													className="block w-full rounded-md border border-border bg-background px-2 py-1"
+													className="block h-9 w-full rounded-md border border-border bg-background px-2"
 													value={config[key] ?? "prefer"}
 													onChange={(event) =>
 														setConfig((current) => ({
@@ -899,7 +805,7 @@ export function SourcesPanel() {
 									);
 								})}
 								{(selectedConnector.secret_fields ?? []).map((field) => (
-									<div key={field} className="space-y-1">
+									<div key={field} className="space-y-1 sm:col-span-2">
 										<Label htmlFor={field}>
 											{fieldLabel(field)}{" "}
 											<span className="text-destructive">*</span>
@@ -919,15 +825,15 @@ export function SourcesPanel() {
 									</div>
 								))}
 								{FILE_CONNECTORS.has(selectedConnector.id) ? (
-									<div className="space-y-1">
+									<div className="space-y-1 sm:col-span-2">
 										<Label htmlFor="csv-file">
 											{selectedConnector.id === "csv"
-												? "CSV file"
+												? "Fichier CSV"
 												: selectedConnector.id === "excel"
-													? "Excel file"
+													? "Fichier Excel"
 													: selectedConnector.id === "parquet"
-														? "Parquet file"
-														: "Document file"}{" "}
+														? "Fichier Parquet"
+														: "Fichier document"}{" "}
 											<span className="text-destructive">*</span>
 										</Label>
 										<Input
@@ -948,63 +854,236 @@ export function SourcesPanel() {
 										/>
 									</div>
 								) : null}
-								<Button
-									onClick={() => void saveConnection()}
-									disabled={missingRequired() || installBusy}
-								>
-									{installBusy ? "Saving…" : "Save connection"}
-								</Button>
 							</div>
 						) : null}
-						{activeId ? (
-							<div className="space-y-3">
-								<div className="flex flex-wrap gap-2">
-									<Button
-										variant="outline"
-										disabled={test.isPending}
-										onClick={() => void runTest(activeId)}
-									>
-										Test
-									</Button>
-									<Button
-										variant="outline"
-										disabled={discover.isPending}
-										onClick={() => void discoverStreams(activeId)}
-									>
-										Discover
-									</Button>
-								</div>
-								{streamTable}
+						{installStep === "streams" ? (
+							<div className="space-y-4">
+								{discover.isPending && streams.length === 0 ? (
+									<p className="text-sm text-muted-foreground">
+										Lecture du catalogue…
+									</p>
+								) : null}
+								{streams.length > 0 ? (
+									<>
+										<p className="text-sm text-muted-foreground">
+											{selectedCount} stream{selectedCount > 1 ? "s" : ""}{" "}
+											retenu{selectedCount > 1 ? "s" : ""} sur {streams.length}.
+										</p>
+										<ul className="divide-y divide-border rounded-lg border border-border">
+											{streams.map((stream) => {
+												const emailColumns = (stream.columns ?? []).filter(
+													(column) => looksSensitive(column.name),
+												);
+												const otherColumns = (stream.columns ?? []).filter(
+													(column) => !looksSensitive(column.name),
+												);
+												return (
+													<li
+														key={stream.stream}
+														className="space-y-2 px-3 py-3"
+													>
+														<div className="flex flex-wrap items-center justify-between gap-2">
+															<label className="flex items-center gap-2 text-sm font-medium">
+																<Checkbox
+																	checked={Boolean(stream.selected)}
+																	onCheckedChange={(value) =>
+																		setStreams((current) =>
+																			current.map((item) =>
+																				item.stream === stream.stream
+																					? {
+																							...item,
+																							selected: value === true,
+																						}
+																					: item,
+																			),
+																		)
+																	}
+																/>
+																{stream.stream}
+																{stream.excluded ? (
+																	<span className="text-xs font-normal text-muted-foreground">
+																		bruit
+																	</span>
+																) : null}
+															</label>
+															<Button
+																size="sm"
+																variant="outline"
+																onClick={() =>
+																	activeId
+																		? void preview(activeId, stream.stream)
+																		: undefined
+																}
+															>
+																Aperçu
+															</Button>
+														</div>
+														<details className="text-xs text-muted-foreground">
+															<summary className="cursor-pointer">
+																Colonnes sensibles
+																{(stream.sensitive_columns ?? []).length > 0
+																	? ` · ${(stream.sensitive_columns ?? []).join(", ")}`
+																	: ""}
+															</summary>
+															<div className="mt-2 space-y-2">
+																{emailColumns.map((column) => (
+																	<label
+																		key={column.name}
+																		className="mr-2 inline-flex items-center gap-1"
+																	>
+																		<Checkbox
+																			checked={(
+																				stream.sensitive_columns ?? []
+																			).includes(column.name)}
+																			onCheckedChange={(value) =>
+																				setStreams((current) =>
+																					current.map((item) => {
+																						if (item.stream !== stream.stream) {
+																							return item;
+																						}
+																						const selected = new Set(
+																							item.sensitive_columns ?? [],
+																						);
+																						if (value === true) {
+																							selected.add(column.name);
+																						} else {
+																							selected.delete(column.name);
+																						}
+																						return {
+																							...item,
+																							sensitive_columns: [...selected],
+																						};
+																					}),
+																				)
+																			}
+																		/>
+																		{column.name}
+																	</label>
+																))}
+																<div className="flex flex-wrap items-center gap-2">
+																	<select
+																		className="rounded-md border border-border bg-background px-2 py-1"
+																		value={sensitivePick[stream.stream] ?? ""}
+																		onChange={(event) =>
+																			setSensitivePick((current) => ({
+																				...current,
+																				[stream.stream]: event.target.value,
+																			}))
+																		}
+																	>
+																		<option value="">
+																			Ajouter une colonne sensible
+																		</option>
+																		{otherColumns.map((column) => (
+																			<option
+																				key={column.name}
+																				value={column.name}
+																			>
+																				{column.name}
+																			</option>
+																		))}
+																	</select>
+																	<Button
+																		size="sm"
+																		variant="outline"
+																		disabled={!sensitivePick[stream.stream]}
+																		onClick={() => {
+																			const column =
+																				sensitivePick[stream.stream];
+																			if (!column) return;
+																			setStreams((current) =>
+																				current.map((item) => {
+																					if (item.stream !== stream.stream) {
+																						return item;
+																					}
+																					const selected = new Set(
+																						item.sensitive_columns ?? [],
+																					);
+																					selected.add(column);
+																					return {
+																						...item,
+																						sensitive_columns: [...selected],
+																					};
+																				}),
+																			);
+																		}}
+																	>
+																		Ajouter
+																	</Button>
+																</div>
+															</div>
+														</details>
+													</li>
+												);
+											})}
+										</ul>
+									</>
+								) : null}
 								{previewRows.length > 0 ? (
 									<div className="space-y-2">
 										<p className="text-sm font-medium">
-											Preview · {previewStream}
+											Aperçu · {previewStream}
 										</p>
-										<Table>
-											<TableHeader>
-												<TableRow>
-													{previewColumns.map((column) => (
-														<TableHead key={column}>{column}</TableHead>
-													))}
-												</TableRow>
-											</TableHeader>
-											<TableBody>
-												{previewRows.slice(0, 5).map((row, index) => (
-													<TableRow key={index}>
+										<div className="overflow-x-auto rounded-lg border border-border">
+											<Table>
+												<TableHeader>
+													<TableRow>
 														{previewColumns.map((column) => (
-															<TableCell key={column}>
-																{displayPreviewValue(row[column])}
-															</TableCell>
+															<TableHead key={column}>{column}</TableHead>
 														))}
 													</TableRow>
-												))}
-											</TableBody>
-										</Table>
+												</TableHeader>
+												<TableBody>
+													{previewRows.slice(0, 5).map((row, index) => (
+														<TableRow key={index}>
+															{previewColumns.map((column) => (
+																<TableCell key={column}>
+																	{displayPreviewValue(row[column])}
+																</TableCell>
+															))}
+														</TableRow>
+													))}
+												</TableBody>
+											</Table>
+										</div>
 									</div>
 								) : null}
 							</div>
 						) : null}
 					</div>
+					<SheetFooter className="border-t border-border">
+						{installStep === "connect" ? (
+							<Button
+								onClick={() => void saveConnection()}
+								disabled={missingRequired() || installBusy}
+							>
+								{installBusy
+									? "Connexion en cours…"
+									: "Enregistrer et lire le catalogue"}
+							</Button>
+						) : (
+							<div className="flex w-full flex-wrap justify-end gap-2">
+								{activeId ? (
+									<Button
+										variant="outline"
+										disabled={discover.isPending}
+										onClick={() => void discoverStreams(activeId)}
+									>
+										Relire le catalogue
+									</Button>
+								) : null}
+								<Button
+									disabled={!activeId || streams.length === 0}
+									onClick={async () => {
+										await saveSelection();
+										setInstallOpen(false);
+									}}
+								>
+									Enregistrer la sélection
+								</Button>
+							</div>
+						)}
+					</SheetFooter>
 				</SheetContent>
 			</Sheet>
 		</div>

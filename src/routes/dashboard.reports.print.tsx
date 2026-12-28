@@ -6,11 +6,12 @@ import { ReportsPanel } from "@/components/semforge/reports-panel";
 const printSearchSchema = z.object({
 	from: z.string().optional(),
 	to: z.string().optional(),
+	domain: z.string().optional(),
 });
 
 export const Route = createFileRoute("/dashboard/reports/print")({
 	validateSearch: printSearchSchema,
-	head: () => ({ meta: [{ title: "Print report" }] }),
+	head: () => ({ meta: [{ title: "Imprimer le rapport" }] }),
 	component: () => {
 		const search = Route.useSearch();
 		return (

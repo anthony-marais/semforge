@@ -20,6 +20,33 @@ Un chantier à la fois, fermé par une preuve. Les rangs 0 à 9 sont livrés.
 | 13   | CI plane                                                       | Les tests d’attaque tournent avec le plane          | unit + attack verts                                       |
 | 14   | Catalogue par familles                                         | SQL Server, Excel, Parquet, S3, JDBC, REST          | Tuile = implémentation ; extract Bronze ; oracle inchangé |
 | 15   | Ontologie visuelle                                             | Graphe, candidats, activation humaine               | Recette propose `saas_revenue` ; rien n’est publié        |
+| 16   | Ontologie de domaine                                           | Connaissance puis mapping, juste après Sources      | Setup · Ontology montre `ontology.yaml` et le mapping     |
+
+## Chantier ultérieur, décision écrite
+
+| Rang | Chantier                       | Pourquoi plus tard                                 | Preuve                                                                       |
+| ---- | ------------------------------ | -------------------------------------------------- | ---------------------------------------------------------------------------- |
+| 17   | Versioning Git des définitions | Après signature, atelier et multi-domaines stables | Tag `{domain}/v{n}` = même `content_hash` ; le live ne suit pas un merge Git |
+
+Détail : [versioning Git](../03-couches/versioning-git.md). Décision : [ADR V2-12](../02-architecture/decisions/adr-v2-12-versioning-git.md).
+
+## Proposition suivante, pas encore décidée
+
+Clarification du 28 décembre 2026 : distinguer conception de la connaissance et intégration. Détail et preuves proposées : [schéma technique et méthodologique](../../schema-architecture.md).
+
+| Rang | Chantier                                          | Preuve visée                                                                                         |
+| ---- | ------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| 18   | Docs : deux temporalités                          | Livré le 28 décembre 2026 : conception et mapping séparés                                            |
+| 19   | Ontology Engine                                   | Livré : ontologie invalide refusée ; domaine, version et hash identifiables                          |
+| 20   | Blast radius d’ontologie                          | Livré : Check liste les objets touchés ; live inchangé                                               |
+| 21   | Mapping Engine explicable                         | Livré : claim avec provenance et confiance ; rien n’est activé seul                                  |
+| 22   | `same` / `narrower` / `unresolved` sur le mapping | Livré : correspondance visible ; société CRM ≠ compte ; rien n’est fusionné                          |
+| 22b  | Domain Discovery depuis la source                 | Livré : packs connus et domaines candidats depuis Discover ; Bronze ensuite ; rien n’est activé seul |
+| 23   | Modèle canonique nommé                            | Livré : ontologie → mapping → `dim_account` → Ossie ; rien n’est publié                              |
+| 24   | Glossaire transversal                             | Correspondance sans fusion de domaines                                                               |
+| 25   | Semantic Generation assistée                      | Brouillon Ossie sans montant ; règles signées                                                        |
+
+Ces rangs n’entrent dans le plan livrable qu’après décision écrite. Le rang 17 Git reste ultérieur.
 
 ## Hors de ce plan tant qu’une décision n’est pas écrite
 
@@ -27,4 +54,4 @@ Migration du Gold hors Postgres. Cluster SereneDB. Intégration binaire d’un p
 
 ## Phrase
 
-Semforge accueille une organisation, connecte ses sources, propose les domaines métier que ces sources permettent, construit un médaillon, et publie des modèles sémantiques Ossie signés. Les outils de reporting et les LLM lisent ces modèles. Un chiffre cité reste un chiffre signé.
+Semforge accueille une organisation, connecte ses sources, lit l’ontologie de domaine, mappe les concepts, construit un médaillon, et publie des modèles sémantiques Ossie signés. Les outils de reporting et les LLM lisent ces modèles. Un chiffre cité reste un chiffre signé.

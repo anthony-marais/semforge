@@ -1,11 +1,12 @@
 # Écran — Build
 
-`/dashboard/build`. Onglets Models, DAG, SQL, Gold. Visible pour `owner`, `admin`, `integrator`. Le `reader` voit les métriques signées et le schéma warehouse.
+`/dashboard/build`. Atelier graphique du médaillon dbt, reconstruit dans Semforge sur le geste d’un poste wickd : arbre des modèles, DAG live, inspecteur, preview, tests, historique. Visible pour `owner`, `admin`, `integrator`. Le `reader` voit les métriques signées et le schéma warehouse.
 
-- Models : un clic ouvre SQL sur ce nœud (`tab` + `node`)
-- DAG : streams, staging, intermediate, gold, métriques ; un clic ouvre SQL
-- SQL : le premier nœud gold, ou le `node` d’URL, est sélectionné
-- Gold : tables repliables, preview bornée
+- Arbre : Bronze, staging, Silver, Gold, métriques. Recherche et filtres de couche.
+- DAG : nœuds par couche, statut de run, zoom, pan, sélection. Un clic ouvre l’inspecteur (`node` d’URL).
+- Inspecteur : SQL compilé, lignes, amont, aval.
+- Bas d’écran : preview bornée, tests, historique, brouillon SQL tenant, schéma Gold.
+- **Build draft** et **Test draft** reconstruisent le brouillon. Rien n’est publié.
 
 Santé : « Live signed » ou « Draft open », fingerprint same ou different.
 

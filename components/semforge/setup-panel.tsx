@@ -1,58 +1,63 @@
 "use client";
 
-import {
-	CheckIcon,
-	DatabaseIcon,
-	GitCompareIcon,
-	Link2Icon,
-	LockIcon,
-	NetworkIcon,
-	PackageIcon,
-	PenLineIcon,
-} from "lucide-react";
-
+import Link from "@/components/routing/link";
+import { BronzeLoadCard } from "@/components/semforge/bronze-load-card";
 import { DomainsPanel } from "@/components/semforge/domains-panel";
+import { OntologyKnowledgePanel } from "@/components/semforge/ontology-knowledge-panel";
 import { OntologyPanel } from "@/components/semforge/ontology-panel";
-import { PacksPanel } from "@/components/semforge/packs-panel";
+import { RetainDomainPanel } from "@/components/semforge/retain-domain-panel";
+import {
+	SETUP_STEPS,
+	SetupRail,
+	type SetupStep,
+	setupHref,
+} from "@/components/semforge/setup-rail";
 import { SourcesPanel } from "@/components/semforge/sources-panel";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
-import { useActiveDomain } from "@/hooks/use-active-domain";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import {
+	useActiveDomain,
+	useDomainRows,
+	useSetActiveDomain,
+} from "@/hooks/use-active-domain";
 import { useProgressRouter } from "@/hooks/use-progress-router";
-import { cn } from "@/lib/utils";
-import { trpc } from "@/trpc/client";
+import { useSetupProgress } from "@/hooks/use-setup-progress";
+import { domainTitle, hrefWithDomain } from "@/lib/semforge/domain";
 
-export const SETUP_STEPS = [
-	{ id: "sources", label: "Sources", icon: DatabaseIcon },
-	{ id: "ontology", label: "Ontology", icon: NetworkIcon },
-	{ id: "pack", label: "Pack", icon: PackageIcon },
-	{ id: "bind", label: "Bind", icon: Link2Icon },
-	{ id: "check", label: "Check", icon: GitCompareIcon },
-	{ id: "sign", label: "Sign", icon: PenLineIcon },
-] as const;
+export { SETUP_STEPS, type SetupStep };
 
-export type SetupStep = (typeof SETUP_STEPS)[number]["id"];
-
-type ConnectionRow = { last_load_at?: string | null };
-type DomainRow = {
-	domain?: string;
-	state?: string;
-	signed_version?: number | null;
-	draft_batch?: string | null;
+const STEP_COPY: Record<SetupStep, { title: string; lead: string }> = {
+	sources: {
+		title: "Brancher une source",
+		lead: "Enregistrez la connexion, puis choisissez les streams. Semforge lit le catalogue. Les lignes restent dans votre base jusqu’à l’étape Lier.",
+	},
+	ontology: {
+		title: "Lire ce que Discovery propose",
+		lead: "L’ontologie nomme les domaines présents dans vos sources. Relisez les concepts, puis passez à Domaine pour en retenir un.",
+	},
+	pack: {
+		title: "Retenir un domaine",
+		lead: "Choisissez un candidat. Semforge écrit le modèle de ce tenant. Rien n’est publié.",
+	},
+	bind: {
+		title: "Lier les streams, puis charger Bronze",
+		lead: "Chaque entrée du modèle doit pointer vers un stream. Ensuite seulement, chargez la copie figée que dbt lira.",
+	},
+	build: {
+		title: "Construire le brouillon",
+		lead: "Ouvrez l’atelier et lancez la construction. Le lot reste privé jusqu’à la signature.",
+	},
+	check: {
+		title: "Vérifier le brouillon",
+		lead: "Comparez le brouillon au live, relisez les identités ouvertes, puis passez à Signer.",
+	},
+	sign: {
+		title: "Signer et publier",
+		lead: "Un owner ou un admin fige la définition. Les lectures citent ensuite cette version.",
+	},
 };
-type OntologyRow = { claims?: unknown[] };
-type DefinitionRow = {
-	signed?: { version: number } | null;
-	draft?: { version: number } | null;
-};
-type IdentityRow = { unresolved?: unknown[] };
-
-function setupHref(step: SetupStep, pack?: string) {
-	const params = new URLSearchParams({ step });
-	if (pack) params.set("pack", pack);
-	return `/dashboard/setup?${params.toString()}`;
-}
 
 export function SetupPanel({
 	initialStep,
@@ -61,33 +66,19 @@ export function SetupPanel({
 	initialStep?: SetupStep;
 	initialPack?: string;
 }) {
-	const context = trpc.semforge.context.useQuery();
-	const domain = useActiveDomain();
-	const definition = trpc.semforge.definition.useQuery(
-		{ domain },
-		{ retry: false },
-	);
-	const connections = trpc.semforge.connections.useQuery(undefined, {
-		enabled: Boolean(context.data?.canIntegrate),
-		retry: false,
-	});
-	const ontology = trpc.semforge.ontology.useQuery(undefined, {
-		enabled: Boolean(context.data?.canIntegrate),
-		retry: false,
-	});
-	const domains = trpc.semforge.domains.useQuery(undefined, { retry: false });
-	const identity = trpc.semforge.identity.useQuery(
-		{ domain },
-		{ enabled: Boolean(context.data?.canIntegrate), retry: false },
-	);
+	const progress = useSetupProgress();
 	const router = useProgressRouter();
+	const setDomain = useSetActiveDomain();
+	const domain = useActiveDomain();
+	const domainRows = useDomainRows();
 	const step = initialStep ?? "sources";
+	const copy = STEP_COPY[step];
 
-	const goTo = (next: SetupStep, pack?: string) => {
-		router.push(setupHref(next, pack));
+	const goTo = (next: SetupStep, pack?: string, nextDomain?: string) => {
+		router.push(setupHref(next, pack, nextDomain ?? progress.domain));
 	};
 
-	if (context.isPending || definition.isPending) {
+	if (progress.isPending) {
 		return (
 			<div className="space-y-3">
 				<Skeleton className="h-8 w-48" />
@@ -96,153 +87,162 @@ export function SetupPanel({
 		);
 	}
 
-	if (context.isError || definition.isError) {
+	if (progress.isError) {
 		return (
 			<p className="text-sm text-muted-foreground">
-				Setup could not load the workspace. Retry this page, then open Sources.
+				Le parcours n’a pas pu charger l’espace. Réessayez, puis ouvrez Sources.
 			</p>
 		);
 	}
 
-	if (!context.data?.canIntegrate) {
+	if (!progress.context.data?.canIntegrate) {
 		return <DomainsPanel section="reader" />;
 	}
-
-	const signed = (definition.data as DefinitionRow | undefined)?.signed;
-	const hasDraft = Boolean(
-		(definition.data as DefinitionRow | undefined)?.draft,
-	);
-	const loadedSource = (
-		(connections.data as ConnectionRow[] | undefined) ?? []
-	).some((row) => Boolean(row.last_load_at));
-	const ontologyProposed =
-		((ontology.data as OntologyRow | undefined)?.claims ?? []).length > 0;
-	const domainRows = (domains.data as DomainRow[] | undefined) ?? [];
-	const packActivated = domainRows.some((row) => row.state === "active");
-	const goldDraft = Boolean(
-		domainRows.find((row) => row.domain === domain)?.draft_batch,
-	);
-	const unresolvedCount = (
-		(identity.data as IdentityRow | undefined)?.unresolved ?? []
-	).length;
-	const identityReady = identity.isSuccess;
-	const checkDone = goldDraft && identityReady && unresolvedCount === 0;
-	const signDone = Boolean(signed);
-
-	const doneByStep: Record<SetupStep, boolean> = {
-		sources: loadedSource,
-		ontology: ontologyProposed,
-		pack: packActivated,
-		bind: hasDraft,
-		check: checkDone,
-		sign: signDone,
-	};
-	const canLeave: Record<SetupStep, boolean> = {
-		sources: loadedSource,
-		ontology: ontologyProposed,
-		pack: packActivated,
-		bind: hasDraft,
-		check: goldDraft,
-		sign: true,
-	};
-	const blockedReason: Record<SetupStep, string> = {
-		sources: "Load at least one source before Ontology.",
-		ontology: "Propose the ontology before Pack.",
-		pack: "Install a pack before Bind.",
-		bind: "Save a draft before Check.",
-		check: "Build a draft before Sign.",
-		sign: "",
-	};
 
 	const stepIndex = SETUP_STEPS.findIndex((item) => item.id === step);
 	const nextStep = SETUP_STEPS[stepIndex + 1];
 	const previousStep = SETUP_STEPS[stepIndex - 1];
-	const canAdvance = canLeave[step];
+	const canAdvance = progress.canLeave[step];
+	const buildHref = hrefWithDomain("/dashboard/build", progress.domain);
+	const domainOptions =
+		domainRows.length > 0
+			? domainRows
+					.map((row) => row.domain)
+					.filter((item): item is string => Boolean(item))
+			: [domain];
 
 	return (
-		<div className="space-y-4">
-			<p className="text-sm text-muted-foreground">
-				Six steps to publish a signed model: connect sources, read the ontology
-				proposal, install a pack, bind streams, check the draft, then sign.
-			</p>
-			{signed ? (
-				<Card>
-					<CardContent className="pt-6 text-sm">
-						Already signed, version {signed.version}. A new draft stays private
-						until the next signature.
-					</CardContent>
-				</Card>
+		<div className="space-y-6">
+			<div className="flex flex-wrap items-start justify-between gap-3">
+				<div className="space-y-1">
+					<p className="text-xs text-muted-foreground">
+						Étape {stepIndex + 1} sur {SETUP_STEPS.length}
+					</p>
+					<h1 className="text-lg font-bold sm:text-xl">{copy.title}</h1>
+					<p className="max-w-2xl text-sm text-muted-foreground">{copy.lead}</p>
+				</div>
+				<div className="space-y-1">
+					<label
+						className="text-xs text-muted-foreground"
+						htmlFor="setup-domain"
+					>
+						Domaine en cours
+					</label>
+					<select
+						id="setup-domain"
+						className="block h-8 rounded-md border border-border bg-background px-2 text-sm"
+						value={domain}
+						onChange={(event) => setDomain(event.target.value)}
+					>
+						{domainOptions.map((item) => (
+							<option key={item} value={item}>
+								{domainTitle(item, "fr")}
+							</option>
+						))}
+					</select>
+					<p className="max-w-56 text-xs text-muted-foreground">
+						Ce sélecteur change le domaine déjà retenu.{" "}
+						<Link
+							href={setupHref("pack", undefined, domain)}
+							className="underline"
+						>
+							Retenir un nouveau domaine
+						</Link>
+					</p>
+				</div>
+			</div>
+			{progress.signed ? (
+				<p className="text-sm text-muted-foreground">
+					Version signée {progress.signed.version}. Un nouveau brouillon reste
+					privé jusqu’à la prochaine signature.
+				</p>
 			) : null}
-			<ol className="flex gap-2 overflow-x-auto pb-1">
-				{SETUP_STEPS.map((item, index) => {
-					const Icon = item.icon;
-					const isActive = item.id === step;
-					const isDone = doneByStep[item.id];
-					const previous = SETUP_STEPS[index - 1];
-					const isBlocked = Boolean(previous && !canLeave[previous.id]);
-					return (
-						<li key={item.id} className="shrink-0">
-							<button
-								type="button"
-								onClick={() => goTo(item.id, initialPack)}
-								aria-current={isActive ? "step" : undefined}
-								className={cn(
-									"inline-flex h-8 items-center gap-1.5 rounded-md border px-2.5 text-sm",
-									isActive
-										? "border-[var(--signal)] bg-primary text-primary-foreground"
-										: isDone
-											? "border-border bg-muted"
-											: isBlocked
-												? "border-border bg-background text-muted-foreground"
-												: "border-border bg-background",
-								)}
-							>
-								{isDone ? (
-									<CheckIcon className="size-3.5" />
-								) : isBlocked ? (
-									<LockIcon className="size-3.5" />
-								) : (
-									<Icon className="size-3.5" />
-								)}
-								{index + 1}. {item.label}
-								{isDone ? (
-									<span className="sr-only">done</span>
-								) : isBlocked ? (
-									<span className="sr-only">blocked</span>
-								) : null}
-							</button>
-						</li>
-					);
-				})}
-			</ol>
+			<SetupRail
+				step={step}
+				doneByStep={progress.doneByStep}
+				canLeave={progress.canLeave}
+				onSelect={(next) => goTo(next, initialPack)}
+			/>
 			{step === "sources" ? <SourcesPanel /> : null}
 			{step === "ontology" ? (
-				<OntologyPanel
-					onActivate={(pack) => {
-						goTo("pack", pack);
+				<Tabs defaultValue="knowledge">
+					<TabsList>
+						<TabsTrigger value="knowledge">Connaissance</TabsTrigger>
+						<TabsTrigger value="mapping">Mapping</TabsTrigger>
+					</TabsList>
+					<TabsContent value="knowledge">
+						<OntologyKnowledgePanel />
+					</TabsContent>
+					<TabsContent value="mapping">
+						<OntologyPanel
+							onActivate={(nextDomain) => {
+								setDomain(nextDomain);
+								goTo("pack", nextDomain, nextDomain);
+							}}
+						/>
+					</TabsContent>
+				</Tabs>
+			) : null}
+			{step === "pack" ? (
+				<RetainDomainPanel
+					onRetained={(nextDomain) => {
+						setDomain(nextDomain);
+						goTo("bind", undefined, nextDomain);
 					}}
 				/>
 			) : null}
-			{step === "pack" ? (
-				<PacksPanel initialPack={initialPack} onUsePack={() => goTo("bind")} />
+			{step === "bind" ? (
+				<div className="space-y-4">
+					<DomainsPanel section="bind" />
+					<BronzeLoadCard />
+				</div>
 			) : null}
-			{step === "bind" ? <DomainsPanel section="bind" /> : null}
+			{step === "build" ? (
+				<Card>
+					<CardContent className="space-y-3 pt-6 text-sm">
+						{progress.loadedSource ? null : <BronzeLoadCard />}
+						<p>
+							{progress.goldDraft
+								? "Un lot Gold brouillon est prêt. Ouvrez l’atelier pour inspecter les modèles, ou passez à Vérifier."
+								: progress.loadedSource
+									? "Liez les streams, puis ouvrez l’atelier et construisez le brouillon. Rien n’est publié."
+									: "Chargez Bronze, puis ouvrez l’atelier et construisez le brouillon. Rien n’est publié."}
+						</p>
+						<div className="flex flex-wrap gap-2">
+							<Button onClick={() => router.push(buildHref)}>
+								Ouvrir l’atelier
+							</Button>
+							<Button
+								variant="outline"
+								disabled={!progress.goldDraft}
+								onClick={() => goTo("check")}
+							>
+								Vérifier le brouillon
+							</Button>
+						</div>
+					</CardContent>
+				</Card>
+			) : null}
 			{step === "check" ? <DomainsPanel section="check" /> : null}
 			{step === "sign" ? <DomainsPanel section="sign" /> : null}
-			{!canAdvance && blockedReason[step] ? (
-				<p className="text-sm text-muted-foreground">{blockedReason[step]}</p>
-			) : null}
-			{step === "check" && identity.isError ? (
+			{!canAdvance && progress.blockedReason[step] ? (
 				<p className="text-sm text-muted-foreground">
-					Identities could not be loaded. Check stays open until they can be
-					read.
+					{progress.blockedReason[step]}
 				</p>
 			) : null}
-			{step === "check" && unresolvedCount > 0 ? (
+			{step === "check" && progress.identity.isError ? (
 				<p className="text-sm text-muted-foreground">
-					{unresolvedCount} still open{" "}
-					{unresolvedCount === 1 ? "identity" : "identities"}. Check stays open
-					until they are resolved.
+					Les identités n’ont pas pu être chargées. Vérifier reste ouvert
+					jusqu’à leur lecture.
+				</p>
+			) : null}
+			{step === "check" && progress.unresolvedCount > 0 ? (
+				<p className="text-sm text-muted-foreground">
+					{progress.unresolvedCount}{" "}
+					{progress.unresolvedCount === 1
+						? "identité encore ouverte"
+						: "identités encore ouvertes"}
+					. Vérifier reste ouvert jusqu’à leur résolution.
 				</p>
 			) : null}
 			<div className="flex justify-between">
@@ -253,7 +253,7 @@ export function SetupPanel({
 						if (previousStep) goTo(previousStep.id, initialPack);
 					}}
 				>
-					Previous step
+					Étape précédente
 				</Button>
 				<Button
 					disabled={!nextStep || !canAdvance}
@@ -261,9 +261,18 @@ export function SetupPanel({
 						if (nextStep && canAdvance) goTo(nextStep.id, initialPack);
 					}}
 				>
-					{nextStep ? `Next: ${nextStep.label}` : "Last step"}
+					{nextStep ? `Suivant : ${nextStep.label}` : "Dernière étape"}
 				</Button>
 			</div>
+			{step === "build" ? (
+				<p className="text-sm text-muted-foreground">
+					L’atelier reste plein écran.{" "}
+					<Link href={buildHref} className="underline">
+						Ouvrir l’atelier
+					</Link>
+					, puis revenez ici pour vérifier.
+				</p>
+			) : null}
 		</div>
 	);
 }

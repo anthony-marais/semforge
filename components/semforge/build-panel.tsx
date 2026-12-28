@@ -1,10 +1,14 @@
 "use client";
 
-import { AtelierPanel } from "@/components/semforge/atelier-panel";
+import Link from "@/components/routing/link";
+import { BronzeLoadCard } from "@/components/semforge/bronze-load-card";
 import { CatalogPanel } from "@/components/semforge/catalog-panel";
+import { MedallionWorkbench } from "@/components/semforge/medallion-workbench";
+import { SetupRail, setupHref } from "@/components/semforge/setup-rail";
+import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useProgressRouter } from "@/hooks/use-progress-router";
+import { useSetupProgress } from "@/hooks/use-setup-progress";
 import { trpc } from "@/trpc/client";
 
 const BUILD_TABS = ["models", "dag", "sql", "gold"] as const;
@@ -18,12 +22,8 @@ export function BuildPanel({
 	initialNode?: string;
 }) {
 	const context = trpc.semforge.context.useQuery();
+	const progress = useSetupProgress();
 	const router = useProgressRouter();
-	const tab = initialTab ?? "models";
-
-	const openSql = (node: string) => {
-		router.push(`/dashboard/build?tab=sql&node=${encodeURIComponent(node)}`);
-	};
 
 	if (context.isPending) {
 		return (
@@ -38,49 +38,51 @@ export function BuildPanel({
 		return (
 			<div className="space-y-4">
 				<p className="text-sm text-muted-foreground">
-					Signed metrics and the Gold schema. Draft models stay with the
-					integrator.
+					Métriques signées et schéma Gold. Les modèles brouillon restent chez
+					l’intégrateur.
 				</p>
 				<CatalogPanel section="all" />
 			</div>
 		);
 	}
 
-	const changeTab = (value: string | number | null) => {
-		const next =
-			typeof value === "string" && BUILD_TABS.includes(value as BuildTab)
-				? (value as BuildTab)
-				: "models";
-		router.push(`/dashboard/build?tab=${next}`);
-	};
+	const initialPane =
+		initialTab === "gold" ? "gold" : initialTab === "sql" ? "draft" : "preview";
+	const checkHref = setupHref("check", undefined, progress.domain);
+	const bindHref = setupHref("bind", undefined, progress.domain);
 
 	return (
 		<div className="space-y-4">
-			<CatalogPanel section="metrics" />
-			<Tabs value={tab} onValueChange={changeTab}>
-				<TabsList>
-					<TabsTrigger value="models">Models</TabsTrigger>
-					<TabsTrigger value="dag">DAG</TabsTrigger>
-					<TabsTrigger value="sql">SQL</TabsTrigger>
-					<TabsTrigger value="gold">Gold</TabsTrigger>
-				</TabsList>
-				<TabsContent value="models">
-					<AtelierPanel view="models" onOpenSql={openSql} />
-				</TabsContent>
-				<TabsContent value="dag">
-					<AtelierPanel view="dag" onOpenSql={openSql} />
-				</TabsContent>
-				<TabsContent value="sql">
-					<AtelierPanel
-						view="sql"
-						initialNode={initialNode}
-						onOpenSql={openSql}
-					/>
-				</TabsContent>
-				<TabsContent value="gold">
-					<CatalogPanel section="gold" />
-				</TabsContent>
-			</Tabs>
+			<SetupRail
+				step="build"
+				doneByStep={progress.doneByStep}
+				canLeave={progress.canLeave}
+				onSelect={(next) =>
+					router.push(setupHref(next, undefined, progress.domain))
+				}
+			/>
+			<p className="text-sm text-muted-foreground">
+				Atelier dbt graphique du médaillon brouillon. Sélectionnez un nœud,
+				inspectez le SQL, puis construisez. Rien n’est publié sans signature.
+			</p>
+			{!progress.hasDraft && !progress.signed ? (
+				<p className="text-sm text-muted-foreground">
+					Liez les streams, puis construisez.{" "}
+					<Link href={bindHref} className="underline">
+						Retour à Lier
+					</Link>
+				</p>
+			) : null}
+			{progress.hasDraft && !progress.loadedSource ? <BronzeLoadCard /> : null}
+			<MedallionWorkbench initialNode={initialNode} initialPane={initialPane} />
+			<div className="flex justify-end">
+				<Button
+					disabled={!progress.goldDraft}
+					onClick={() => router.push(checkHref)}
+				>
+					Vérifier le brouillon
+				</Button>
+			</div>
 		</div>
 	);
 }

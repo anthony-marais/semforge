@@ -6,3 +6,4 @@
 - [Atelier dbt](atelier-dbt.md)
 - [Gold et Ossie](gold-ossie.md)
 - [Lecture, LLM, RAG](lecture-llm-rag.md)
+- [Versioning Git](versioning-git.md) — décidé, construction ultérieure

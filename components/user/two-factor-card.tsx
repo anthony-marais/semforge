@@ -53,10 +53,9 @@ export function TwoFactorCard({
 	return (
 		<Card>
 			<CardHeader>
-				<CardTitle>Two-factor Authentication</CardTitle>
+				<CardTitle>Authentification à deux facteurs</CardTitle>
 				<CardDescription>
-					Set up Two-factor Authentication method to further secure your
-					account.
+					Ajoutez une méthode à deux facteurs pour protéger le compte.
 				</CardDescription>
 			</CardHeader>
 			<CardContent>
@@ -65,8 +64,8 @@ export function TwoFactorCard({
 						<Alert>
 							<KeyRoundIcon className="size-4 shrink-0" />
 							<AlertDescription>
-								Two-factor authentication requires a password. Set a password
-								for your account first, then return here to finish setup.
+								L’authentification à deux facteurs exige un mot de passe.
+								Définissez-en un, puis revenez ici pour terminer.
 							</AlertDescription>
 						</Alert>
 						<Button
@@ -78,7 +77,7 @@ export function TwoFactorCard({
 									?.scrollIntoView({ behavior: "smooth", block: "center" })
 							}
 						>
-							Set a password first
+							Définir d’abord un mot de passe
 						</Button>
 					</div>
 				) : user?.twoFactorEnabled ? (
@@ -86,7 +85,7 @@ export function TwoFactorCard({
 						<Alert variant="success">
 							<ShieldCheckIcon className="size-4 shrink-0 text-green-500" />
 							<AlertDescription>
-								You have two-factor authentication enabled for your account.
+								L’authentification à deux facteurs est activée sur ce compte.
 							</AlertDescription>
 						</Alert>
 						<div className="flex flex-wrap gap-2">
@@ -95,14 +94,14 @@ export function TwoFactorCard({
 								type="button"
 								variant="outline"
 							>
-								Regenerate backup codes
+								Régénérer les codes de secours
 							</Button>
 							<Button
 								onClick={handleShowTwoFactorModal}
 								type="button"
 								variant="default"
 							>
-								Disable Two-factor Authentication
+								Désactiver l’authentification à deux facteurs
 							</Button>
 						</div>
 					</div>
@@ -111,7 +110,7 @@ export function TwoFactorCard({
 						<Alert>
 							<ShieldCheck className="size-4 shrink-0" />
 							<AlertDescription>
-								Secure your account with an extra layer of security.
+								Protégez le compte avec une couche de sécurité supplémentaire.
 							</AlertDescription>
 						</Alert>
 						<div className="flex justify-start">
@@ -120,7 +119,7 @@ export function TwoFactorCard({
 								variant="default"
 								onClick={handleShowTwoFactorModal}
 							>
-								Set up a new Factor
+								Configurer un nouveau facteur
 							</Button>
 						</div>
 					</div>

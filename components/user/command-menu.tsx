@@ -3,6 +3,7 @@
 import NiceModal, { type NiceModalHocProps } from "@ebay/nice-modal-react";
 import {
 	BotIcon,
+	Building2Icon,
 	FileTextIcon,
 	GaugeIcon,
 	RadioIcon,
@@ -21,8 +22,10 @@ import {
 	CommandItem,
 	CommandList,
 } from "@/components/ui/command";
+import { useActiveDomain } from "@/hooks/use-active-domain";
 import { useRouter } from "@/hooks/use-app-navigation";
 import { useEnhancedModal } from "@/hooks/use-enhanced-modal";
+import { hrefWithDomain } from "@/lib/semforge/domain";
 import { trpc } from "@/trpc/client";
 
 type NavItem = {
@@ -31,98 +34,71 @@ type NavItem = {
 	icon: React.ComponentType<{ className?: string }>;
 };
 
-const accountNavItems: NavItem[] = [
-	{
-		title: "Revenue",
-		href: "/dashboard",
-		icon: GaugeIcon,
-	},
-	{
-		title: "Reports",
-		href: "/dashboard/reports",
-		icon: FileTextIcon,
-	},
-	{
-		title: "Assistant",
-		href: "/dashboard/assistant",
-		icon: BotIcon,
-	},
-	{
-		title: "Settings",
-		href: "/dashboard/settings",
-		icon: SettingsIcon,
-	},
-	{
-		title: "Profile",
-		href: "/dashboard/settings?tab=profile",
-		icon: SettingsIcon,
-	},
-	{
-		title: "Security",
-		href: "/dashboard/settings?tab=security",
-		icon: SettingsIcon,
-	},
-	{
-		title: "Sessions",
-		href: "/dashboard/settings?tab=sessions",
-		icon: SettingsIcon,
-	},
-];
-
-const integratorNavItems: NavItem[] = [
-	{
-		title: "Setup",
-		href: "/dashboard/setup",
-		icon: WrenchIcon,
-	},
-	{
-		title: "Build",
-		href: "/dashboard/build",
-		icon: WorkflowIcon,
-	},
-	{
-		title: "Activity",
-		href: "/dashboard/activity",
-		icon: RadioIcon,
-	},
-];
-
-const organizationNavItems: NavItem[] = [
-	{
-		title: "Organization",
-		href: "/dashboard/organization/settings?tab=general",
-		icon: SettingsIcon,
-	},
-	{
-		title: "Members",
-		href: "/dashboard/organization/settings?tab=members",
-		icon: UsersIcon,
-	},
-];
-
 export type CommandMenuProps = NiceModalHocProps;
 
 export const CommandMenu = NiceModal.create<CommandMenuProps>(() => {
 	const modal = useEnhancedModal();
 	const router = useRouter();
+	const domain = useActiveDomain();
 	const context = trpc.semforge.context.useQuery(undefined, { retry: false });
 	const canIntegrate = Boolean(context.data?.canIntegrate);
 
+	const readItems: NavItem[] = [
+		{
+			title: "Accueil",
+			href: hrefWithDomain("/dashboard", domain),
+			icon: GaugeIcon,
+		},
+		{
+			title: "Rapports",
+			href: hrefWithDomain("/dashboard/reports", domain),
+			icon: FileTextIcon,
+		},
+		{
+			title: "Assistant",
+			href: hrefWithDomain("/dashboard/assistant", domain),
+			icon: BotIcon,
+		},
+	];
+	const publishItems: NavItem[] = [
+		{
+			title: "Parcours",
+			href: hrefWithDomain("/dashboard/setup", domain),
+			icon: WrenchIcon,
+		},
+		{
+			title: "Atelier",
+			href: hrefWithDomain("/dashboard/build", domain),
+			icon: WorkflowIcon,
+		},
+		{
+			title: "Activité",
+			href: hrefWithDomain("/dashboard/activity", domain),
+			icon: RadioIcon,
+		},
+	];
+	const settingsItems: NavItem[] = [
+		{
+			title: "Compte",
+			href: "/dashboard/settings",
+			icon: SettingsIcon,
+		},
+		{
+			title: "Organisation",
+			href: "/dashboard/organization/settings?tab=general",
+			icon: Building2Icon,
+		},
+		{
+			title: "Membres",
+			href: "/dashboard/organization/settings?tab=members",
+			icon: UsersIcon,
+		},
+	];
+
 	const navigationGroups = [
-		{
-			heading: "Application",
-			items: canIntegrate
-				? [
-						...accountNavItems.slice(0, 3),
-						...integratorNavItems,
-						...accountNavItems.slice(3),
-					]
-				: accountNavItems,
-		},
-		{
-			heading: "Organization",
-			items: organizationNavItems,
-		},
+		{ heading: "Lire", items: readItems },
+		...(canIntegrate ? [{ heading: "Publier", items: publishItems }] : []),
+		{ heading: "Régler", items: settingsItems },
 	];
 
 	return (
@@ -132,9 +108,9 @@ export const CommandMenu = NiceModal.create<CommandMenuProps>(() => {
 			onOpenChangeComplete={modal.handleOpenChangeComplete}
 			className="max-w-lg"
 		>
-			<CommandInput placeholder="Type a command or search..." />
+			<CommandInput placeholder="Rechercher une commande..." />
 			<CommandList>
-				<CommandEmpty>No results found.</CommandEmpty>
+				<CommandEmpty>Aucun résultat.</CommandEmpty>
 				{navigationGroups.map((group) => (
 					<CommandGroup key={group.heading} heading={group.heading}>
 						{group.items.map((item) => (

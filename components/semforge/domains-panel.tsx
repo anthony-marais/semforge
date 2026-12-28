@@ -31,6 +31,7 @@ import {
 	TableRow,
 } from "@/components/ui/table";
 import { useActiveDomain } from "@/hooks/use-active-domain";
+import { domainTitle } from "@/lib/semforge/domain";
 import { seriesMonths, textValue, truncateHash } from "@/lib/semforge/months";
 import { cn } from "@/lib/utils";
 import { trpc } from "@/trpc/client";
@@ -108,12 +109,39 @@ type Identity = {
 	}>;
 };
 
+type BlastDelta = {
+	added?: string[];
+	removed?: string[];
+	changed?: string[];
+};
+
+type OntologyBlastRadius = {
+	from_version?: string | null;
+	to_version?: string | null;
+	changed?: boolean;
+	concepts?: BlastDelta;
+	relations?: BlastDelta;
+	metric_concepts?: BlastDelta;
+	data_contract?: BlastDelta;
+	rules?: BlastDelta;
+	touched?: {
+		mapping?: string[];
+		data_contract?: string[];
+		metrics?: string[];
+		dbt_models?: string[];
+		canonical?: string[];
+		agents?: string[];
+		glossary?: string[];
+	};
+};
+
 type Diff = {
 	parameters_changed?: boolean;
 	bindings_changed?: boolean;
 	pack_draft?: boolean;
 	has_draft?: boolean;
 	period?: string;
+	ontology_blast_radius?: OntologyBlastRadius;
 	figures?: {
 		draft?: {
 			rows?: Array<{ value: string }>;
@@ -136,81 +164,151 @@ const PARAMETER_KEYS = [
 ] as const;
 
 const PARAMETER_LABELS: Record<(typeof PARAMETER_KEYS)[number], string> = {
-	annual_normalization: "Annual billing",
-	discount: "Discounts",
-	trial: "Trials",
-	paused: "Paused subscriptions",
-	unpaid: "Unpaid invoices",
-	currency_conversion: "Currency conversion",
+	annual_normalization: "Facturation annuelle",
+	discount: "Remises",
+	trial: "Essais",
+	paused: "Abonnements en pause",
+	unpaid: "Factures impayées",
+	currency_conversion: "Conversion de devise",
 };
 
 const STEPS = [
-	{ label: "Pack", icon: PackageIcon },
-	{ label: "Bindings", icon: Link2Icon },
-	{ label: "Parameters", icon: SlidersHorizontalIcon },
-	{ label: "Compare", icon: GitCompareIcon },
-	{ label: "Identities", icon: UsersIcon },
-	{ label: "Sign", icon: PenLineIcon },
+	{ label: "Domaine", icon: PackageIcon },
+	{ label: "Liaisons", icon: Link2Icon },
+	{ label: "Paramètres", icon: SlidersHorizontalIcon },
+	{ label: "Comparer", icon: GitCompareIcon },
+	{ label: "Identités", icon: UsersIcon },
+	{ label: "Signer", icon: PenLineIcon },
 ] as const;
 
 const PAGE_SIZE = 12;
 const MONTHS = seriesMonths();
 
 const RELATION_LABELS = {
-	same: "Same account",
-	narrower: "Narrower",
-	unresolved: "Still open",
+	same: "Même compte",
+	narrower: "Plus étroit",
+	unresolved: "Encore ouvert",
 } as const;
 
 const COLUMN_LABELS: Record<string, string> = {
-	account_id: "Account id",
-	month: "Month",
-	is_active: "Active flag",
-	seats: "Seats",
-	unit_price_cents: "Unit price (cents)",
-	billing_interval: "Billing interval",
-	currency: "Currency",
-	discount_rate: "Discount rate",
-	is_trial: "Trial flag",
-	is_paused: "Paused flag",
-	billing_anchor_month: "Billing anchor month",
-	plan_id: "Plan id",
-	name: "Name",
+	account_id: "Identifiant de compte",
+	month: "Mois",
+	is_active: "Indicateur actif",
+	seats: "Sièges",
+	unit_price_cents: "Prix unitaire (centimes)",
+	billing_interval: "Intervalle de facturation",
+	currency: "Devise",
+	discount_rate: "Taux de remise",
+	is_trial: "Indicateur d’essai",
+	is_paused: "Indicateur de pause",
+	billing_anchor_month: "Mois d’ancrage",
+	plan_id: "Identifiant de plan",
+	name: "Nom",
 };
 
 function displayPreviewValue(value: unknown): string {
 	const text = textValue(value);
 	if (/^[a-f0-9]{32,}$/i.test(text) || text.startsWith("sha256:")) {
-		return "hashed";
+		return "haché";
 	}
 	return text;
 }
 
 const PARAMETER_EFFECTS: Record<string, Record<string, string>> = {
 	annual_normalization: {
-		divide_by_12: "Spread an annual amount across twelve months.",
-		full_in_billing_month: "Count the full annual amount in the billing month.",
+		divide_by_12: "Répartir un montant annuel sur douze mois.",
+		full_in_billing_month:
+			"Compter le montant annuel entier dans le mois de facturation.",
 	},
 	discount: {
-		deduct_while_active:
-			"Subtract the discount while the subscription is active.",
-		ignore: "Keep the list price and ignore discounts.",
+		deduct_while_active: "Retirer la remise tant que l’abonnement est actif.",
+		ignore: "Garder le prix catalogue et ignorer les remises.",
 	},
 	trial: {
-		exclude_until_paid: "Leave trials out until the first paid month.",
-		include_at_planned_price: "Count trials at the planned price.",
+		exclude_until_paid:
+			"Laisser les essais hors du calcul jusqu’au premier mois payé.",
+		include_at_planned_price: "Compter les essais au prix prévu.",
 	},
 	paused: {
-		exclude: "Leave paused subscriptions out of MRR.",
-		include: "Keep paused subscriptions in MRR.",
+		exclude: "Laisser les abonnements en pause hors du MRR.",
+		include: "Garder les abonnements en pause dans le MRR.",
 	},
 	unpaid: {
-		include_until_cancel: "Keep unpaid invoices until cancellation.",
-		exclude_from_first_failure: "Drop unpaid invoices from the first failure.",
+		include_until_cancel: "Garder les factures impayées jusqu’à l’annulation.",
+		exclude_from_first_failure:
+			"Retirer les factures impayées dès le premier échec.",
 	},
 };
 
 export type DomainsSection = "bind" | "check" | "sign" | "reader";
+
+function blastItems(delta: BlastDelta | undefined): string[] {
+	return [
+		...(delta?.added ?? []).map((item) => `+ ${item}`),
+		...(delta?.removed ?? []).map((item) => `− ${item}`),
+		...(delta?.changed ?? []).map((item) => `~ ${item}`),
+	];
+}
+
+function OntologyBlastRadiusList({
+	blast,
+}: {
+	blast: OntologyBlastRadius | undefined;
+}) {
+	if (!blast) {
+		return null;
+	}
+
+	const rows = [
+		{ label: "Concepts", items: blastItems(blast.concepts) },
+		{ label: "Relations", items: blastItems(blast.relations) },
+		{ label: "Concepts de métrique", items: blastItems(blast.metric_concepts) },
+		{ label: "Contrat de données", items: blastItems(blast.data_contract) },
+		{ label: "Règles", items: blastItems(blast.rules) },
+		{ label: "Mapping", items: blast.touched?.mapping ?? [] },
+		{ label: "Métriques", items: blast.touched?.metrics ?? [] },
+		{ label: "Modèles dbt", items: blast.touched?.dbt_models ?? [] },
+		{ label: "Canonique", items: blast.touched?.canonical ?? [] },
+		{ label: "Agents", items: blast.touched?.agents ?? [] },
+		{ label: "Glossaire", items: blast.touched?.glossary ?? [] },
+	].filter((row) => row.items.length > 0);
+
+	return (
+		<div className="space-y-2 rounded-md border border-border p-3">
+			<p className="font-medium">Blast radius d’ontologie</p>
+			<p className="text-muted-foreground">
+				{`${blast.from_version ?? "—"} → ${blast.to_version ?? "—"}. Cette liste ne publie rien.`}
+			</p>
+			{!blast.changed ? (
+				<p className="text-muted-foreground">
+					Ontologie identique entre le live et le brouillon.
+				</p>
+			) : null}
+			{blast.changed && rows.length === 0 ? (
+				<p className="text-muted-foreground">
+					L’ontologie a changé. Aucun objet lié n’est listé.
+				</p>
+			) : null}
+			{blast.changed && rows.length > 0 ? (
+				<div className="space-y-2">
+					{rows.map((row) => (
+						<div key={row.label} className="space-y-1">
+							<p className="font-medium">{row.label}</p>
+							{row.items.map((item) => (
+								<p
+									key={`${row.label}:${item}`}
+									className="text-muted-foreground"
+								>
+									{item}
+								</p>
+							))}
+						</div>
+					))}
+				</div>
+			) : null}
+		</div>
+	);
+}
 
 export function DomainsPanel({
 	section,
@@ -224,7 +322,6 @@ export function DomainsPanel({
 		enabled: canIntegrate,
 		retry: false,
 	});
-	const packs = trpc.semforge.packs.useQuery();
 	const connections = trpc.semforge.connections.useQuery(undefined, {
 		enabled: canIntegrate,
 	});
@@ -277,7 +374,7 @@ export function DomainsPanel({
 		onSuccess: async () => {
 			await utils.semforge.matches.invalidate();
 			await utils.semforge.definition.invalidate();
-			toast.success("Match updated.");
+			toast.success("Correspondance mise à jour.");
 		},
 		onError: (error) => toast.error(error.message),
 	});
@@ -290,7 +387,7 @@ export function DomainsPanel({
 			await utils.semforge.diff.invalidate();
 			await utils.semforge.identity.invalidate();
 			await utils.semforge.definition.invalidate();
-			toast.success("Draft built.");
+			toast.success("Brouillon construit.");
 		},
 		onError: (error) => toast.error(error.message),
 	});
@@ -300,7 +397,7 @@ export function DomainsPanel({
 			await utils.semforge.domains.invalidate();
 			await utils.semforge.diff.invalidate();
 			await utils.semforge.identity.invalidate();
-			toast.success("Domain signed.");
+			toast.success("Domaine signé.");
 		},
 		onError: (error) => toast.error(error.message),
 	});
@@ -308,14 +405,14 @@ export function DomainsPanel({
 		onSuccess: async () => {
 			await utils.semforge.definition.invalidate();
 			await utils.semforge.diff.invalidate();
-			toast.success("Rolled back to the previous signed batch.");
+			toast.success("Retour au lot signé précédent.");
 		},
 		onError: (error) => toast.error(error.message),
 	});
 	const saveIdentity = trpc.semforge.saveIdentity.useMutation({
 		onSuccess: async () => {
 			await utils.semforge.identity.invalidate();
-			toast.success("Identity updated.");
+			toast.success("Identité mise à jour.");
 		},
 		onError: (error) => toast.error(error.message),
 	});
@@ -421,6 +518,11 @@ export function DomainsPanel({
 				[]
 			).map((row) => [row.id, row.name]),
 		);
+		const boundConnections = new Set(
+			Object.values(bindings)
+				.map((binding) => binding.connection_id)
+				.filter((item): item is string => Boolean(item)),
+		);
 		const options: Array<{
 			connection_id: string;
 			stream: string;
@@ -430,15 +532,20 @@ export function DomainsPanel({
 			const [connectionId, ...rest] = key.split(":");
 			const stream = rest.join(":");
 			if (!connectionId) continue;
+			if (boundConnections.size > 0 && !boundConnections.has(connectionId)) {
+				continue;
+			}
 			const connectionName = names.get(connectionId) ?? connectionId;
+			const columnLabel =
+				columns.length === 1 ? "1 colonne" : `${columns.length} colonnes`;
 			options.push({
 				connection_id: connectionId,
 				stream,
-				label: `${connectionName} · ${stream} (${columns.length} cols)`,
+				label: `${connectionName} · ${stream} (${columnLabel})`,
 			});
 		}
 		return options;
-	}, [connections.data, streamColumns]);
+	}, [bindings, connections.data, streamColumns]);
 
 	const diffData = diff.data as Diff | undefined;
 
@@ -458,17 +565,17 @@ export function DomainsPanel({
 				<CardHeader>
 					<CardTitle className="flex items-center gap-2">
 						<LayersIcon className="size-4" />
-						Signed definition
+						Définition signée
 					</CardTitle>
 				</CardHeader>
 				<CardContent className="space-y-2 text-sm">
 					<p>
 						{signed
-							? `${domain} signed version ${signed.version}`
-							: "No signed definition yet."}
+							? `${domainTitle(domain, "fr")} version signée ${signed.version}`
+							: "Aucune définition signée pour l’instant."}
 					</p>
 					{signed?.pack_version ? (
-						<Badge variant="outline">pack {signed.pack_version}</Badge>
+						<Badge variant="outline">modèle {signed.pack_version}</Badge>
 					) : null}
 					<p className="text-muted-foreground">
 						Hash {truncateHash(signed?.content_hash, 16)}
@@ -498,9 +605,11 @@ export function DomainsPanel({
 					definitionData?.signed?.pack_version,
 			});
 			await utils.semforge.definition.invalidate();
-			toast.success("Draft definition saved.");
+			toast.success("Définition brouillon enregistrée.");
 		} catch (error) {
-			toast.error(error instanceof Error ? error.message : "Save failed");
+			toast.error(
+				error instanceof Error ? error.message : "L’enregistrement a échoué",
+			);
 		}
 	};
 
@@ -566,15 +675,15 @@ export function DomainsPanel({
 	const copyHash = async (value?: string) => {
 		if (!value) return;
 		await navigator.clipboard.writeText(value);
-		toast.success("Hash copied.");
+		toast.success("Empreinte copiée.");
 	};
 
 	const confirmSign = () => {
 		if (!definitionData?.draft?.content_hash) return;
 		void NiceModal.show(ConfirmationModal, {
-			title: "Sign this draft?",
-			message: "Signing publishes the current draft as the live Gold batch.",
-			confirmLabel: "Sign",
+			title: "Signer ce brouillon ?",
+			message: "La signature publie le brouillon actuel comme lot Gold live.",
+			confirmLabel: "Signer",
 			onConfirm: async () => {
 				await sign.mutateAsync({
 					domain: domain,
@@ -586,9 +695,9 @@ export function DomainsPanel({
 
 	const confirmRollback = () => {
 		void NiceModal.show(ConfirmationModal, {
-			title: "Roll back the signed batch?",
-			message: "The previous signed schema becomes live again.",
-			confirmLabel: "Rollback",
+			title: "Revenir au lot signé précédent ?",
+			message: "Le schéma signé précédent redevient live.",
+			confirmLabel: "Revenir",
 			destructive: true,
 			onConfirm: async () => {
 				await rollback.mutateAsync({ domain: domain });
@@ -600,8 +709,8 @@ export function DomainsPanel({
 		<div className="space-y-4">
 			{section ? null : (
 				<p className="text-sm text-muted-foreground">
-					A domain is a pack activated for this tenant: bindings, signed
-					parameters, draft versus live, identities, then signature.
+					Un domaine retenu pour ce tenant : liaisons, paramètres, brouillon
+					contre live, identités, puis signature.
 				</p>
 			)}
 			<div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
@@ -609,9 +718,9 @@ export function DomainsPanel({
 					<CardContent className="flex items-start gap-2 px-3 py-3 text-sm">
 						<PackMark id={domain} size="sm" />
 						<div>
-							<p className="text-xs text-muted-foreground">Pack</p>
+							<p className="text-xs text-muted-foreground">Domaine</p>
 							<p className="font-medium">
-								{domain} {packVersion}
+								{domainTitle(domain, "fr")} {packVersion}
 							</p>
 						</div>
 					</CardContent>
@@ -620,12 +729,12 @@ export function DomainsPanel({
 					<CardContent className="flex items-start gap-2 px-3 py-3 text-sm">
 						<LayersIcon className="mt-0.5 size-4" />
 						<div>
-							<p className="text-xs text-muted-foreground">Live / draft</p>
+							<p className="text-xs text-muted-foreground">Live / brouillon</p>
 							<p className="font-medium">
 								{definitionData?.signed
-									? `signed v${definitionData.signed.version}`
-									: "unsigned"}
-								{hasDraft ? " · draft open" : ""}
+									? `signé v${definitionData.signed.version}`
+									: "non signé"}
+								{hasDraft ? " · brouillon ouvert" : ""}
 							</p>
 						</div>
 					</CardContent>
@@ -634,9 +743,9 @@ export function DomainsPanel({
 					<CardContent className="flex items-start gap-2 px-3 py-3 text-sm">
 						<Link2Icon className="mt-0.5 size-4" />
 						<div>
-							<p className="text-xs text-muted-foreground">Bindings</p>
+							<p className="text-xs text-muted-foreground">Liaisons</p>
 							<p className="font-medium">
-								{boundCount}/{inputNames.length || 0} inputs
+								{boundCount}/{inputNames.length || 0} entrées
 							</p>
 						</div>
 					</CardContent>
@@ -645,8 +754,8 @@ export function DomainsPanel({
 					<CardContent className="flex items-start gap-2 px-3 py-3 text-sm">
 						<UsersIcon className="mt-0.5 size-4" />
 						<div>
-							<p className="text-xs text-muted-foreground">Identities</p>
-							<p className="font-medium">{unresolved.length} still open</p>
+							<p className="text-xs text-muted-foreground">Identités</p>
+							<p className="font-medium">{unresolved.length} encore ouvertes</p>
 						</div>
 					</CardContent>
 				</Card>
@@ -679,7 +788,8 @@ export function DomainsPanel({
 			{signedNoDraft ? (
 				<Card>
 					<CardContent className="pt-6 text-sm">
-						Signed, no pending draft. Version {definitionData?.signed?.version}.
+						Signé, aucun brouillon en attente. Version{" "}
+						{definitionData?.signed?.version}.
 					</CardContent>
 				</Card>
 			) : null}
@@ -688,14 +798,13 @@ export function DomainsPanel({
 					<CardHeader>
 						<CardTitle className="flex items-center gap-2">
 							<PackageIcon className="size-4" />
-							1. Pack proposal
+							1. Domaine retenu
 						</CardTitle>
 					</CardHeader>
 					<CardContent className="space-y-3 text-sm">
 						<p>
-							{(packs.data as Array<{ id: string }> | undefined)?.length ?? 0}{" "}
-							released pack versions. Browse fiches in Packs, then activate
-							here.
+							Retenez un domaine Discovery, puis liez ses streams. Les packs
+							publiés restent lisibles pour les domaines déjà signés.
 						</p>
 						{proposal ? (
 							<div className="flex flex-wrap items-center gap-2">
@@ -706,11 +815,11 @@ export function DomainsPanel({
 							</div>
 						) : (
 							<p className="text-muted-foreground">
-								No proposal yet. Connect sources first.
+								Pas encore de proposition. Connectez d’abord les sources.
 							</p>
 						)}
 						<label className="space-y-1" htmlFor="pack-id">
-							<span>Pack</span>
+							<span>Domaine</span>
 							<select
 								id="pack-id"
 								className="block w-full rounded-md border border-border bg-background px-2 py-1"
@@ -732,7 +841,7 @@ export function DomainsPanel({
 					<CardHeader>
 						<CardTitle className="flex items-center gap-2">
 							<Link2Icon className="size-4" />
-							Bind discovered streams
+							Lier les streams découverts
 						</CardTitle>
 					</CardHeader>
 					<CardContent className="space-y-4">
@@ -749,7 +858,7 @@ export function DomainsPanel({
 							/>
 						</div>
 						<p className="text-xs text-muted-foreground">
-							{boundCount} of {inputNames.length} inputs have a stream.
+							{boundCount} sur {inputNames.length} entrées ont un stream.
 						</p>
 						{Object.entries(packDetail?.inputs ?? {}).map(
 							([inputName, spec]) => {
@@ -768,10 +877,10 @@ export function DomainsPanel({
 										<div className="flex flex-wrap items-center gap-2">
 											<p className="text-sm font-medium">{inputName}</p>
 											<Badge variant={spec.required ? "default" : "outline"}>
-												{spec.required ? "required" : "optional"}
+												{spec.required ? "requis" : "optionnel"}
 											</Badge>
 											<Badge variant={isBound ? "secondary" : "outline"}>
-												{isBound ? "bound" : "unbound"}
+												{isBound ? "lié" : "non lié"}
 											</Badge>
 										</div>
 										<select
@@ -793,7 +902,7 @@ export function DomainsPanel({
 												}));
 											}}
 										>
-											<option value=":">Choose a stream</option>
+											<option value=":">Choisir un stream</option>
 											{streamOptions.map((option) => (
 												<option
 													key={`${option.connection_id}:${option.stream}`}
@@ -813,7 +922,7 @@ export function DomainsPanel({
 													)
 												}
 											>
-												Preview 5 rows
+												Aperçu de 5 lignes
 											</Button>
 										) : null}
 										{previewKey ===
@@ -911,7 +1020,7 @@ export function DomainsPanel({
 															}))
 														}
 													>
-														<option value="">Unmapped</option>
+														<option value="">Non mappé</option>
 														{columns.map((column) => (
 															<option key={column.name} value={column.name}>
 																{column.name}
@@ -933,13 +1042,14 @@ export function DomainsPanel({
 					<CardHeader>
 						<CardTitle className="flex items-center gap-2">
 							<SlidersHorizontalIcon className="size-4" />
-							Parameters
+							Paramètres
 						</CardTitle>
 					</CardHeader>
 					<CardContent className="grid gap-3 md:grid-cols-2">
 						{domain !== "saas_revenue" ? (
 							<p className="text-sm text-muted-foreground md:col-span-2">
-								This pack has no MRR parameters. Save the draft, then build.
+								Ce domaine n’a pas de paramètres MRR. Enregistrez le brouillon,
+								puis construisez.
 							</p>
 						) : null}
 						{domain === "saas_revenue"
@@ -969,14 +1079,14 @@ export function DomainsPanel({
 										</select>
 										<p className="text-xs text-muted-foreground">
 											{PARAMETER_EFFECTS[key]?.[textValue(parameters[key])] ??
-												"Choose how this rule applies to signed MRR."}
+												"Choisissez comment cette règle s’applique au MRR signé."}
 										</p>
 									</label>
 								))
 							: null}
 						{domain === "saas_revenue" ? (
 							<label className="space-y-1 text-sm" htmlFor="usd-rate">
-								<span>{PARAMETER_LABELS.currency_conversion} · USD rate</span>
+								<span>{PARAMETER_LABELS.currency_conversion} · taux USD</span>
 								<Input
 									id="usd-rate"
 									value={String(
@@ -997,8 +1107,8 @@ export function DomainsPanel({
 									}
 								/>
 								<p className="text-xs text-muted-foreground">
-									Convert USD invoices to EUR at this fixed rate before MRR is
-									signed.
+									Convertir les factures USD en EUR à ce taux fixe avant de
+									signer le MRR.
 								</p>
 							</label>
 						) : null}
@@ -1010,102 +1120,134 @@ export function DomainsPanel({
 					<CardHeader>
 						<CardTitle className="flex items-center gap-2">
 							<GitCompareIcon className="size-4" />
-							Draft versus live
+							Brouillon contre live
 						</CardTitle>
 					</CardHeader>
 					<CardContent className="space-y-3 text-sm">
 						{hasDraft ? (
 							<>
-								<label className="space-y-1" htmlFor="compare-month">
-									<span>Month</span>
-									<select
-										id="compare-month"
-										className="block rounded-md border border-border bg-background px-2 py-1"
-										value={month}
-										onChange={(event) => setCompareMonth(event.target.value)}
-									>
-										{MONTHS.map((item) => (
-											<option key={item} value={item}>
-												{item}
-											</option>
-										))}
-									</select>
-								</label>
+								{domain === "saas_revenue" || domain === "ops_health" ? (
+									<label className="space-y-1" htmlFor="compare-month">
+										<span>Mois</span>
+										<select
+											id="compare-month"
+											className="block rounded-md border border-border bg-background px-2 py-1"
+											value={month}
+											onChange={(event) => setCompareMonth(event.target.value)}
+										>
+											{MONTHS.map((item) => (
+												<option key={item} value={item}>
+													{item}
+												</option>
+											))}
+										</select>
+									</label>
+								) : (
+									<p className="text-muted-foreground">
+										Ces métriques n’ont pas de mois. La comparaison lit le lot
+										entier.
+									</p>
+								)}
 								<div className="flex flex-wrap gap-1.5">
 									<Badge
 										variant={
 											diffData?.parameters_changed ? "default" : "outline"
 										}
 									>
-										parameters{" "}
-										{diffData?.parameters_changed ? "changed" : "same"}
+										paramètres{" "}
+										{diffData?.parameters_changed ? "modifiés" : "identiques"}
 									</Badge>
 									<Badge
 										variant={diffData?.bindings_changed ? "default" : "outline"}
 									>
-										bindings {diffData?.bindings_changed ? "changed" : "same"}
+										liaisons{" "}
+										{diffData?.bindings_changed ? "modifiées" : "identiques"}
 									</Badge>
 									<Badge variant={diffData?.pack_draft ? "default" : "outline"}>
-										pack draft {diffData?.pack_draft ? "yes" : "no"}
+										brouillon modèle {diffData?.pack_draft ? "oui" : "non"}
 									</Badge>
 								</div>
 								<div className="grid gap-3 md:grid-cols-2">
 									<div className="rounded-md border border-border p-3">
-										<p className="text-muted-foreground">Draft {month}</p>
+										<p className="text-muted-foreground">
+											Brouillon{" "}
+											{domain === "saas_revenue" || domain === "ops_health"
+												? month
+												: "lot entier"}
+										</p>
 										{draftFigure?.rows?.[0] ? (
 											<MetricFigure
 												value={draftFigure.rows[0].value}
 												citation={draftFigure.citation?.version ?? ""}
-												unit="EUR"
+												unit={domain === "saas_revenue" ? "EUR" : undefined}
 											/>
 										) : (
-											<p>No draft figure.</p>
+											<p>Aucun chiffre brouillon.</p>
 										)}
 									</div>
 									<div className="rounded-md border border-border p-3">
-										<p className="text-muted-foreground">Live {month}</p>
+										<p className="text-muted-foreground">
+											Live{" "}
+											{domain === "saas_revenue" || domain === "ops_health"
+												? month
+												: "lot entier"}
+										</p>
 										{signedFigure?.rows?.[0] ? (
 											<MetricFigure
 												value={signedFigure.rows[0].value}
 												citation={signedFigure.citation?.version ?? ""}
-												unit="EUR"
+												unit={domain === "saas_revenue" ? "EUR" : undefined}
 											/>
 										) : (
-											<p>No live figure yet.</p>
+											<p>Pas encore de chiffre live.</p>
 										)}
 									</div>
 								</div>
 							</>
 						) : (
 							<div className="space-y-2">
-								<p>No draft to compare yet.</p>
-								<Button
-									onClick={() => buildDraft.mutate({ domain: domain })}
-									disabled={buildDraft.isPending}
+								<p>Pas encore de brouillon à comparer.</p>
+								<Link
+									href={`/dashboard/setup?step=build&domain=${domain}`}
+									className="underline"
 								>
-									Build draft
-								</Button>
-								<p className="text-muted-foreground">Live {month}</p>
+									Ouvrir Construire
+								</Link>
+								<p className="text-muted-foreground">
+									Live{" "}
+									{domain === "saas_revenue" || domain === "ops_health"
+										? month
+										: "lot entier"}
+								</p>
 								{signedFigure?.rows?.[0] ? (
 									<MetricFigure
 										value={signedFigure.rows[0].value}
 										citation={signedFigure.citation?.version ?? ""}
-										unit="EUR"
+										unit={domain === "saas_revenue" ? "EUR" : undefined}
 									/>
 								) : (
-									<p>No live figure yet.</p>
+									<p>Pas encore de chiffre live.</p>
 								)}
 							</div>
 						)}
+						<OntologyBlastRadiusList blast={diffData?.ontology_blast_radius} />
 						<p className="text-muted-foreground">
-							Build status: {healthData?.status ?? "none"} · schema drift:{" "}
-							{healthData?.drift?.ok ? "none" : "detected"} · fingerprint:{" "}
+							État de construction :{" "}
+							{signedNoDraft
+								? "live"
+								: healthData?.status === "draft"
+									? "brouillon"
+									: healthData?.status === "live"
+										? "live"
+										: (healthData?.status ?? "aucun")}{" "}
+							· dérive de schéma :{" "}
+							{healthData?.drift?.ok ? "aucune" : "détectée"} · empreinte :{" "}
 							{compareData?.same_fingerprint
-								? "draft and live match"
-								: "draft and live differ or draft is missing"}
+								? "brouillon et live identiques"
+								: "brouillon et live différents, ou brouillon absent"}
 						</p>
 						<p className="text-muted-foreground">
-							Tests:{" "}
+							Tests :{" "}
 							{Array.isArray(
 								(health.data as { tests?: unknown } | undefined)?.tests,
 							)
@@ -1117,7 +1259,19 @@ export function DomainsPanel({
 										).tests ?? []
 									).length
 								: 0}{" "}
-							recorded. Open Build for the SQL of each model.
+							{Array.isArray(
+								(health.data as { tests?: unknown } | undefined)?.tests,
+							) &&
+							(
+								(
+									health.data as {
+										tests?: Array<{ status?: string }>;
+									}
+								).tests ?? []
+							).length === 1
+								? "enregistré"
+								: "enregistrés"}
+							. Ouvrez l’atelier pour le SQL de chaque modèle.
 						</p>
 					</CardContent>
 				</Card>
@@ -1127,13 +1281,15 @@ export function DomainsPanel({
 					<CardHeader>
 						<CardTitle className="flex items-center gap-2">
 							<UsersIcon className="size-4" />
-							Unresolved identities
+							Identités non résolues
 						</CardTitle>
 					</CardHeader>
 					<CardContent className="space-y-2 text-sm">
 						<p>
-							{unresolved.length} still open{" "}
-							{unresolved.length === 1 ? "identity" : "identities"}
+							{unresolved.length}{" "}
+							{unresolved.length === 1
+								? "identité encore ouverte"
+								: "identités encore ouvertes"}
 						</p>
 						<div className="flex flex-col gap-2 md:flex-row">
 							<Input
@@ -1142,7 +1298,7 @@ export function DomainsPanel({
 									setIdentityQuery(event.target.value);
 									setIdentityPage(0);
 								}}
-								placeholder="Search account or Stripe id"
+								placeholder="Rechercher un compte ou un identifiant Stripe"
 							/>
 							<select
 								className="rounded-md border border-border bg-background px-2 py-1"
@@ -1152,20 +1308,20 @@ export function DomainsPanel({
 									setIdentityPage(0);
 								}}
 							>
-								<option value="all">All still open</option>
-								<option value="missing">Missing counterpart</option>
+								<option value="all">Toutes les ouvertes</option>
+								<option value="missing">Contrepartie manquante</option>
 							</select>
 						</div>
 						{identity.isError ? (
 							<p className="text-muted-foreground">
-								Identities could not be loaded. Reload Check after the bound
-								accounts stream is available.
+								Les identités n’ont pas pu être chargées. Relancez Vérifier
+								quand le stream des comptes liés est disponible.
 							</p>
 						) : filteredUnresolved.length === 0 ? (
 							<p className="text-muted-foreground">
 								{unresolved.length === 0
-									? "No unresolved identities."
-									: "No identity matches this search."}
+									? "Aucune identité non résolue."
+									: "Aucune identité ne correspond à cette recherche."}
 							</p>
 						) : (
 							pageItems.map((pair) => (
@@ -1220,10 +1376,10 @@ export function DomainsPanel({
 										setIdentityPage((page) => Math.max(0, page - 1))
 									}
 								>
-									Previous
+									Précédent
 								</Button>
 								<p>
-									Page {identityPage + 1} of {pageCount}
+									Page {identityPage + 1} sur {pageCount}
 								</p>
 								<Button
 									size="sm"
@@ -1233,94 +1389,96 @@ export function DomainsPanel({
 										setIdentityPage((page) => Math.min(pageCount - 1, page + 1))
 									}
 								>
-									Next
+									Suivant
 								</Button>
 							</div>
 						) : null}
-						<div className="space-y-2 border-t border-border pt-3">
-							<p className="font-medium">HubSpot matches</p>
-							<p>
-								{matchSummary?.absent_from_hubspot ?? 0} accounts absent from
-								HubSpot · {matchSummary?.hubspot_domain_mismatch ?? 0} domain
-								mismatches
-							</p>
-							{(matchSummary?.pairs ?? [])
-								.filter(
-									(pair) =>
-										pair.reason !== "matched" || pair.status !== "accepted",
-								)
-								.slice(0, 12)
-								.map((pair) => (
-									<div
-										key={`${pair.left_id}-${pair.right_id}-${pair.reason}`}
-										className="flex items-center justify-between gap-2"
-									>
-										<span>
-											{pair.left_name ?? pair.left_id} ↔{" "}
-											{pair.right_name ?? (pair.right_id || "—")} ·{" "}
-											{pair.reason} · {pair.status}
-										</span>
-										<div className="flex gap-2">
-											<Button
-												size="sm"
-												variant="outline"
-												onClick={() =>
-													decideMatch.mutate({
-														domain: domain,
-														left_id: pair.left_id,
-														right_id: pair.right_id,
-														status: "accepted",
-														reason: pair.reason,
-													})
-												}
-											>
-												Accept
-											</Button>
-											<Button
-												size="sm"
-												variant="outline"
-												onClick={() =>
-													decideMatch.mutate({
-														domain: domain,
-														left_id: pair.left_id,
-														right_id: pair.right_id,
-														status: "refused",
-														reason: pair.reason,
-													})
-												}
-											>
-												Refuse
-											</Button>
+						{domain === "saas_revenue" ? (
+							<div className="space-y-2 border-t border-border pt-3">
+								<p className="font-medium">Correspondances HubSpot</p>
+								<p>
+									{matchSummary?.absent_from_hubspot ?? 0} comptes absents de
+									HubSpot · {matchSummary?.hubspot_domain_mismatch ?? 0} écarts
+									de domaine
+								</p>
+								{(matchSummary?.pairs ?? [])
+									.filter(
+										(pair) =>
+											pair.reason !== "matched" || pair.status !== "accepted",
+									)
+									.slice(0, 12)
+									.map((pair) => (
+										<div
+											key={`${pair.left_id}-${pair.right_id}-${pair.reason}`}
+											className="flex items-center justify-between gap-2"
+										>
+											<span>
+												{pair.left_name ?? pair.left_id} ↔{" "}
+												{pair.right_name ?? (pair.right_id || "—")} ·{" "}
+												{pair.reason} · {pair.status}
+											</span>
+											<div className="flex gap-2">
+												<Button
+													size="sm"
+													variant="outline"
+													onClick={() =>
+														decideMatch.mutate({
+															domain: domain,
+															left_id: pair.left_id,
+															right_id: pair.right_id,
+															status: "accepted",
+															reason: pair.reason,
+														})
+													}
+												>
+													Accepter
+												</Button>
+												<Button
+													size="sm"
+													variant="outline"
+													onClick={() =>
+														decideMatch.mutate({
+															domain: domain,
+															left_id: pair.left_id,
+															right_id: pair.right_id,
+															status: "refused",
+															reason: pair.reason,
+														})
+													}
+												>
+													Refuser
+												</Button>
+											</div>
 										</div>
-									</div>
-								))}
-							<div className="flex flex-wrap gap-2">
-								<Input
-									placeholder="Account id"
-									value={matchLeft}
-									onChange={(event) => setMatchLeft(event.target.value)}
-								/>
-								<Input
-									placeholder="HubSpot company id"
-									value={matchRight}
-									onChange={(event) => setMatchRight(event.target.value)}
-								/>
-								<Button
-									size="sm"
-									onClick={() =>
-										decideMatch.mutate({
-											domain: domain,
-											left_id: matchLeft,
-											right_id: matchRight,
-											status: "accepted",
-											reason: "manual",
-										})
-									}
-								>
-									Add pair
-								</Button>
+									))}
+								<div className="flex flex-wrap gap-2">
+									<Input
+										placeholder="Identifiant de compte"
+										value={matchLeft}
+										onChange={(event) => setMatchLeft(event.target.value)}
+									/>
+									<Input
+										placeholder="Identifiant entreprise HubSpot"
+										value={matchRight}
+										onChange={(event) => setMatchRight(event.target.value)}
+									/>
+									<Button
+										size="sm"
+										onClick={() =>
+											decideMatch.mutate({
+												domain: domain,
+												left_id: matchLeft,
+												right_id: matchRight,
+												status: "accepted",
+												reason: "manual",
+											})
+										}
+									>
+										Ajouter la paire
+									</Button>
+								</div>
 							</div>
-						</div>
+						) : null}
 					</CardContent>
 				</Card>
 			) : null}
@@ -1329,24 +1487,24 @@ export function DomainsPanel({
 					<CardHeader>
 						<CardTitle className="flex items-center gap-2">
 							<PenLineIcon className="size-4" />
-							Sign
+							Signer
 						</CardTitle>
 					</CardHeader>
 					<CardContent className="space-y-3">
 						{needsTwoFactor ? (
 							<p className="text-sm">
-								Two-factor authentication is required to sign.{" "}
+								L’authentification à deux facteurs est requise pour signer.{" "}
 								<Link
 									href="/dashboard/settings?tab=security"
 									className="underline"
 								>
-									Open Settings
+									Ouvrir Compte
 								</Link>
 							</p>
 						) : null}
 						<div className="space-y-2 text-sm">
 							<p className="break-all">
-								Draft hash {definitionData?.draft?.content_hash ?? "—"}
+								Empreinte brouillon {definitionData?.draft?.content_hash ?? "—"}
 							</p>
 							{definitionData?.draft?.content_hash ? (
 								<Button
@@ -1356,11 +1514,11 @@ export function DomainsPanel({
 										void copyHash(definitionData.draft?.content_hash)
 									}
 								>
-									Copy draft hash
+									Copier l’empreinte brouillon
 								</Button>
 							) : null}
 							<p className="break-all">
-								Signed hash {definitionData?.signed?.content_hash ?? "—"}
+								Empreinte signée {definitionData?.signed?.content_hash ?? "—"}
 							</p>
 							{definitionData?.signed?.content_hash ? (
 								<Button
@@ -1370,37 +1528,45 @@ export function DomainsPanel({
 										void copyHash(definitionData.signed?.content_hash)
 									}
 								>
-									Copy signed hash
+									Copier l’empreinte signée
 								</Button>
 							) : null}
 						</div>
 						{!context.data?.canSign ? (
 							<p className="text-sm text-muted-foreground">
-								Ask an owner or admin to sign. Integrators can save and build
-								the draft.
+								Demandez à un propriétaire ou un admin de signer. Les
+								intégrateurs peuvent enregistrer et construire le brouillon.
 							</p>
 						) : needsTwoFactor ? (
 							<p className="text-sm text-muted-foreground">
-								2FA must be enabled before this signature can publish.
+								La 2FA doit être activée avant que cette signature publie.
 							</p>
 						) : (
 							<p className="text-sm text-muted-foreground">
-								Signing publishes the current draft as the live Gold batch.
+								La signature publie le brouillon actuel comme lot Gold live.
 							</p>
 						)}
 						<Table>
 							<TableHeader>
 								<TableRow>
 									<TableHead>Version</TableHead>
-									<TableHead>Status</TableHead>
-									<TableHead>Hash</TableHead>
+									<TableHead>Statut</TableHead>
+									<TableHead>Empreinte</TableHead>
 								</TableRow>
 							</TableHeader>
 							<TableBody>
 								{(definitionData?.versions ?? []).map((item) => (
 									<TableRow key={`${item.version}-${item.status}`}>
 										<TableCell>{item.version}</TableCell>
-										<TableCell>{item.status}</TableCell>
+										<TableCell>
+											{item.status === "signed"
+												? "signé"
+												: item.status === "superseded"
+													? "remplacé"
+													: item.status === "draft"
+														? "brouillon"
+														: item.status}
+										</TableCell>
 										<TableCell className="break-all">
 											{item.content_hash}
 										</TableCell>
@@ -1412,28 +1578,28 @@ export function DomainsPanel({
 							{hasDraft ? (
 								<>
 									<Button onClick={() => void saveBindings()}>
-										Save draft
+										Enregistrer le brouillon
 									</Button>
 									<Button
 										variant="outline"
 										onClick={() => buildDraft.mutate({ domain: domain })}
 									>
-										Build draft
+										Construire le brouillon
 									</Button>
 								</>
 							) : null}
 							{context.data?.canSign && definitionData?.draft?.content_hash ? (
 								<Button onClick={confirmSign} disabled={needsTwoFactor}>
-									Sign
+									Signer
 								</Button>
 							) : null}
 							{context.data?.canSign && definitionData?.signed ? (
 								<Button variant="ghost" onClick={confirmRollback}>
-									Rollback
+									Revenir au lot précédent
 								</Button>
 							) : null}
-							<Link href="/dashboard" className="underline">
-								Open Revenue
+							<Link href={`/dashboard?domain=${domain}`} className="underline">
+								Ouvrir l’accueil
 							</Link>
 						</div>
 					</CardContent>
@@ -1441,22 +1607,15 @@ export function DomainsPanel({
 			) : null}
 			{section === "bind" ? (
 				<div className="flex flex-wrap gap-2">
-					<Button onClick={() => void saveBindings()}>Save draft</Button>
-					<Button
-						variant="outline"
-						onClick={() => buildDraft.mutate({ domain: domain })}
-					>
-						Build draft
+					<Button onClick={() => void saveBindings()}>
+						Enregistrer le brouillon
 					</Button>
 				</div>
 			) : null}
 			{section === "check" ? (
 				<p className="text-sm text-muted-foreground">
-					Inspect the draft models in{" "}
-					<Link href="/dashboard/build?tab=models" className="underline">
-						Build
-					</Link>{" "}
-					before signing.
+					Inspectez les modèles brouillon dans l’atelier, puis revenez ici pour
+					vérifier avant de signer.
 				</p>
 			) : null}
 			{section ? null : (
@@ -1466,7 +1625,7 @@ export function DomainsPanel({
 						disabled={step === 0}
 						onClick={() => setStep((current) => Math.max(0, current - 1))}
 					>
-						Previous step
+						Étape précédente
 					</Button>
 					<Button
 						variant="outline"
@@ -1475,7 +1634,7 @@ export function DomainsPanel({
 							setStep((current) => Math.min(STEPS.length - 1, current + 1))
 						}
 					>
-						Next step
+						Étape suivante
 					</Button>
 				</div>
 			)}

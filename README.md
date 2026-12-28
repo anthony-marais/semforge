@@ -20,10 +20,9 @@ Semforge is a data platform. It is useful when several sources describe the same
 ## What Semforge does
 
 1. **Connect the sources.** Postgres, MySQL, Stripe, HubSpot, CSV, and documents. HubSpot is mainly used to match companies. Documents feed the documentary RAG.
-2. **Link the business domains.** Raw data is copied, then transformed into a readable model.
-3. **Fix the meaning of the figures.** A business ontology describes concepts, dimensions, and metrics. Calculation rules are written, versioned, then signed.
-4. **Publish only after signature.** A draft can be compared with the figure already live. Nothing is published without that signature.
-5. **Read a cited figure.** Each amount states its definition, version, freshness, and quality. You can trace it back to the source.
+2. **Read the domain ontology.** After Bronze, Semforge shows domain concepts, then maps streams onto those concepts. Calculation rules are written, versioned, then signed.
+3. **Publish only after signature.** A draft can be compared with the figure already live. Nothing is published without that signature.
+4. **Read a cited figure.** Each amount states its definition, version, freshness, and quality. You can trace it back to the source.
 
 ## Where the AI sits
 
@@ -64,6 +63,8 @@ npm run dev
 ```
 
 Open [http://localhost:3000](http://localhost:3000). Workshop credentials stay in the local seed.
+
+Manual start, without Make: [docs/08-exploitation/demarrer-manuellement.md](docs/08-exploitation/demarrer-manuellement.md).
 
 The recipe loads a fictional company, builds, signs, then checks MRR against an oracle computed outside the pipeline:
 

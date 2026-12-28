@@ -2,7 +2,7 @@
 
 ## Reporting
 
-Dashboard, PDF, Power BI et tout outil BI lisent le Gold signé via le modèle Ossie ou les vues de lecture du pack. Le rapport ne recalcule pas. Un montant passe par `MetricFigure` et citation.
+Dashboard, PDF, Power BI et tout outil BI lisent le Gold signé via l’Ossie tenant. Le rapport ne recalcule pas. Un montant passe par `MetricFigure` et citation. Un domaine sans métrique retenue n’affiche aucun montant.
 
 ## LLM
 
@@ -16,6 +16,10 @@ Quand une source est un texte, un ticket, un PDF ou une page, le RAG indexe les 
 
 L’intégrateur inspecte et relance un brouillon. L’éditeur SQL du brouillon tenant reste `SELECT` / `WITH`. L’atelier ne publie pas. L’assistant d’atelier propose un diff YAML ou SQL ; un humain accepte.
 
+## Versioning Git
+
+Chantier ultérieur. L’owner relie le dépôt de l’organisation. L’intégrateur commit le brouillon et importe une branche. Check montre la dérive et l’état de la PR. La signature pousse le snapshot signé. Un merge Git ne publie pas. Voir [versioning Git](../03-couches/versioning-git.md).
+
 ## Hors usage
 
-SQL libre du lecteur. Interrogation live des sources client. Chat générique hors pack. Montant inventé.
+SQL libre du lecteur. Interrogation live des sources client. Chat générique hors pack. Montant inventé. Terminal et client Git dans l’atelier.

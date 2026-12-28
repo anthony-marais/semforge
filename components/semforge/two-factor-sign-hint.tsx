@@ -10,15 +10,15 @@ export function TwoFactorSignHint() {
 	if (context.data.twoFactorEnabled) {
 		return (
 			<p className="rounded-md border border-border p-3 text-sm">
-				2FA is enabled. You can sign a domain from Setup.
+				La 2FA est activée. Vous pouvez signer un domaine depuis le parcours.
 			</p>
 		);
 	}
 	return (
 		<p className="rounded-md border border-border p-3 text-sm">
-			2FA required to sign a domain
+			La 2FA est requise pour signer un domaine
 			{context.data.requiresTwoFactorToSign
-				? " before publishing a signed batch."
+				? " avant de publier un lot signé."
 				: "."}
 		</p>
 	);

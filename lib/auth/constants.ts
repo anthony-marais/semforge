@@ -18,11 +18,11 @@ export const ORGANIZATION_INVITATION_ID_HEADER = "x-organization-invitation-id";
  * Human-readable labels for organization member roles.
  */
 export const organizationMemberRoleLabels = {
-	owner: "Owner",
+	owner: "Propriétaire",
 	admin: "Admin",
-	integrator: "Integrator",
-	reader: "Reader",
-	member: "Reader",
+	integrator: "Intégrateur",
+	reader: "Lecteur",
+	member: "Lecteur",
 } as const satisfies Record<OrganizationMemberRole, string>;
 
 /**

@@ -10,15 +10,15 @@ const dashboardRoute = getRouteApi("/dashboard");
 
 export const Route = createFileRoute("/dashboard/settings")({
 	loader: () => getUserHasPassword(),
-	head: () => ({ meta: [{ title: "Account" }] }),
+	head: () => ({ meta: [{ title: "Compte" }] }),
 	component: () => {
 		const { sidebarOpen, sidebarWidth } = dashboardRoute.useRouteContext();
 		return (
 			<DashboardShell
-				title="Settings"
-				kicker="Account"
+				title="Compte"
 				sidebarOpen={sidebarOpen}
 				sidebarWidth={sidebarWidth}
+				showContext={false}
 			>
 				<TwoFactorSignHint />
 				<div className="max-w-2xl">

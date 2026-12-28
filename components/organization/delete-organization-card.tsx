@@ -37,11 +37,11 @@ export function DeleteOrganizationCard({
 		}
 
 		void NiceModal.show(ConfirmationModal, {
-			title: "Delete Organization",
+			title: "Supprimer l’organisation",
 			message: `Are you sure you want to delete the organization "${organization.name}"? This action cannot be undone and all data will be permanently deleted.`,
 			destructive: true,
 			requiredText: organization.name,
-			confirmLabel: "Delete Organization",
+			confirmLabel: "Supprimer l’organisation",
 			onConfirm: async () => {
 				const { error } = await authClient.organization.delete({
 					organizationId: organization.id,
@@ -75,20 +75,22 @@ export function DeleteOrganizationCard({
 	return (
 		<Card className="border border-destructive">
 			<CardHeader>
-				<CardTitle>Danger Zone</CardTitle>
+				<CardTitle>Zone sensible</CardTitle>
 				<CardDescription>
 					{canDelete
-						? "This section contains actions that are irreversible."
-						: "Only the organization owner can delete this organization."}
+						? "Cette section contient des actions irréversibles."
+						: "Seul le propriétaire peut supprimer cette organisation."}
 				</CardDescription>
 			</CardHeader>
 			<CardContent>
 				<div className="flex flex-col space-y-4">
 					<div className="flex flex-col space-y-1">
-						<span className="text-sm font-medium">Delete Organization</span>
+						<span className="text-sm font-medium">
+							Supprimer l’organisation
+						</span>
 						<p className="text-sm text-muted-foreground">
-							This action cannot be undone. All data associated with this
-							organization will be deleted.
+							Cette action est irréversible. Toutes les données de cette
+							organisation seront supprimées.
 						</p>
 					</div>
 					<div>
@@ -98,7 +100,7 @@ export function DeleteOrganizationCard({
 							onClick={handleDelete}
 							disabled={!canDelete}
 						>
-							Delete Organization
+							Supprimer l’organisation
 						</Button>
 					</div>
 				</div>
