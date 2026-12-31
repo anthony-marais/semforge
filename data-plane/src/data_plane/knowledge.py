@@ -9,7 +9,7 @@ from pathlib import Path
 import yaml
 
 from data_plane.core import PlaneError, canonical_hash
-from data_plane.packs import PACKS_DIR, RELEASED, list_models, load_pack, pack_dir
+from data_plane.packs import PACKS_DIR, list_models, pack_dir
 
 FIGURE_RE = re.compile(r"(?<![\d.])\d+[.,]\d{2}(?!\d)")
 GLOSSARY_PATH = PACKS_DIR / "glossary.yaml"
@@ -238,14 +238,9 @@ def _string_list(value: object, message: str) -> list[str]:
 
 
 def _ossie_dataset_ids(pack_id: str, version: str) -> set[str]:
-    from data_plane.ossie import load_ossie
-
-    model = load_ossie(pack_id, version)
-    return {
-        str(dataset["name"])
-        for dataset in (model.get("datasets") or [])
-        if isinstance(dataset, dict) and dataset.get("name")
-    }
+    _ = pack_id
+    _ = version
+    return set()
 
 
 def validate_canonical_model(model: dict, pack_id: str, version: str) -> dict:
@@ -338,21 +333,11 @@ def canonical_model_hash(pack_id: str, version: str) -> str:
 
 
 def list_canonical_models() -> list[dict]:
-    models = []
-    for pack_id, version in sorted(RELEASED):
-        model = dict(load_canonical_model(pack_id, version))
-        model["canonical_hash"] = canonical_model_hash(pack_id, version)
-        models.append(model)
-    return models
+    return []
 
 
 def list_domain_ontologies() -> list[dict]:
-    domains = []
-    for pack_id, version in sorted(RELEASED):
-        model = dict(load_domain_ontology(pack_id, version))
-        model["ontology_hash"] = ontology_hash(pack_id, version)
-        domains.append(model)
-    return domains
+    return []
 
 
 def knowledge_graph(domains: list[dict]) -> dict:
@@ -370,7 +355,7 @@ def knowledge_graph(domains: list[dict]) -> dict:
         domain_id = domain["domain"]
         add_node(
             f"domain:{domain_id}:{domain['version']}",
-            "pack",
+            "domain",
             f"{domain_id} {domain['version']}",
         )
         for concept in domain.get("concepts") or []:
@@ -392,6 +377,48 @@ def knowledge_graph(domains: list[dict]) -> dict:
     return {"nodes": nodes, "edges": edges}
 
 
+def _concept_key(concept_id: str) -> str:
+    text = str(concept_id or "").lower().strip("_")
+    if text.endswith("ies") and len(text) > 4:
+        return f"{text[:-3]}y"
+    if text.endswith("s") and not text.endswith("ss") and len(text) > 3:
+        return text[:-1]
+    return text
+
+
+def _tenant_correspondences(domains: list[dict]) -> list[dict]:
+    rows = []
+    seen: set[tuple[str, str, str]] = set()
+    indexed = []
+    for domain in domains:
+        domain_id = str(domain.get("domain") or domain.get("id") or "")
+        if not domain_id:
+            continue
+        for concept in domain.get("concepts") or []:
+            indexed.append((domain_id, str(concept.get("id") or ""), concept))
+    for left_domain, left_id, _left in indexed:
+        for right_domain, right_id, _right in indexed:
+            if left_domain >= right_domain:
+                continue
+            if _concept_key(left_id) != _concept_key(right_id):
+                continue
+            key = (left_domain, right_domain, _concept_key(left_id))
+            if key in seen:
+                continue
+            seen.add(key)
+            rows.append(
+                {
+                    "from_domain": left_domain,
+                    "to_domain": right_domain,
+                    "from_concept": left_id,
+                    "to_concept": right_id,
+                    "relation": "unresolved",
+                    "note": "Correspondence only. Gold models and identifiers stay distinct.",
+                }
+            )
+    return rows
+
+
 def knowledge_view(conn=None, tenant: str | None = None) -> dict:
     domains = list_domain_ontologies()
     canonical = list_canonical_models()
@@ -399,36 +426,42 @@ def knowledge_view(conn=None, tenant: str | None = None) -> dict:
         from data_plane.tenant_domain import list_domain_models
 
         for model in list_domain_models(conn, tenant):
-            ontology = dict(model.get("ontology") or {})
+            raw_ontology = model.get("ontology") or {}
+            ontology = json.loads(raw_ontology) if isinstance(raw_ontology, str) else dict(raw_ontology)
             ontology["ontology_hash"] = model.get("ontology_hash")
             ontology["domain"] = model["domain"]
             ontology["version"] = str(model.get("version") or 1)
             domains.append(ontology)
-            canonical_model = dict(model.get("canonical") or {})
+            raw_canonical = model.get("canonical") or {}
+            canonical_model = json.loads(raw_canonical) if isinstance(raw_canonical, str) else dict(raw_canonical)
             canonical_model["canonical_hash"] = model.get("canonical_hash")
             canonical_model["domain"] = model["domain"]
             canonical_model["version"] = str(model.get("version") or 1)
             canonical.append(canonical_model)
+    glossary = load_glossary()
+    correspondences = list(glossary.get("correspondences") or [])
+    correspondences.extend(_tenant_correspondences(domains))
+    glossary = {**glossary, "correspondences": correspondences}
     view = {
         "status": "ready",
-        "glossary": load_glossary(),
+        "glossary": glossary,
         "domains": domains,
         "canonical": canonical,
         "graph": knowledge_graph(domains),
         "activated": False,
         "published": False,
         "note": (
-            "Canonical knowledge. Independent of sources. "
-            "Mapping comes later. Nothing is published."
+            "Tenant knowledge proposed from sources. "
+            "A human retains. Nothing is published."
         ),
     }
     _assert_no_figures(view)
     return view
 
 
-def concept_hints() -> list[tuple[str, tuple[str, ...]]]:
+def concept_hints(domains: list[dict] | None = None) -> list[tuple[str, tuple[str, ...]]]:
     hints: list[tuple[str, tuple[str, ...]]] = []
-    for domain in list_domain_ontologies():
+    for domain in domains if domains is not None else list_domain_ontologies():
         for concept in domain.get("concepts") or []:
             values = [concept["id"], str(concept.get("name") or "").lower()]
             values.extend(str(item).lower() for item in (concept.get("source_hints") or []))
@@ -469,27 +502,26 @@ def _touched_ids(delta: dict[str, list[str]]) -> set[str]:
     return set(delta["added"]) | set(delta["removed"]) | set(delta["changed"])
 
 
-def _pack_metric_ids(pack_id: str, version: str) -> set[str]:
-    pack = load_pack(pack_id, version)
+def _metric_ids_from_ontology(model: dict) -> set[str]:
     names: set[str] = set()
-    for metric in pack.get("metrics") or []:
-        if isinstance(metric, str) and metric:
-            names.add(metric)
-        elif isinstance(metric, dict) and metric.get("id"):
+    for metric in model.get("metric_concepts") or []:
+        if isinstance(metric, dict) and metric.get("id"):
             names.add(str(metric["id"]))
-        elif isinstance(metric, dict) and metric.get("name"):
+    return names
+
+
+def _ossie_metric_ids_from_model(model: dict) -> set[str]:
+    ossie = model.get("ossie") if isinstance(model.get("ossie"), dict) else {}
+    names: set[str] = set()
+    for metric in ossie.get("metrics") or []:
+        if isinstance(metric, dict) and metric.get("name"):
             names.add(str(metric["name"]))
     return names
 
 
-def _ossie_metric_ids(pack_id: str, version: str) -> set[str]:
-    from data_plane.ossie import load_ossie, metric_map
-
-    return set(metric_map(load_ossie(pack_id, version)))
-
-
-def _model_names(pack_id: str, version: str) -> set[str]:
-    return {item["name"] for item in list_models(pack_id, version)}
+def _model_names_from_sql(model: dict) -> set[str]:
+    models = model.get("models") if isinstance(model.get("models"), dict) else {}
+    return {path.rsplit("/", 1)[-1].removesuffix(".sql") for path in models}
 
 
 def _empty_delta() -> dict[str, list[str]]:
@@ -522,6 +554,7 @@ def empty_ontology_blast_radius(pack_id: str, version: str | None = None) -> dic
             "canonical": [],
             "agents": [],
             "glossary": [],
+            "lineage": [],
         },
         "published": False,
     }
@@ -529,14 +562,18 @@ def empty_ontology_blast_radius(pack_id: str, version: str | None = None) -> dic
     return payload
 
 
-def ontology_blast_radius(pack_id: str, from_version: str, to_version: str) -> dict:
-    if (pack_id, from_version) not in RELEASED or (pack_id, to_version) not in RELEASED:
-        raise PlaneError(
-            "VALIDATION_FAILED",
-            f"ontology version unknown for {pack_id}",
-        )
-    before = load_domain_ontology(pack_id, from_version)
-    after = load_domain_ontology(pack_id, to_version)
+def blast_radius_from_models(
+    pack_id: str,
+    from_version: str,
+    to_version: str,
+    before: dict,
+    after: dict,
+    *,
+    before_canonical: dict | None = None,
+    after_canonical: dict | None = None,
+    before_models: dict | None = None,
+    after_models: dict | None = None,
+) -> dict:
     from_hash = canonical_hash(before)
     to_hash = canonical_hash(after)
     concepts = _diff_ids(
@@ -561,24 +598,22 @@ def ontology_blast_radius(pack_id: str, from_version: str, to_version: str) -> d
     )
     touched_concepts = _touched_ids(concepts)
     touched_metrics = _touched_ids(metric_concepts)
-    pack_metrics = _pack_metric_ids(pack_id, from_version) | _pack_metric_ids(
-        pack_id, to_version
-    )
-    ossie_metrics = _ossie_metric_ids(pack_id, from_version) | _ossie_metric_ids(
-        pack_id, to_version
-    )
-    shared_metrics = sorted(touched_metrics & (pack_metrics | ossie_metrics))
-    from_models = _model_names(pack_id, from_version)
-    to_models = _model_names(pack_id, to_version)
-    dbt_models = sorted((from_models - to_models) | (to_models - from_models))
+    ossie_metrics = _ossie_metric_ids_from_model({"ossie": after.get("ossie") or before.get("ossie")})
+    ossie_metrics |= _metric_ids_from_ontology(before) | _metric_ids_from_ontology(after)
+    shared_metrics = sorted(touched_metrics & ossie_metrics) if ossie_metrics else sorted(touched_metrics)
+    from_models = _model_names_from_sql(before_models or before)
+    to_models = _model_names_from_sql(after_models or after)
+    dbt_models = sorted((from_models - to_models) | (to_models - from_models) | from_models | to_models) if (
+        from_hash != to_hash
+    ) else []
     from_canonical = {
         str(item["id"]): item
-        for item in (load_canonical_model(pack_id, from_version).get("objects") or [])
+        for item in ((before_canonical or {}).get("objects") or before.get("objects") or [])
         if isinstance(item, dict) and item.get("id")
     }
     to_canonical = {
         str(item["id"]): item
-        for item in (load_canonical_model(pack_id, to_version).get("objects") or [])
+        for item in ((after_canonical or {}).get("objects") or after.get("objects") or [])
         if isinstance(item, dict) and item.get("id")
     }
     canonical_delta = _diff_ids(from_canonical, to_canonical)
@@ -607,6 +642,13 @@ def ontology_blast_radius(pack_id: str, from_version: str, to_version: str) -> d
         if item.get("to_domain") == pack_id and to_concept in touched_concepts:
             glossary.append(str(to_concept))
     changed = from_hash != to_hash
+    lineage = []
+    if changed:
+        lineage.extend(f"concept:{item}" for item in sorted(touched_concepts))
+        lineage.extend(f"mapping:{item}" for item in sorted(touched_concepts))
+        lineage.extend(f"model:{item}" for item in dbt_models)
+        lineage.extend(f"canonical:{item}" for item in canonical_touched)
+        lineage.extend(f"column:{item}" for item in dbt_models)
     payload = {
         "domain": pack_id,
         "from_version": from_version,
@@ -631,8 +673,61 @@ def ontology_blast_radius(pack_id: str, from_version: str, to_version: str) -> d
             "canonical": canonical_touched if changed else [],
             "agents": agents if changed else [],
             "glossary": sorted(set(glossary)) if changed else [],
+            "lineage": lineage,
         },
         "published": False,
     }
     _assert_no_figures(payload)
     return payload
+
+
+def ontology_blast_radius(pack_id: str, from_version: str, to_version: str) -> dict:
+    return empty_ontology_blast_radius(pack_id, to_version)
+
+
+def tenant_ontology_blast_radius(conn, tenant: str, domain: str, from_version: str, to_version: str) -> dict:
+    from data_plane.tenant_domain import load_domain_model
+
+    before_row = conn.execute(
+        """
+        SELECT * FROM plane.domain_models
+        WHERE tenant_id=%s AND domain=%s AND version=%s
+        ORDER BY created_at DESC LIMIT 1
+        """,
+        (tenant, domain, int(from_version) if str(from_version).isdigit() else 0),
+    ).fetchone()
+    after_row = conn.execute(
+        """
+        SELECT * FROM plane.domain_models
+        WHERE tenant_id=%s AND domain=%s AND version=%s
+        ORDER BY created_at DESC LIMIT 1
+        """,
+        (tenant, domain, int(to_version) if str(to_version).isdigit() else 0),
+    ).fetchone()
+    current = load_domain_model(conn, tenant, domain)
+    if not before_row or not after_row:
+        if current:
+            ontology = current.get("ontology") or {}
+            return blast_radius_from_models(
+                domain,
+                str(current.get("version") or 1),
+                str(current.get("version") or 1),
+                ontology,
+                ontology,
+                before_canonical=current.get("canonical") or {},
+                after_canonical=current.get("canonical") or {},
+                before_models={"models": current.get("models") or {}},
+                after_models={"models": current.get("models") or {}},
+            )
+        return empty_ontology_blast_radius(domain, to_version)
+    return blast_radius_from_models(
+        domain,
+        str(from_version),
+        str(to_version),
+        before_row.get("ontology") or {},
+        after_row.get("ontology") or {},
+        before_canonical=before_row.get("canonical") or {},
+        after_canonical=after_row.get("canonical") or {},
+        before_models={"models": before_row.get("models") or {}},
+        after_models={"models": after_row.get("models") or {}},
+    )

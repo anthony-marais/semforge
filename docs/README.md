@@ -2,11 +2,11 @@
 
 This documentation is the source of truth for the rebuild. `doc_rework/` remains the original snapshot. `graphisme/` remains the source of the visual assets.
 
-The numbered pages below describe the running product. The V2 target, written on 27 December 2026, lives in [v2/](v2/README.md). Pages touched by V2 follow the code: several connectors, domain ontology after sources, mapping, several packs, signed Ossie, documentary RAG.
+The numbered pages below describe the running product. The V2 target, written on 27 December 2026 and recadré on 30 December 2026, lives in [v2/](v2/README.md). Pages touched by V2 follow the code: several connectors, domain ontology from sources, mapping, tenant models, signed Ossie, documentary RAG.
 
 ## Promise
 
-Semforge is an end-to-end data platform. An organization connects sources, then reads the domain ontology and maps concepts to streams. dbt builds a medallion, and signed Apache Ossie models feed dashboards, PDF, Power BI, and the assistant. `saas_revenue` remains the proof pack: a European SaaS publisher can connect Postgres, Stripe, HubSpot, CSV, MySQL, or documents. The sponsor signs. Each read cites the signed version, freshness, and quality. The live recipe stays signed on `saas_revenue` 1.0.0. 1.1.0 opens as a draft; movements and NRR after signature. `ops_health` proves a second domain.
+Semforge is an end-to-end data platform. An organization connects sources. The engine proposes an ontology from those sources. A human retains. dbt builds a medallion, and a signed model feeds dashboards, PDF, Power BI, the assistant, and the explorer. Each read cites the signed version, freshness, quality, and lineage. The live recipe discovers a domain, retains it, builds, signs, and reads a cited answer.
 
 ## Actual stack
 
@@ -33,5 +33,5 @@ Semforge is an end-to-end data platform. An organization connects sources, then 
 
 - English in the README files, English in the code and identifiers. Detailed pages under `docs/` remain in French.
 - **v1**: slices R0 to R8, expanded scope (dbt workshop, explain/reconcile, identity, calculated metrics, semantic diff, evidence file).
-- **In the repository today**: MySQL, documents, ontology proposer, `ops_health` 1.0.0, Ossie, dbt-only Gold, signed LLM reads, documentary RAG, PBIP compiled from Ossie. The live recipe stays `saas_revenue` 1.0.0.
+- **In the repository today**: MySQL, documents, ontology proposed from sources, tenant medallion, Ossie, dbt-only Gold, signed LLM and explorer reads, documentary RAG, PBIP compiled from Ossie.
 - Each page states what is being built, the proof, and what stays out.

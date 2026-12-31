@@ -93,10 +93,21 @@ export function AtelierPanel({
 		},
 	});
 	const [selected, setSelected] = useState<string | null>(null);
-	const [previewTable, setPreviewTable] = useState("fact_mrr_month");
+	const [previewTable, setPreviewTable] = useState("");
+	const goldTables = Object.keys(
+		((build.data as BuildView | undefined)?.row_counts ?? {}) as Record<
+			string,
+			number
+		>,
+	);
+	const selectedPreviewTable = previewTable || goldTables[0] || "";
 	const preview = trpc.semforge.goldPreview.useQuery(
-		{ domain: domain, table: previewTable, target: "draft" },
-		{ enabled: Boolean(context.data?.canIntegrate), retry: false },
+		{ domain: domain, table: selectedPreviewTable, target: "draft" },
+		{
+			enabled:
+				Boolean(context.data?.canIntegrate) && Boolean(selectedPreviewTable),
+			retry: false,
+		},
 	);
 	const draft = packDraft.data as PackDraft | undefined;
 	const [packYaml, setPackYaml] = useState<string | null>(null);
@@ -351,11 +362,13 @@ export function AtelierPanel({
 						</CardHeader>
 						<CardContent className="space-y-3">
 							<div className="flex gap-2">
-								{["fact_mrr_month", "dim_account", "dim_month"].map((table) => (
+								{goldTables.map((table) => (
 									<Button
 										key={table}
 										size="sm"
-										variant={previewTable === table ? "default" : "outline"}
+										variant={
+											selectedPreviewTable === table ? "default" : "outline"
+										}
 										onClick={() => setPreviewTable(table)}
 									>
 										{table}

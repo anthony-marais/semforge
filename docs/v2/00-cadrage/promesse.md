@@ -1,22 +1,26 @@
 # Promesse V2
 
-Semforge est une plateforme data horizontale. Une entreprise, une startup ou une autre organisation arrive, quel que soit son domaine. Elle connecte ses logiciels internes, ses bases et ses fichiers. Juste après cette connexion, Semforge lit l’ontologie de domaine et mappe les sources sur ces concepts. Puis il construit un médaillon et publie des modèles sémantiques Apache Ossie signés. Les LLM et les outils de reporting lisent ces modèles.
+Semforge est une plateforme data agnostique. Une entreprise, une startup ou une autre organisation arrive, quels que soient ses sources et son métier. Elle connecte ses logiciels, ses bases, ses fichiers et ses documents. Le moteur propose une ontologie depuis ces sources. Un humain retient. Semforge construit un médaillon, publie un modèle, et répond à toute question dont la réponse est dans ce modèle publié, avec lignée et citation.
 
 ## Parcours
 
 1. L’organisation ouvre un tenant isolé.
 2. Elle branche le plus de sources possible.
-3. Juste après Discover, Domain Discovery propose des domaines candidats. Le mapping suit.
+3. Juste après Discover, le moteur propose des domaines, des types, des propriétés, des liens et des mappings.
 4. Un humain retient un domaine. Le plane compile le modèle tenant. Bronze se charge ensuite.
-5. dbt construit le médaillon : Bronze, Silver, Gold. Un RAG s’ajoute seulement si une source documentaire l’exige.
-6. Le Gold porte un modèle Ossie : datasets, métriques, dimensions.
-7. Un responsable signe. Rien de sémantique n’est publié sans signature.
-8. Le reporting lit le modèle Gold. Le LLM choisit une métrique ; le code lit le Gold et cite la version.
+5. dbt construit le médaillon : Bronze, Silver, Gold.
+6. Le Gold porte datasets, dimensions, faits et métriques relues.
+7. Un responsable signe. Rien n’est publié sans signature.
+8. L’assistant, l’explorateur, le reporting et les LLM lisent le modèle publié. Le code lit. La réponse cite la version et la lignée.
 
-## Deux sorties, un Gold
+## Trois lectures, un Gold
 
-Les LLM et les outils de reporting lisent le même modèle sémantique signé. Le reporting n’a pas besoin du LLM. Le LLM n’a pas besoin de recalculer le pack. Le RAG répond sur des documents. Il ne remplace pas une métrique.
+- Une question d’entité lit une fiche, ses propriétés et ses liens.
+- Une question de records lit un filtre, une dimension, un top, une période.
+- Une question d’agrégat lit une métrique signée via `query_metric`.
+
+Le reporting n’a pas besoin du LLM. Le LLM n’invente pas la réponse. Le RAG répond sur des documents. Il ne remplace pas une lecture du Gold.
 
 ## Preuve de la promesse
 
-Un lecteur suit ce dossier sans ouvrir le chat. Chaque chiffre destiné à un écran, un rapport ou un LLM sort du modèle Ossie signé, lu sur le Gold, avec citation.
+Un lecteur suit ce dossier sans ouvrir le chat. Un tenant sans pack disque connecte une source, retient un domaine, publie, et obtient une réponse citée. Chaque montant sort de `query_metric` sur le Gold signé. Chaque fiche cite sa lignée jusqu’à la source.

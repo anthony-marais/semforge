@@ -12,6 +12,7 @@ import pyarrow.parquet as pq
 from openpyxl import Workbook
 
 from data_plane.connectors import (
+    catalog_stream,
     connectors,
     discover,
     extract_rows,
@@ -19,6 +20,24 @@ from data_plane.connectors import (
     parquet_rows,
     rest_pointer,
 )
+
+
+def test_catalog_stream_carries_keys_without_rows():
+    stream = catalog_stream(
+        "public.orders",
+        [{"name": "customer_id", "type": "integer", "nullable": False}],
+        primary_key=["order_id"],
+        foreign_keys=[
+            {
+                "column": "customer_id",
+                "ref_stream": "public.customers",
+                "ref_column": "customer_id",
+            }
+        ],
+    )
+    assert stream["primary_key"] == ["order_id"]
+    assert stream["foreign_keys"][0]["ref_stream"] == "public.customers"
+    assert "rows" not in stream
 
 
 def test_catalog_lists_families_and_new_connectors():

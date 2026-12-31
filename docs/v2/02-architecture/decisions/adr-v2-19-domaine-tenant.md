@@ -12,10 +12,10 @@ Chaque client a ses sources. Aucun `canonical.yaml` unique ne décrit le métier
 
 Un domaine retenu porte, dans le plane :
 
-- ontologie : concepts, relations, streams
+- ontologie : concepts, propriétés, identifiants, relations, streams, mappings, questions
 - modèle canonique : dimensions, faits, grain, attributs
-- SQL dbt : staging depuis Bronze, Gold nommé par le canonique
-- Ossie : datasets et métriques `count`, `count_distinct`, `sum`
+- SQL dbt : staging, Silver, Gold nommé par le canonique
+- Ossie : datasets, dimensions, métriques `count`, `count_distinct`, `sum`
 - hash de chaque artefact
 
 Le moteur est déterministe. Il n’invente pas les règles MRR, NRR, essai, pause, HT/TTC. Un LLM ne produit aucun chiffre. Une métrique métier n’entre au catalogue signé que si sa formule Ossie est écrite, relue, puis signée.
@@ -26,7 +26,7 @@ Le moteur est déterministe. Il n’invente pas les règles MRR, NRR, essai, pau
 
 `PUT /v1/domains/{domain}` n’exige plus un pack `RELEASED` lorsqu’un modèle tenant existe.
 
-Les packs disque restent lisibles pour un domaine déjà signé qui n’a pas encore de modèle tenant. Setup ne s’en sert plus comme porte d’entrée.
+Sans modèle tenant, construire est refusé. Setup n’expose plus de pack livré.
 
 ## Lecture
 
@@ -34,4 +34,4 @@ Les packs disque restent lisibles pour un domaine déjà signé qui n’a pas en
 
 ## Hors décision
 
-LLM de nommage. Génération de règles métier sans relecture. Zero-ETL pour un montant. Activation automatique. Publication sans signature. Édition libre d’ontologie hors du brouillon retenu.
+Génération de règles métier sans relecture. Zero-ETL pour un montant. Activation automatique. Publication sans signature. Édition libre d’ontologie hors du brouillon retenu. Le nommage LLM de Discovery est cadré par [ADR V2-24](adr-v2-24-domain-discovery-metier.md) : brouillon seulement.

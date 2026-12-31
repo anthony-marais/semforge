@@ -1,6 +1,6 @@
 # Gold et Ossie V2
 
-Le Gold est le schéma étoile publié. Ossie est le contrat YAML lu par tout consommateur.
+Le Gold est le schéma étoile publié d’un domaine. Un domaine retenu compile faits, dimensions et grain de **ce** métier. Les tables d’un autre domaine n’entrent pas. Ossie est le contrat YAML lu par tout consommateur. Les métriques `count` / `sum` peuvent rester en brouillon. Une métrique métier n’entre au catalogue signé qu’avec une formule écrite, relue, puis signée.
 
 ## Contenu Ossie
 

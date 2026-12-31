@@ -10,7 +10,7 @@ import re
 from typing import Any
 
 from data_plane.core import PlaneError, canonical_hash, jsonb, utcnow
-from data_plane.discovery import identifier_columns, stream_concept_id
+from data_plane.discovery import catalog_edges, identifier_columns, stream_concept_id
 from data_plane.ossie import validate_ossie
 from data_plane.packs import validate_sql
 
@@ -51,6 +51,15 @@ def _numeric_columns(columns: list[str], types: dict[str, str]) -> list[str]:
     return [column for column in columns if types.get(column) == "number"]
 
 
+def _entity_stem(stream: str) -> str:
+    leaf = stream_concept_id(stream)
+    if leaf.endswith("ies") and len(leaf) > 4:
+        return f"{leaf[:-3]}y"
+    if leaf.endswith("s") and not leaf.endswith("ss") and len(leaf) > 3:
+        return leaf[:-1]
+    return leaf
+
+
 def _profile_for_stream(profiles: list[dict], stream: str) -> dict | None:
     for profile in profiles:
         if profile.get("stream") == stream:
@@ -59,10 +68,13 @@ def _profile_for_stream(profiles: list[dict], stream: str) -> dict | None:
 
 
 def compile_candidate(candidate: dict, profiles: list[dict]) -> dict:
-    domain = ident(str(candidate.get("id") or "discovered_domain"), "d")
+    domain = ident(
+        str(candidate.get("proposed_id") or candidate.get("name") or candidate.get("id") or "discovered_domain"),
+        "d",
+    )
     streams = []
     seen_streams: set[str] = set()
-    for item in candidate.get("streams") or []:
+    for item in list(candidate.get("streams") or []) + list(candidate.get("reference_streams") or []):
         stream = str(item)
         if stream in seen_streams:
             continue
@@ -71,8 +83,15 @@ def compile_candidate(candidate: dict, profiles: list[dict]) -> dict:
     if not streams:
         raise PlaneError("VALIDATION_FAILED", "candidate has no streams")
     concepts = list(candidate.get("concepts") or [])
-    if not concepts:
-        concepts = [
+    covered = {
+        str(stream)
+        for concept in concepts
+        for stream in (concept.get("streams") or [])
+    }
+    for stream in streams:
+        if stream in covered:
+            continue
+        concepts.append(
             {
                 "id": stream_concept_id(stream),
                 "name": stream_concept_id(stream).replace("_", " ").title(),
@@ -80,9 +99,44 @@ def compile_candidate(candidate: dict, profiles: list[dict]) -> dict:
                 "definition": f"Concept candidat nommé depuis le stream {stream}.",
                 "streams": [stream],
             }
-            for stream in streams
-        ]
+        )
+        covered.add(stream)
+    def _properties_for(concept: dict) -> list[dict]:
+        existing = list(concept.get("properties") or [])
+        if existing:
+            rows = []
+            for prop in existing:
+                rows.append(
+                    {
+                        "id": ident(str(prop.get("id") or prop.get("name") or "property")),
+                        "name": prop.get("name") or prop.get("id"),
+                        "definition": prop.get("definition")
+                        or f"Propriété retenue de {concept.get('id')}.",
+                        "datatype": prop.get("datatype") or "string",
+                        "identifier": bool(prop.get("identifier")),
+                    }
+                )
+            return rows
+        rows = []
+        for stream in concept.get("streams") or streams:
+            profile = _profile_for_stream(profiles, stream) or {}
+            columns = [str(column) for column in (profile.get("columns") or [])]
+            types = dict(profile.get("types") or {})
+            ids = set(identifier_columns(columns))
+            for column in columns:
+                rows.append(
+                    {
+                        "id": ident(column),
+                        "name": column,
+                        "definition": f"Propriété retenue depuis {stream}.{column}.",
+                        "datatype": types.get(column) or "string",
+                        "identifier": column in ids,
+                    }
+                )
+        return rows
+
     ontology = {
+        "id": domain,
         "domain": domain,
         "version": "1",
         "bounded_context": domain,
@@ -94,7 +148,14 @@ def compile_candidate(candidate: dict, profiles: list[dict]) -> dict:
                 "kind": concept.get("kind") if concept.get("kind") in {"entity", "time", "concept"} else "entity",
                 "definition": concept.get("definition")
                 or f"Concept retenu depuis {', '.join(concept.get('streams') or streams)}.",
-                "properties": [],
+                "properties": _properties_for(concept),
+                "identifiers": list(concept.get("identifiers") or [])
+                or [
+                    str(prop.get("id") or prop.get("name"))
+                    for prop in _properties_for(concept)
+                    if prop.get("identifier")
+                ],
+                "identity": concept.get("identity") or "unresolved",
                 "streams": list(concept.get("streams") or []),
             }
             for concept in concepts
@@ -105,13 +166,17 @@ def compile_candidate(candidate: dict, profiles: list[dict]) -> dict:
                 "from": ident(str(relation.get("from") or "")),
                 "to": ident(str(relation.get("to") or "")),
                 "type": relation.get("type") or "references",
+                "via": ident(str(relation.get("via") or "")) if relation.get("via") else None,
                 "statement": relation.get("statement")
                 or "Les identifiants restent distincts jusqu’à une décision d’identité humaine.",
             }
             for relation in (candidate.get("relations") or [])
             if relation.get("from") and relation.get("to")
         ],
-        "rules": [
+        "mappings": list(candidate.get("mappings") or []),
+        "questions": list(candidate.get("questions") or []),
+        "rules": list(candidate.get("rules") or [])
+        or [
             "Les identifiants restent distincts. Discovery ne fusionne pas les identités.",
             "Un chiffre se lit uniquement dans le Gold signé via query_metric.",
         ],
@@ -146,6 +211,15 @@ def compile_candidate(candidate: dict, profiles: list[dict]) -> dict:
             f"SELECT {select_cols} FROM {{{{ source('bronze', '{source_name}') }}}} AS src"
         )
         models[f"models/staging/{staging}.sql"] = staging_sql
+        silver = f"slv_{source_name}"
+        ids = identifier_columns(columns)
+        grain_source = ids[0] if ids else (columns[0] if columns else "empty_row")
+        grain_col = ident(grain_source)
+        silver_sql = (
+            f"SELECT DISTINCT * FROM {{{{ ref('{staging}') }}}} "
+            f"WHERE {grain_col} IS NOT NULL"
+        )
+        models[f"models/silver/{silver}.sql"] = silver_sql
         sources.append(
             {
                 "name": source_name,
@@ -170,33 +244,55 @@ def compile_candidate(candidate: dict, profiles: list[dict]) -> dict:
         )
         concept_id = ident(str(concept.get("id") or stream_concept_id(stream)))
         stream_id = ident(source_name, "s")
-        ids = identifier_columns(columns)
-        grain_source = ids[0] if ids else (columns[0] if columns else "empty_row")
-        grain_col = ident(grain_source)
         time_col = _time_column(columns, types)
         attrs = [ident(column) for column in columns] or ["empty_row"]
-        if time_col or concept.get("kind") == "time":
-            object_id = ident(f"fact_{stream_id}", "f")
+        domain_edges = [
+            edge
+            for edge in catalog_edges(
+                [_profile_for_stream(profiles, item) or {"stream": item, "columns": []} for item in streams]
+            )
+            if edge["from_stream"] in streams and edge["to_stream"] in streams
+        ]
+        outgoing = [edge for edge in domain_edges if edge["from_stream"] == stream]
+        referenced = {edge["to_stream"] for edge in domain_edges}
+        stem = ident(_entity_stem(stream), "e")
+        if time_col or concept.get("kind") == "time" or (outgoing and stream not in referenced):
+            object_id = ident(f"fact_{stem}", "f")
             kind = "fact"
             grain = [grain_col, "period"] if grain_col != "period" else ["period"]
             period_sql = (
-                f"CAST(date_trunc('month', CAST({ident(time_col)} AS DATE)) AS DATE)"
+                f"CAST(date_trunc('month', CAST(f.{ident(time_col)} AS DATE)) AS DATE)"
                 if time_col
                 else "DATE '1970-01-01'"
             )
+            select_attrs = ", ".join(f"f.{attr}" for attr in attrs)
+            joins = []
+            for index, edge in enumerate(outgoing):
+                target_profile = _profile_for_stream(profiles, edge["to_stream"]) or {}
+                target_source = ident(str(edge["to_stream"]).replace(".", "_"), "s")
+                target_silver = f"slv_{target_source}"
+                alias = f"d{index}"
+                left = ident(str(edge["column"]))
+                right_cols = [str(column) for column in (target_profile.get("columns") or [])]
+                right_ids = identifier_columns(right_cols)
+                right = ident(str(edge.get("ref_column") or (right_ids[0] if right_ids else left)))
+                joins.append(
+                    f"LEFT JOIN {{{{ ref('{target_silver}') }}}} AS {alias} "
+                    f"ON f.{left} = {alias}.{right}"
+                )
             gold_sql = (
-                "SELECT "
-                + ", ".join(attr for attr in attrs)
-                + f", {period_sql} AS period FROM {{{{ ref('{staging}') }}}}"
+                f"SELECT {select_attrs}, {period_sql} AS period "
+                f"FROM {{{{ ref('{silver}') }}}} AS f"
+                + ((" " + " ".join(joins)) if joins else "")
             )
         else:
-            object_id = ident(f"dim_{stream_id}", "d")
+            object_id = ident(f"dim_{stem}", "d")
             kind = "dimension"
             grain = [grain_col]
             gold_sql = (
                 "SELECT DISTINCT "
                 + ", ".join(attr for attr in attrs)
-                + f" FROM {{{{ ref('{staging}') }}}}"
+                + f" FROM {{{{ ref('{silver}') }}}}"
             )
         models[f"models/gold/{object_id}.sql"] = gold_sql
         objects.append(
@@ -228,8 +324,18 @@ def compile_candidate(candidate: dict, profiles: list[dict]) -> dict:
                 ],
             }
         )
+        dim_fields = [attr for attr in attrs if attr != grain_col][:8]
         count_name = metric_id(stream_id, "count")
-        metrics.append(_metric(count_name, f"Nombre de {concept_id}", "count(*)", object_id, "period" if kind == "fact" else ""))
+        metrics.append(
+            _metric(
+                count_name,
+                f"Nombre de {concept_id}",
+                "count(*)",
+                object_id,
+                "period" if kind == "fact" else "",
+                dimensions=dim_fields,
+            )
+        )
         if ids:
             distinct_name = metric_id(stream_id, "distinct")
             metrics.append(
@@ -239,6 +345,7 @@ def compile_candidate(candidate: dict, profiles: list[dict]) -> dict:
                     f"count(distinct {grain_col})",
                     object_id,
                     "period" if kind == "fact" else "",
+                    dimensions=dim_fields,
                 )
             )
         id_columns = set(ids)
@@ -255,6 +362,7 @@ def compile_candidate(candidate: dict, profiles: list[dict]) -> dict:
                     "period" if kind == "fact" else "",
                     unit="number",
                     fmt="number",
+                    dimensions=dim_fields,
                 )
             )
         ontology["metric_concepts"].append(
@@ -271,12 +379,20 @@ def compile_candidate(candidate: dict, profiles: list[dict]) -> dict:
         "domain": domain,
         "objects": objects,
     }
+    for metric in metrics:
+        metric["review"] = "generic"
+        metric["signed_ready"] = False
     ossie = {
         "version": "1",
         "name": domain,
-        "description": f"Ossie tenant compilé depuis le candidat Discovery {candidate.get('id')}.",
+        "status": "draft",
+        "review": "generic_metrics",
+        "description": (
+            f"Ossie tenant compilé depuis le candidat Discovery {candidate.get('id')}. "
+            "Les métriques génériques restent un brouillon. Une formule métier n’entre qu’après relecture."
+        ),
         "ai_context": {
-            "instructions": "Répondre uniquement avec les métriques signées de ce modèle. Ne jamais inventer un chiffre. Citer la version signée."
+            "instructions": "Répondre uniquement avec le modèle signé : entités, records, métriques. Ne jamais inventer un chiffre. Citer la version et la lignée."
         },
         "datasets": datasets,
         "metrics": metrics,
@@ -305,6 +421,7 @@ def _metric(
     time_dimension: str,
     unit: str = "count",
     fmt: str = "number",
+    dimensions: list[str] | None = None,
 ) -> dict:
     return {
         "name": name,
@@ -320,7 +437,7 @@ def _metric(
                         "unit": unit,
                         "time_dimension": time_dimension,
                         "time_aggregation": "sum",
-                        "dimensions": [],
+                        "dimensions": list(dimensions or []),
                         "dataset": dataset,
                     }
                 ),
@@ -429,6 +546,7 @@ def tenant_pack_view(model: dict) -> dict:
         ],
         "pack_yaml": json.dumps({"id": model["domain"], "version": str(model.get("version") or 1)}, indent=2),
         "tenant": True,
+        "suggestions": list(ontology.get("questions") or []),
         "ontology_hash": model.get("ontology_hash"),
         "canonical_hash": model.get("canonical_hash"),
         "ossie_hash": model.get("ossie_hash"),

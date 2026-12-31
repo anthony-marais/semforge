@@ -54,6 +54,14 @@ services:
     volumes:
       - lake_data:/data
 
+  model:
+    image: ollama/ollama:latest
+    profiles: ["assistant"]
+    ports:
+      - "11434:11434"
+    volumes:
+      - model_data:/root/.ollama
+
   plane-api:
     build:
       context: ../../data-plane
@@ -69,6 +77,10 @@ services:
       PLANE_LAKE_DIR: /var/lake
       RECETTE_DATABASE_URL: postgresql://recette:atelier-recette@recette-db:5432/editeur
       CONTROL_PLANE_EVENTS_URL: http://host.docker.internal:3000/api/plane/events
+      ASSISTANT_MODEL_URL: ${ASSISTANT_MODEL_URL:-}
+      DISCOVERY_MODEL_URL: ${DISCOVERY_MODEL_URL:-}
+      DISCOVERY_MODEL_NAME: ${DISCOVERY_MODEL_NAME:-llama3.1}
+      DISCOVERY_TIMEOUT_S: ${DISCOVERY_TIMEOUT_S:-60}
     extra_hosts:
       - "host.docker.internal:host-gateway"
     ports:
@@ -108,3 +120,4 @@ volumes:
   plane_data:
   lake_data:
   lake_fs:
+  model_data:

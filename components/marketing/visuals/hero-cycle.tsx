@@ -31,14 +31,14 @@ const COPY: Localized<{
 	en: {
 		sources: "Sources · data plane",
 		disagree: "Three tools · March 2025",
-		sign: "Ontology proposes · saas_revenue",
+		sign: "Ontology proposed from sources",
 		stripe: "Stripe",
 		cfo: "CFO sheet",
 		signedSource: "Signed MRR",
 		connected: "Connected",
 		secrets: "Secrets stay here. The SaaS never stores a customer row.",
-		ontology: "Claims verified · packs proposed · nothing activated",
-		proposed: "Candidate packs",
+		ontology: "Claims verified · domains proposed · nothing retained",
+		proposed: "Candidate domains",
 		choices: [
 			["Annual", "Yearly price / 12"],
 			["Discount", "Deducted while active"],
@@ -59,15 +59,15 @@ const COPY: Localized<{
 	fr: {
 		sources: "Sources · data plane",
 		disagree: "Trois outils · mars 2025",
-		sign: "L’ontologie propose · saas_revenue",
+		sign: "L’ontologie se propose depuis les sources",
 		stripe: "Stripe",
 		cfo: "Tableur DAF",
 		signedSource: "MRR signé",
 		connected: "Connecté",
 		secrets:
 			"Les secrets restent ici. Le SaaS ne stocke jamais une ligne client.",
-		ontology: "Claims vérifiés · packs proposés · rien d’activé",
-		proposed: "Packs candidats",
+		ontology: "Claims vérifiés · domaines proposés · rien de retenu",
+		proposed: "Domaines candidats",
 		choices: [
 			["Annuel", "Prix annuel / 12"],
 			["Remise", "Déduite tant que l’abonnement est actif"],
@@ -204,10 +204,10 @@ function SignScene({ copy }: { copy: (typeof COPY)[MarketingLocale] }) {
 				</p>
 				<ul className="mt-2 flex flex-wrap gap-2">
 					<li className="border border-marketing-border px-2 py-1 font-mono text-xs text-marketing-fg">
-						saas_revenue 1.0.0
+						published model
 					</li>
 					<li className="border border-marketing-border px-2 py-1 font-mono text-xs text-marketing-fg-muted">
-						ops_health 1.0.0
+						retained domain
 					</li>
 				</ul>
 			</div>

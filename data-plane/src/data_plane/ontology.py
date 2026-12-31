@@ -1,7 +1,7 @@
 """Mapping engine: profile the source catalog, map streams onto domain ontologies, export a draft Ossie.
 
-The canonical knowledge lives in pack ontology.yaml files, independent of sources.
-This job proposes mappings. It never activates a pack and never computes a metric figure.
+This job proposes types, properties, links and mappings from sources.
+It never activates a domain and never computes a metric figure.
 Discovery reads discover columns. Bronze, when present, can verify a claim.
 """
 
@@ -16,11 +16,18 @@ from data_plane.core import jsonb, new_id, utcnow
 from data_plane.discovery import discover_domains, discovery_claims
 from data_plane.engine import latest_extract, proposals, try_read_parquet_rows
 from data_plane.knowledge import concept_hints, knowledge_view
-from data_plane.packs import load_pack
 
 FIGURE_RE = re.compile(r"(?<![\d.])\d+[.,]\d{2}(?!\d)")
-IDENTITY_CONCEPTS = frozenset({"account", "crm_company"})
-NARROWER_CONCEPTS = frozenset({"account", "crm_company"})
+IDENTITY_CONCEPTS = frozenset({"account", "crm_company", "accounts", "companies", "customer"})
+NARROWER_CONCEPTS = frozenset({"account", "crm_company", "accounts", "companies"})
+SHIPPED_PACKS = ("saas_revenue", "ops_health")
+
+
+def _product_claim(claim: dict) -> bool:
+    subject = str(claim.get("subject") or "")
+    if claim.get("kind") == "pack_candidate":
+        return False
+    return not any(subject == pack or subject.startswith(f"{pack}.") for pack in SHIPPED_PACKS)
 
 
 def _infer_type(values: list[Any]) -> str:
@@ -100,7 +107,10 @@ def _concept_match(stream: str, columns: list[str]) -> tuple[str, str, int] | No
                 best_hint = hint
                 best_score = score
     if not best:
-        return None
+        from data_plane.discovery import stream_concept_id
+
+        concept = stream_concept_id(stream)
+        return concept, stream.split(".")[-1], 30
     return best, best_hint, best_score
 
 
@@ -193,7 +203,7 @@ def _pair_key(left_stream: str, right_stream: str) -> tuple[str, str]:
 def _related_concepts(left: str, right: str) -> bool:
     if left == right:
         return True
-    return {left, right} == NARROWER_CONCEPTS
+    return left in IDENTITY_CONCEPTS and right in IDENTITY_CONCEPTS
 
 
 def _identity_validated(identity: dict | None) -> bool:
@@ -207,9 +217,14 @@ def _correspondence_relation(
     right_concept: str,
     identity: dict | None,
 ) -> tuple[str, str]:
-    if {left_concept, right_concept} == NARROWER_CONCEPTS:
+    pair = {left_concept, right_concept}
+    if pair <= NARROWER_CONCEPTS and pair & {"crm_company", "companies"} and pair & {"account", "accounts"}:
+        return "narrower", "ontology_narrower"
+    if {left_concept, right_concept} == {"crm_company", "account"}:
         return "narrower", "ontology_narrower"
     if left_concept == right_concept and _identity_validated(identity):
+        return "same", "identity_validated"
+    if _identity_validated(identity) and pair <= {"account", "accounts", "customer"}:
         return "same", "identity_validated"
     return "unresolved", "awaiting_identity"
 
@@ -411,6 +426,8 @@ def profile_sources(conn, tenant: str) -> list[dict]:
                 "unique_pct": unique_pct,
                 "bronze": bronze,
                 "verified": verified,
+                "primary_key": list(stream.get("primary_key") or []),
+                "foreign_keys": list(stream.get("foreign_keys") or []),
             }
         )
     return profiles
@@ -589,22 +606,14 @@ def draft_ossie(profiles: list[dict], pack_candidates: list[dict]) -> dict:
                 ],
             }
         )
-    metrics = []
-    if pack_candidates:
-        pack_id = pack_candidates[0]["pack"]
-        version = pack_candidates[0]["version"]
-        try:
-            pack = load_pack(pack_id, version)
-            metrics = [{"name": name, "status": "draft"} for name in pack.get("metrics") or []]
-        except Exception:
-            metrics = []
+    _ = pack_candidates
     return {
         "name": "ontology_draft",
         "status": "draft",
         "datasets": datasets,
-        "metrics": metrics,
+        "metrics": [],
         "ai_context": {
-            "instructions": "Draft only. A human activates a pack. No figure is computed here.",
+            "instructions": "Draft only. A human retains a domain. No figure is computed here.",
         },
     }
 
@@ -756,6 +765,9 @@ def propose_ontology(conn, tenant: str, actor: str) -> dict:
     profiles = profile_sources(conn, tenant)
     pack_candidates = proposals(conn, tenant)
     discovered = discover_domains(profiles, pack_candidates)
+    from data_plane.discovery_llm import name_candidates
+
+    discovered["domain_candidates"] = name_candidates(discovered["domain_candidates"])
     claims = build_claims(
         profiles, pack_candidates, read_mapping_identity(conn, tenant)
     )
@@ -765,20 +777,13 @@ def propose_ontology(conn, tenant: str, actor: str) -> dict:
         {
             "status": "succeeded",
             "claims": claims,
-            "pack_candidates": [
-                {
-                    "pack": item["pack"],
-                    "version": item["version"],
-                    "inputs": [row["input"] for row in item.get("inputs") or []],
-                }
-                for item in pack_candidates
-            ],
+            "pack_candidates": [],
             "domain_candidates": discovered["domain_candidates"],
             "ossie_draft": ossie,
             "knowledge": knowledge_view(conn, tenant),
             "activated": False,
             "published": False,
-            "note": "Domain Discovery reads the source catalog. Mapping follows. Domain ontologies stay the knowledge contract. A human activates a pack. Nothing is published.",
+            "note": "Domain Discovery reads the source catalog. The engine proposes types, properties, links and mappings. A human retains. Nothing is published.",
         }
     )
     run_id = new_id()
@@ -822,11 +827,20 @@ def latest_ontology(conn, tenant: str) -> dict | None:
     for candidate in row.get("domain_candidates") or []:
         item = dict(candidate)
         candidate_id = str(item.get("id") or "")
-        item["installable"] = candidate_id in retained_ids or ident(candidate_id) in retained_domains
+        compiled = ident(str(item.get("proposed_id") or item.get("name") or candidate_id), "d")
+        retained = (
+            candidate_id in retained_ids
+            or ident(candidate_id) in retained_domains
+            or compiled in retained_domains
+        )
+        item["retained"] = retained
+        item["installable"] = retained
         domain_candidates.append(item)
     claims = []
     for claim in row["claims"] or []:
         item = dict(claim)
+        if not _product_claim(item):
+            continue
         if item.get("kind") == "domain_candidate":
             payload = dict(item.get("payload") or {})
             subject = str(item.get("subject") or "")
@@ -839,7 +853,7 @@ def latest_ontology(conn, tenant: str) -> dict | None:
             "status": row["status"],
             "claims": claims,
             "ossie_draft": row["ossie_draft"],
-            "pack_candidates": row["pack_candidates"],
+            "pack_candidates": [],
             "domain_candidates": domain_candidates,
             "knowledge": knowledge_view(conn, tenant),
             "activated": False,

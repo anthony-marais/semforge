@@ -15,7 +15,7 @@ const KIND_TITLES: Record<(typeof KIND_ORDER)[number], string> = {
 	concept: "Concepts",
 	input: "Entrées",
 	domain: "Domaines",
-	pack: "Packs",
+	pack: "Domaines",
 };
 
 type GraphNode = { id: string; kind: string; label?: string };

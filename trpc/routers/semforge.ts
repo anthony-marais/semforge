@@ -352,6 +352,32 @@ export const semforgeRouter = createTRPCRouter({
 			plane.request("POST", "/v1/ontology/runs", {}),
 		);
 	}),
+	reshapeDomain: protectedOrganizationProcedure
+		.input(
+			z.object({
+				action: z.enum(["rename", "move", "split", "merge"]),
+				candidateId: z.string().min(1),
+				targetId: z.string().min(1).optional(),
+				name: z.string().min(1).optional(),
+				stream: z.string().min(1).optional(),
+				streams: z.array(z.string()).optional(),
+			}),
+		)
+		.mutation(({ ctx, input }) => {
+			if (!canIntegrate(ctx.membership.role)) {
+				throw new TRPCError({ code: "FORBIDDEN" });
+			}
+			return withPlane(ctx, (plane) =>
+				plane.request("POST", "/v1/ontology/domains/reshape", {
+					action: input.action,
+					candidate_id: input.candidateId,
+					target_id: input.targetId,
+					name: input.name,
+					stream: input.stream,
+					streams: input.streams,
+				}),
+			);
+		}),
 	retainDomain: protectedOrganizationProcedure
 		.input(z.object({ candidateId: z.string().min(1) }))
 		.mutation(({ ctx, input }) => {
@@ -602,7 +628,7 @@ export const semforgeRouter = createTRPCRouter({
 			);
 		}),
 	exportPbip: protectedOrganizationProcedure
-		.input(z.object({ domain: z.string().optional() }).optional())
+		.input(z.object({ domain: z.string().min(1) }))
 		.mutation(({ ctx, input }) => {
 			if (!canIntegrate(ctx.membership.role)) {
 				throw new TRPCError({ code: "FORBIDDEN" });
@@ -613,8 +639,8 @@ export const semforgeRouter = createTRPCRouter({
 					message: "Forbidden under impersonation",
 				});
 			}
-			const domain = input?.domain;
-			const query = domain ? `?domain=${encodeURIComponent(domain)}` : "";
+			const domain = input.domain;
+			const query = `?domain=${encodeURIComponent(domain)}`;
 			return withPlane(ctx, async (plane) => {
 				const zip = await plane.request<ArrayBuffer>(
 					"GET",
@@ -670,7 +696,7 @@ export const semforgeRouter = createTRPCRouter({
 		.input(
 			z.object({
 				metric: z.string(),
-				domain: z.string().optional(),
+				domain: z.string().min(1),
 				period: z.object({ from: z.string(), to: z.string() }),
 				target: z.enum(["draft", "live"]).default("live"),
 				group_by: z.array(z.string()).optional(),
@@ -687,7 +713,7 @@ export const semforgeRouter = createTRPCRouter({
 		.input(
 			z.object({
 				metric: z.string(),
-				domain: z.string().optional(),
+				domain: z.string().min(1),
 				period: z.object({ from: z.string(), to: z.string() }),
 				target: z.enum(["draft", "live"]).default("live"),
 				plan: z.string().optional(),
@@ -713,7 +739,7 @@ export const semforgeRouter = createTRPCRouter({
 		.input(
 			z.object({
 				metric: z.string(),
-				domain: z.string().optional(),
+				domain: z.string().min(1),
 				period: z.object({ from: z.string(), to: z.string() }),
 			}),
 		)
@@ -729,7 +755,7 @@ export const semforgeRouter = createTRPCRouter({
 		.input(
 			z.object({
 				reportId: z.string().optional(),
-				domain: z.string().optional(),
+				domain: z.string().min(1),
 				period: z.object({ from: z.string(), to: z.string() }),
 				target: z.enum(["draft", "live"]).default("live"),
 				plan: z.string().optional(),
@@ -740,16 +766,70 @@ export const semforgeRouter = createTRPCRouter({
 			withPlane(ctx, (plane) =>
 				plane.request(
 					"POST",
-					`/v1/reports/${input.reportId ?? "signed_mrr"}/data`,
+					`/v1/reports/${input.reportId ?? `signed_${input.domain ?? "domain"}`}/data`,
 					input,
 				),
 			),
 		),
 	ask: protectedOrganizationProcedure
-		.input(z.object({ question: z.string().min(1) }))
+		.input(
+			z.object({
+				question: z.string().min(1),
+				domain: z.string().min(1),
+			}),
+		)
 		.mutation(({ ctx, input }) =>
 			withPlane(ctx, (plane) =>
 				plane.request("POST", "/v1/assistant/ask", input),
+			),
+		),
+	published: protectedOrganizationProcedure
+		.input(z.object({ domain: z.string().min(1) }))
+		.query(({ ctx, input }) =>
+			withPlane(ctx, (plane) =>
+				plane.request(
+					"GET",
+					`/v1/published?domain=${encodeURIComponent(input.domain)}`,
+				),
+			),
+		),
+	lookupEntity: protectedOrganizationProcedure
+		.input(
+			z.object({
+				domain: z.string().min(1),
+				dataset: z.string().optional(),
+				concept: z.string().optional(),
+				key: z.string().optional(),
+				value: z.string().optional(),
+				target: z.enum(["draft", "live"]).default("live"),
+			}),
+		)
+		.mutation(({ ctx, input }) =>
+			withPlane(ctx, (plane) =>
+				plane.request("POST", "/v1/records/lookup", input),
+			),
+		),
+	queryRecords: protectedOrganizationProcedure
+		.input(
+			z.object({
+				domain: z.string().min(1),
+				dataset: z.string().optional(),
+				concept: z.string().optional(),
+				group_by: z.array(z.string()).optional(),
+				filters: z.record(z.string(), z.string()).optional(),
+				period: z
+					.object({
+						from: z.string().optional(),
+						to: z.string().optional(),
+					})
+					.optional(),
+				limit: z.number().optional(),
+				target: z.enum(["draft", "live"]).default("live"),
+			}),
+		)
+		.mutation(({ ctx, input }) =>
+			withPlane(ctx, (plane) =>
+				plane.request("POST", "/v1/records/query", input),
 			),
 		),
 	status: protectedOrganizationProcedure.query(({ ctx }) =>

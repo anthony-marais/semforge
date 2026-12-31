@@ -35,11 +35,7 @@ export function DashboardShell({
 }) {
 	const domain = useActiveDomain();
 	const homeLabel = domainTitle(domain, "fr");
-	const isHome =
-		title === homeLabel ||
-		title === "Revenue" ||
-		title === "Home" ||
-		title === "Accueil";
+	const isHome = title === homeLabel || title === "Home" || title === "Accueil";
 	const pageTitle = isHome ? homeLabel : title;
 
 	return (

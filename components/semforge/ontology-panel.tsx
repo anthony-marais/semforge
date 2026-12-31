@@ -4,12 +4,12 @@ import { useState } from "react";
 import { toast } from "sonner";
 
 import Link from "@/components/routing/link";
-import { PackMark } from "@/components/semforge/connector-mark";
 import { OntologyGraph } from "@/components/semforge/ontology-graph";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
+import { useActiveDomain } from "@/hooks/use-active-domain";
 import { domainTitle } from "@/lib/semforge/domain";
 import { trpc } from "@/trpc/client";
 
@@ -47,35 +47,70 @@ type Claim = {
 	confidence?: number;
 };
 
-type Candidate = {
-	pack: string;
-	version: string;
-	inputs?: string[];
-	streams?: string[];
-	missing_inputs?: string[];
-};
-
 type DomainCandidate = {
 	id: string;
 	status?: string;
-	concepts?: Array<{ id: string; name?: string; streams?: string[] }>;
+	concepts?: Array<{
+		id: string;
+		name?: string;
+		streams?: string[];
+		properties?: Array<{ id: string; name?: string; datatype?: string }>;
+		identifiers?: string[];
+		identity?: string;
+	}>;
 	relations?: Array<{
 		id: string;
 		from: string;
 		to: string;
 		statement?: string;
 	}>;
+	mappings?: Array<{
+		stream?: string;
+		column?: string;
+		concept?: string;
+		property?: string;
+	}>;
+	questions?: string[];
 	streams?: string[];
+	reference_streams?: string[];
+	role?: string;
+	name?: string;
+	evidence?: {
+		method?: string;
+		reason?: string;
+		hubs_excluded?: string[];
+	};
 	confidence?: number;
 	installable?: boolean;
 	pack?: string | null;
 };
 
+function candidateRoleLabel(role: string | undefined): string {
+	if (role === "reference") return "référence";
+	return "domaine";
+}
+
+function candidateMethodLabel(method: string | undefined): string | null {
+	if (method === "catalog_fk") return "clés étrangères du catalogue";
+	if (method === "id_column") return "colonnes identifiant";
+	return method ?? null;
+}
+
+function candidateReasonLabel(reason: string | undefined): string | null {
+	if (reason === "shared reference stream")
+		return "stream de référence partagé";
+	if (
+		reason === "streams linked by foreign keys or identifiers, hubs kept aside"
+	) {
+		return "streams liés par clés, hubs tenus à part";
+	}
+	return reason ?? null;
+}
+
 type GraphNode = { id: string; kind: string; label?: string };
 
 type OntologyView = {
 	claims?: Claim[];
-	pack_candidates?: Candidate[];
 	domain_candidates?: DomainCandidate[];
 	ossie_draft?: {
 		datasets?: Array<{
@@ -94,7 +129,7 @@ type OntologyView = {
 };
 
 const RELATION_LABELS: Record<string, string> = {
-	same: "Même compte",
+	same: "Même identité",
 	narrower: "Plus étroit",
 	unresolved: "Encore ouvert",
 };
@@ -141,11 +176,28 @@ export function OntologyPanel({
 	onActivate?: (pack: string) => void;
 }) {
 	const utils = trpc.useUtils();
+	const domain = useActiveDomain();
 	const connections = trpc.semforge.connections.useQuery(undefined, {
 		retry: false,
 	});
 	const ontology = trpc.semforge.ontology.useQuery(undefined, { retry: false });
 	const domains = trpc.semforge.domains.useQuery(undefined, { retry: false });
+	const identity = trpc.semforge.identity.useQuery(
+		{ domain },
+		{ enabled: Boolean(domain), retry: false },
+	);
+	const identityPairs =
+		(
+			identity.data as
+				| {
+						pairs?: Array<{
+							left_id: string;
+							right_id: string;
+							relation: string;
+						}>;
+				  }
+				| undefined
+		)?.pairs ?? [];
 	const propose = trpc.semforge.proposeOntology.useMutation({
 		onSuccess: async () => {
 			await utils.semforge.ontology.invalidate();
@@ -366,7 +418,7 @@ export function OntologyPanel({
 						) : (
 							<p className="text-muted-foreground">
 								Sélectionnez un nœud pour inspecter son schéma, son stream ou
-								son pack.
+								son domaine.
 							</p>
 						)}
 					</CardContent>
@@ -414,31 +466,56 @@ export function OntologyPanel({
 					<CardTitle>Correspondances</CardTitle>
 				</CardHeader>
 				<CardContent className="space-y-2 text-sm">
-					{correspondences.length === 0 ? (
+					{correspondences.length === 0 && identityPairs.length === 0 ? (
 						<p className="text-muted-foreground">
 							Pas encore de correspondance d’identité.
 						</p>
 					) : (
-						correspondences.map((claim) => (
-							<p key={claim.id}>
-								{claim.payload?.left_stream} ↔ {claim.payload?.right_stream}{" "}
-								<Badge variant="outline">
-									{relationLabel(claim.payload?.relation) ??
-										claimStatusLabel(claim.status)}
-								</Badge>
-								{claimWhy(claim) ? (
-									<span className="text-muted-foreground">
-										{" "}
-										· {claimWhy(claim)}
-									</span>
-								) : null}
-							</p>
-						))
+						correspondences.map((claim) => {
+							const decided = identityPairs.find(
+								(pair) =>
+									pair.left_id === claim.payload?.left_stream &&
+									pair.right_id === claim.payload?.right_stream,
+							);
+							return (
+								<p key={claim.id}>
+									{claim.payload?.left_stream} ↔ {claim.payload?.right_stream}{" "}
+									<Badge variant="outline">
+										{relationLabel(
+											decided?.relation ?? claim.payload?.relation,
+										) ?? claimStatusLabel(claim.status)}
+									</Badge>
+									{claimWhy(claim) ? (
+										<span className="text-muted-foreground">
+											{" "}
+											· {claimWhy(claim)}
+										</span>
+									) : null}
+								</p>
+							);
+						})
 					)}
+					{identityPairs
+						.filter(
+							(pair) =>
+								!correspondences.some(
+									(claim) =>
+										claim.payload?.left_stream === pair.left_id &&
+										claim.payload?.right_stream === pair.right_id,
+								),
+						)
+						.map((pair) => (
+							<p key={`${pair.left_id}-${pair.right_id}`}>
+								{pair.left_id} ↔ {pair.right_id}{" "}
+								<Badge variant="outline">
+									{relationLabel(pair.relation) ?? pair.relation}
+								</Badge>
+							</p>
+						))}
 					<p className="text-muted-foreground">
-						Une société CRM n’est pas le compte. Les identifiants restent
-						séparés tant qu’une décision d’identité n’est pas prise. Rien n’est
-						fusionné ici.
+						Les identifiants restent séparés tant qu’une décision humaine n’est
+						pas prise. Même identité n’est retenu qu’après cette décision.
+						Aucune fusion Gold.
 					</p>
 				</CardContent>
 			</Card>
@@ -476,47 +553,6 @@ export function OntologyPanel({
 
 			<Card>
 				<CardHeader>
-					<CardTitle>Domaines connus</CardTitle>
-				</CardHeader>
-				<CardContent className="space-y-3 text-sm">
-					{(data?.pack_candidates ?? []).length === 0 ? (
-						<p className="text-muted-foreground">
-							Pas encore de pack candidat.
-						</p>
-					) : (
-						(data?.pack_candidates ?? []).map((candidate) => (
-							<div
-								key={`${candidate.pack}-${candidate.version}`}
-								className="flex flex-wrap items-center justify-between gap-2"
-							>
-								<div className="flex items-start gap-2">
-									<PackMark id={candidate.pack} size="sm" />
-									<div>
-										<p className="font-medium">
-											{candidate.pack} {candidate.version}
-										</p>
-										<p className="text-muted-foreground">
-											Streams :{" "}
-											{(candidate.streams ?? []).join(", ") || "aucun"}
-											{(candidate.missing_inputs ?? []).length > 0
-												? ` · manquant ${candidate.missing_inputs?.join(", ")}`
-												: ""}
-										</p>
-									</div>
-								</div>
-								<Badge variant="outline">reconnu, non activé</Badge>
-							</div>
-						))
-					)}
-					<p className="text-muted-foreground">
-						Un pack reconnu n’active rien. Retenez un domaine candidat pour
-						compiler le modèle de ce tenant. Publication : aucune.
-					</p>
-				</CardContent>
-			</Card>
-
-			<Card>
-				<CardHeader>
 					<CardTitle>Domaines candidats</CardTitle>
 				</CardHeader>
 				<CardContent className="space-y-3 text-sm">
@@ -529,9 +565,12 @@ export function OntologyPanel({
 						(data?.domain_candidates ?? []).map((candidate) => (
 							<div key={candidate.id} className="space-y-1">
 								<p className="font-medium">
-									{domainTitle(candidate.id, "fr")}{" "}
+									{candidate.name || domainTitle(candidate.id, "fr")}{" "}
 									<Badge variant="outline">
 										{claimStatusLabel(candidate.status)}
+									</Badge>{" "}
+									<Badge variant="outline">
+										{candidateRoleLabel(candidate.role)}
 									</Badge>
 								</p>
 								<p className="text-muted-foreground">
@@ -540,12 +579,63 @@ export function OntologyPanel({
 										? ` · confiance ${candidate.confidence}`
 										: ""}
 								</p>
+								{(candidate.reference_streams ?? []).length > 0 ? (
+									<p className="text-muted-foreground">
+										Références :{" "}
+										{(candidate.reference_streams ?? []).join(", ")}
+									</p>
+								) : null}
+								<p className="text-muted-foreground">
+									{[
+										candidateMethodLabel(candidate.evidence?.method),
+										(candidate.evidence?.hubs_excluded ?? []).length > 0
+											? `hubs exclus : ${(candidate.evidence?.hubs_excluded ?? []).join(", ")}`
+											: null,
+										candidateReasonLabel(candidate.evidence?.reason),
+									]
+										.filter(Boolean)
+										.join(" · ") || "Preuve Discovery indisponible."}
+								</p>
 								<p className="text-muted-foreground">
 									Concepts :{" "}
 									{(candidate.concepts ?? [])
 										.map((concept) => concept.name ?? concept.id)
 										.join(", ") || "aucun"}
 								</p>
+								<p className="text-muted-foreground">
+									Propriétés :{" "}
+									{(candidate.concepts ?? [])
+										.flatMap((concept) =>
+											(concept.properties ?? []).map(
+												(prop) =>
+													`${concept.id}.${prop.name ?? prop.id}${
+														concept.identifiers?.includes(prop.name ?? "")
+															? " (id)"
+															: ""
+													}`,
+											),
+										)
+										.join(", ") || "aucune"}
+								</p>
+								<p className="text-muted-foreground">
+									Liens :{" "}
+									{(candidate.relations ?? [])
+										.map((relation) => `${relation.from} → ${relation.to}`)
+										.join(", ") || "aucun"}
+								</p>
+								<p className="text-muted-foreground">
+									Mappings : {(candidate.mappings ?? []).length} colonnes ·
+									identité{" "}
+									{(candidate.concepts ?? [])
+										.map((concept) => concept.identity ?? "unresolved")
+										.join(", ") || "unresolved"}
+								</p>
+								{(candidate.questions ?? []).length > 0 ? (
+									<p className="text-muted-foreground">
+										Questions :{" "}
+										{(candidate.questions ?? []).slice(0, 4).join(" · ")}
+									</p>
+								) : null}
 								<p className="text-muted-foreground">
 									Retenir compile l’ontologie, le canonique, dbt et Ossie de ce
 									tenant. Rien n’est publié.

@@ -8,16 +8,11 @@ terms:
     definition: The tenant that owns sources, domains, and signed models.
   - id: domain
     name: Domain
-    definition: A bounded business context. A pack activates one domain.
-  - id: account
-    name: Account
-    definition: In saas_revenue, the paying party. Other domains may use a different word for a related party.
+    definition: A bounded business context retained from source discovery.
+  - id: entity
+    name: Entity
+    definition: A named thing in a domain, with an identifier, properties, and links.
   - id: metric
     name: Metric
-    definition: A signed calculation exposed by Ossie. The ontology may name the business concept; it does not fix HT, TTC, discounts, or recognition.
-correspondences:
-  - from_domain: saas_revenue
-    from_concept: account
-    to_domain: ops_health
-    to_concept: null
-    note: ops_health counts events. It does not share an account identity with saas_revenue in the proof packs.
+    definition: A signed calculation exposed by the published model. The ontology may name the business concept; it does not invent a figure.
+correspondences: []

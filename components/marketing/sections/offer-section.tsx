@@ -18,32 +18,32 @@ const COPY: Localized<{
 }> = {
 	en: {
 		kicker: "Offer",
-		title: "SaaS pack first.",
-		lead: "The sold unit is an activated domain. The SaaS revenue pack is the first commercial domain. No free trial. Design partners get setup on us.",
+		title: "One activated domain.",
+		lead: "The sold unit is an activated domain. Ontology is proposed from the sources. A person retains, then signs. No free trial. Design partners get setup on us.",
 		ctaTitle: "Talk about your first domain.",
 		ctaLead:
-			"A 30-minute call is enough to see if the platform and a first signed figure fit.",
+			"A 30-minute call is enough to see if the platform and a first signed model fit.",
 		items: [
 			"Postgres, MySQL, Stripe, HubSpot, CSV, or documents",
-			"Six definition choices signed by the CFO",
+			"Ontology proposed from the sources, then retained",
 			"Board report: dashboard, PDF, Power BI",
-			"Assistant on the signed Ossie model",
+			"Assistant and explorer on the signed model",
 		],
 		cta: "Talk about your project",
 		more: "How it works",
 	},
 	fr: {
 		kicker: "Offre",
-		title: "Le pack SaaS d’abord.",
-		lead: "L’unité vendue est un domaine activé. Le pack revenus SaaS est le premier domaine commercial. Pas d’essai gratuit. Mise en route offerte aux partenaires de conception.",
+		title: "Un domaine activé.",
+		lead: "L’unité vendue est un domaine activé. L’ontologie est proposée depuis les sources. Une personne retient, puis signe. Pas d’essai gratuit. Mise en route offerte aux partenaires de conception.",
 		ctaTitle: "Parler de votre premier domaine.",
 		ctaLead:
-			"Un appel de 30 minutes suffit pour voir si la plateforme et un premier chiffre signé conviennent.",
+			"Un appel de 30 minutes suffit pour voir si la plateforme et un premier modèle signé conviennent.",
 		items: [
 			"Postgres, MySQL, Stripe, HubSpot, CSV ou documents",
-			"Six choix de définition signés par le DAF",
+			"Ontologie proposée depuis les sources, puis retenue",
 			"Reporting board : tableau de bord, PDF, Power BI",
-			"Assistant sur le modèle Ossie signé",
+			"Assistant et explorateur sur le modèle signé",
 		],
 		cta: "Parler de votre projet",
 		more: "Comment ça marche",

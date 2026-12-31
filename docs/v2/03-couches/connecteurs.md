@@ -23,3 +23,5 @@ Le catalogue livre `postgres`, `mysql`, `sqlserver`, `stripe`, `hubspot`, `csv`,
 ## Invariants
 
 Le tenant est celui du jeton. Extract copie vers Bronze. Pas de lecture live des sources pour un chiffre. Un connecteur documentaire alimente le RAG, jamais `query_metric`.
+
+Discover des bases Postgres, MySQL et SQL Server expose `primary_key` et `foreign_keys` quand le catalogue les porte. CSV, Stripe et les sources sans contrainte restent sans FK. Discovery ne copie aucune ligne.

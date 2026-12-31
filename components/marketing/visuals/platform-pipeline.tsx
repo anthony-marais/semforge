@@ -33,12 +33,12 @@ const COPY: Localized<{
 			},
 			{
 				title: "Ontology",
-				body: "Right after Bronze: domain concepts, then mapping of streams. Candidate packs. Nothing is activated on its own.",
+				body: "Right after Bronze: domain concepts, then mapping of streams. A person retains. Nothing is activated on its own.",
 				visual: "ontology",
 			},
 			{
 				title: "Activation",
-				body: "A person chooses a pack. saas_revenue is the proof pack. ops_health is a second published pack.",
+				body: "A person retains a discovered domain. Nothing is published without signature.",
 				visual: "activation",
 			},
 			{
@@ -64,8 +64,8 @@ const COPY: Localized<{
 			["ops events", "draft"],
 		],
 		packs: [
-			["saas_revenue", "proof pack"],
-			["ops_health", "second pack"],
+			["discovered domain", "retained"],
+			["tenant model", "signed"],
 		],
 		layers: ["Bronze", "Silver", "Gold"],
 		ossie: ["fact_mrr_month", "mrr", "arr", "paying_accounts"],
@@ -82,12 +82,12 @@ const COPY: Localized<{
 			},
 			{
 				title: "Ontologie",
-				body: "Juste après Bronze : concepts du domaine, puis mapping des streams. Packs candidats. Rien n’est activé seul.",
+				body: "Juste après Bronze : concepts du domaine, puis mapping des streams. Une personne retient. Rien n’est activé seul.",
 				visual: "ontology",
 			},
 			{
 				title: "Activation",
-				body: "Une personne choisit un pack. saas_revenue est le pack de preuve. ops_health est un second pack publié.",
+				body: "Une personne retient un domaine découvert. Rien n’est publié sans signature.",
 				visual: "activation",
 			},
 			{
@@ -113,8 +113,8 @@ const COPY: Localized<{
 			["événements ops", "brouillon"],
 		],
 		packs: [
-			["saas_revenue", "pack de preuve"],
-			["ops_health", "second pack publié"],
+			["domaine découvert", "retenu"],
+			["modèle tenant", "signé"],
 		],
 		layers: ["Bronze", "Silver", "Gold"],
 		ossie: ["fact_mrr_month", "mrr", "arr", "paying_accounts"],

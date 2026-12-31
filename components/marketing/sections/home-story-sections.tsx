@@ -152,20 +152,20 @@ const SEGMENTS: Localized<{
 		),
 		items: [
 			{
-				who: "SaaS founders & CFOs",
-				pain: "MRR in Stripe, MRR in the product database, MRR in the spreadsheet — and a board or fundraise in the next weeks.",
+				who: "Operations, finance, and product teams",
+				pain: "The billing system says one thing, the product database another, the CRM a third — and someone has to answer anyway.",
 				promise:
-					"The first commercial domain: signed MRR, ARR, and paying accounts.",
-				cta: "For SaaS teams",
-				href: "/saas",
-			},
-			{
-				who: "Other domains",
-				pain: "The sources allow more than one pack. The ontology proposes. A person activates.",
-				promise:
-					"ops_health is a second published pack. A second business pack signed at a live client is still ahead.",
+					"Connect the sources, retain a discovered ontology, then read cited entities and figures.",
 				cta: "See the platform",
 				href: "/#platform",
+			},
+			{
+				who: "SaaS example",
+				pain: "A SaaS publisher can use Semforge on subscriptions and accounts. That case is an example, not the product definition.",
+				promise:
+					"The same path applies: ontology from sources, signed model, cited reads.",
+				cta: "See the SaaS example",
+				href: "/saas",
 			},
 			{
 				who: "Design partners",
@@ -193,20 +193,20 @@ const SEGMENTS: Localized<{
 		),
 		items: [
 			{
-				who: "Fondateurs & DAF SaaS",
-				pain: "Un MRR dans Stripe, un autre dans la base produit, un troisième dans le tableur — et un board ou une levée dans les semaines qui viennent.",
+				who: "Équipes ops, finance et produit",
+				pain: "La facturation dit une chose, la base produit une autre, le CRM une troisième — et quelqu’un doit quand même répondre.",
 				promise:
-					"Le premier domaine commercial : MRR, ARR et comptes payants signés.",
-				cta: "Pour les éditeurs SaaS",
-				href: "/saas",
-			},
-			{
-				who: "Autres domaines",
-				pain: "Les sources permettent plus d’un pack. L’ontologie propose. Une personne active.",
-				promise:
-					"ops_health est un second pack publié. Un second pack métier signé chez un client réel reste devant nous.",
+					"Connecter les sources, retenir une ontologie découverte, puis lire des fiches et des chiffres cités.",
 				cta: "Voir la plateforme",
 				href: "/#platform",
+			},
+			{
+				who: "Exemple SaaS",
+				pain: "Un éditeur SaaS peut utiliser Semforge sur les abonnements et les comptes. Ce cas est un exemple, pas la définition du produit.",
+				promise:
+					"Le même parcours s’applique : ontologie depuis les sources, modèle signé, lectures citées.",
+				cta: "Voir l’exemple SaaS",
+				href: "/saas",
 			},
 			{
 				who: "Partenaires de conception",
@@ -286,29 +286,29 @@ const STATUS: Localized<{
 				yet.
 			</>
 		),
-		lead: "No MRR is signed in a customer's production yet. We would rather show the state of the build than invent proof.",
+		lead: "No published model is signed in a customer's production yet. We would rather show the state of the build than invent proof.",
 		columns: [
 			{
 				label: "Runs today",
 				items: [
-					"Connecting Postgres, MySQL, Stripe, HubSpot, CSV, or documents, then proposing packs from the ontology",
+					"Connecting Postgres, MySQL, Stripe, HubSpot, CSV, or documents, then proposing an ontology from those sources",
 					"dbt medallion, signed Ossie on Gold, cited reads, documentary RAG, and PBIP compiled from Ossie",
-					"The recette oracle and the signed read return 16 536,41 € for March 2025",
+					"The recette discovers a domain, signs it, and reads a cited answer",
 				],
 			},
 			{
 				label: "Being built",
 				items: [
-					"Design-partner setups on live billing",
+					"Design-partner setups on live sources",
 					"Hosted placement named in the contract",
-					"A first live sponsor who signs saas_revenue",
+					"A first live sponsor who signs a published model",
 				],
 			},
 			{
 				label: "Not yet",
 				items: [
-					"A second business pack signed at a live client",
-					"A MRR signed on a live customer's Stripe",
+					"A second live client signature",
+					"A published model signed on a live customer's sources",
 					"ISO 27001 or SOC 2 certificates",
 				],
 			},
@@ -324,29 +324,29 @@ const STATUS: Localized<{
 				tourne pas encore.
 			</>
 		),
-		lead: "Aucun MRR n’est encore signé en production chez un client. Nous préférons montrer l’état de la construction plutôt qu’inventer une preuve.",
+		lead: "Aucun modèle publié n’est encore signé en production chez un client. Nous préférons montrer l’état de la construction plutôt qu’inventer une preuve.",
 		columns: [
 			{
 				label: "Tourne aujourd’hui",
 				items: [
-					"Brancher Postgres, MySQL, Stripe, HubSpot, un CSV ou des documents, puis proposer des packs depuis l’ontologie",
+					"Brancher Postgres, MySQL, Stripe, HubSpot, un CSV ou des documents, puis proposer une ontologie depuis ces sources",
 					"Médaillon dbt, Ossie signé sur le Gold, lectures citées, RAG documentaire, et PBIP compilé depuis Ossie",
-					"L’oracle de recette et la lecture signée rendent 16 536,41 € pour mars 2025",
+					"La recette découvre un domaine, le signe, puis lit une réponse citée",
 				],
 			},
 			{
 				label: "En construction",
 				items: [
-					"Mises en route partenaires sur une facturation réelle",
+					"Mises en route partenaires sur des sources réelles",
 					"Placement hébergé nommé dans le contrat",
-					"Un premier sponsor live qui signe saas_revenue",
+					"Un premier sponsor live qui signe un modèle publié",
 				],
 			},
 			{
 				label: "Pas encore",
 				items: [
-					"Un second pack métier signé chez un client réel",
-					"Un MRR signé sur le Stripe d’un vrai client",
+					"Une seconde signature chez un client réel",
+					"Un modèle publié signé sur les sources d’un vrai client",
 					"Les certificats ISO 27001 ou SOC 2",
 				],
 			},

@@ -15,18 +15,18 @@
 
 Semforge is a data platform. It is useful when several sources describe the same activity and the figures do not match. Billing says one thing, the product database says another, the CRM says a third. Semforge connects those sources, fixes a business definition, and publishes a metric only after it is signed.
 
-`saas_revenue` remains the proof pack. A publisher can connect Postgres, MySQL, Stripe, HubSpot, CSV, or documents. Semforge computes signed metrics from written choices. The dashboard, PDF, Power BI, and assistant then read the same version. `ops_health` is a second published pack.
+Semforge connects an organization’s sources, proposes an ontology from those sources, builds a medallion, publishes a signed model, and answers any question whose answer is in that published model, with lineage and citation.
 
 ## What Semforge does
 
-1. **Connect the sources.** Postgres, MySQL, Stripe, HubSpot, CSV, and documents. HubSpot is mainly used to match companies. Documents feed the documentary RAG.
-2. **Read the domain ontology.** After Bronze, Semforge shows domain concepts, then maps streams onto those concepts. Calculation rules are written, versioned, then signed.
+1. **Connect the sources.** Postgres, MySQL, Stripe, HubSpot, CSV, and documents. Documents feed the documentary RAG.
+2. **Read the domain ontology.** After Discover, Semforge proposes types, properties, links, and mappings from the sources. A human retains. Calculation rules are written, versioned, then signed.
 3. **Publish only after signature.** A draft can be compared with the figure already live. Nothing is published without that signature.
-4. **Read a cited figure.** Each amount states its definition, version, freshness, and quality. You can trace it back to the source.
+4. **Read a cited answer.** An entity, a record list, or an amount states its definition, version, freshness, and lineage back to the source.
 
 ## Where the AI sits
 
-The assistant is there to ask a question in ordinary language, for example the MRR for a given month.
+The assistant is there to ask a question in ordinary language, for example a published entity, a total by dimension, or where a value comes from.
 
 The language model **does not calculate** the figure. It understands the question. The code then reads the signed amount and composes the answer. If the figure cannot be cited with its definition, version, and quality, the assistant stops.
 
@@ -37,12 +37,11 @@ A local model can be connected. A rules mode remains available, including for te
 This repository shows a platform under construction:
 
 - the path from sources to build, signature, and read works in the workshop;
-- the reference recipe stays signed on `saas_revenue` 1.0.0;
-- pack 1.1.0 opens as a draft; movements and NRR appear in live reads only after a 1.1.0 signature;
-- `ops_health` is published as a second pack;
-- there is no signed MRR at a real client yet.
+- the reference recipe discovers a domain, retains it, builds, signs, and reads a cited answer;
+- shipped packs are out of the product;
+- there is no signed figure at a real client yet.
 
-Out of scope for now: LTV, CAC, free SQL for readers, Semforge billing, a second business pack in client production.
+Out of scope for now: LTV, CAC, free SQL for readers, Semforge billing, a second live client signature.
 
 ## Stack
 
@@ -66,7 +65,7 @@ Open [http://localhost:3000](http://localhost:3000). Workshop credentials stay i
 
 Manual start, without Make: [docs/08-exploitation/demarrer-manuellement.md](docs/08-exploitation/demarrer-manuellement.md).
 
-The recipe loads a fictional company, builds, signs, then checks MRR against an oracle computed outside the pipeline:
+The recipe loads a fictional company, discovers a domain from the sources, retains it, builds, signs, then reads a cited entity, record list, and metric:
 
 ```bash
 make recette
@@ -76,7 +75,7 @@ Details: [examples/editeur-saas](examples/editeur-saas/README.md).
 
 ## Screens
 
-Home, Sources, Packs, Domains, Workshop, Catalog, Tracking, Reports, Assistant.
+Home, Setup, Ontology, Explorer, Workshop, Catalog, Tracking, Reports, Assistant.
 
 A reader sees Home, Catalog, Reports, Assistant, and the signed domain. Sources, drafts, and the workshop stay reserved for the integrator, admin, and owner.
 
@@ -108,15 +107,15 @@ The logo is a lockup: four bars, the last one carrying the gradient, plus the wo
 | [docs/README.md](docs/README.md)                                       | Promise, stack, reading order |
 | [docs/structure-et-methodologie.md](docs/structure-et-methodologie.md) | Architecture and method       |
 | [docs/connecteur.md](docs/connecteur.md)                               | Connector contract            |
-| [docs/pack.md](docs/pack.md)                                           | Business pack format          |
-| [examples/editeur-saas](examples/editeur-saas/README.md)               | SaaS publisher recipe         |
+| [docs/pack.md](docs/pack.md)                                           | Historical pack format        |
+| [examples/editeur-saas](examples/editeur-saas/README.md)               | Source-to-signed-read recipe  |
 
 ## Commands
 
 | Command             | Role                                                      |
 | ------------------- | --------------------------------------------------------- |
 | `make up`           | Start workshop services                                   |
-| `make recette`      | Go from an empty tenant to signed MRR equal to the oracle |
+| `make recette`      | Discover, retain, sign a domain, then read a cited answer |
 | `npm run dev`       | Start the application                                     |
 | `npm run lint`      | Oxlint                                                    |
 | `npm run typecheck` | Type check                                                |

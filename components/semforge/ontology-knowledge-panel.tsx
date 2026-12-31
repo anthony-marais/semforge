@@ -14,7 +14,14 @@ type Concept = {
 	name: string;
 	kind?: string;
 	definition: string;
-	properties?: Array<{ id: string; definition: string }>;
+	properties?: Array<{
+		id: string;
+		name?: string;
+		definition?: string;
+		datatype?: string;
+	}>;
+	identifiers?: string[];
+	identity?: string;
 	streams?: string[];
 };
 
@@ -59,6 +66,13 @@ type KnowledgeView = {
 	glossary?: {
 		note?: string;
 		terms?: Array<{ id: string; name: string; definition: string }>;
+		correspondences?: Array<{
+			from_domain: string;
+			to_domain: string;
+			from_concept: string;
+			to_concept: string;
+			relation: string;
+		}>;
 	};
 	domains?: DomainOntology[];
 	canonical?: CanonicalModel[];
@@ -245,17 +259,65 @@ export function OntologyKnowledgePanel() {
 							<p>{frenchCopy(domainView.purpose)}</p>
 						) : null}
 						<div className="space-y-2">
-							{(domainView.concepts ?? []).map((concept) => (
-								<div key={concept.id} className="space-y-1">
-									<p className="font-medium">
-										{concept.name}{" "}
-										<Badge variant="outline">{kindLabel(concept.kind)}</Badge>
-									</p>
-									<p className="text-muted-foreground">
-										{frenchCopy(concept.definition)}
-									</p>
-								</div>
-							))}
+							{(domainView.concepts ?? []).map((concept) => {
+								const object = (canonicalView?.objects ?? []).find(
+									(item) => item.concept === concept.id,
+								);
+								const properties: Array<{
+									id: string;
+									name: string;
+									datatype?: string;
+								}> =
+									(concept.properties ?? []).length > 0
+										? (concept.properties ?? []).map((prop) => ({
+												id: prop.id,
+												name: prop.name ?? prop.id,
+												datatype: prop.datatype,
+											}))
+										: (object?.attributes ?? []).map((attr) => ({
+												id: attr,
+												name: attr,
+											}));
+								const identifiers =
+									(concept.identifiers ?? []).length > 0
+										? (concept.identifiers ?? [])
+										: (object?.grain ?? []).filter((item) => item !== "period");
+								return (
+									<div key={concept.id} className="space-y-1">
+										<p className="font-medium">
+											{concept.name}{" "}
+											<Badge variant="outline">{kindLabel(concept.kind)}</Badge>
+										</p>
+										<p className="text-muted-foreground">
+											{frenchCopy(concept.definition)}
+										</p>
+										{properties.length > 0 ? (
+											<p className="text-muted-foreground">
+												Propriétés :{" "}
+												{properties
+													.map(
+														(prop) =>
+															`${prop.name ?? prop.id}${
+																prop.datatype ? ` (${prop.datatype})` : ""
+															}`,
+													)
+													.join(" · ")}
+											</p>
+										) : null}
+										{identifiers.length > 0 ? (
+											<p className="text-muted-foreground">
+												Identifiants : {identifiers.join(" · ")}
+											</p>
+										) : null}
+										<p className="text-muted-foreground">
+											Identité : {concept.identity ?? "unresolved"}
+											{(concept.streams ?? []).length > 0
+												? ` · streams ${(concept.streams ?? []).join(" · ")}`
+												: ""}
+										</p>
+									</div>
+								);
+							})}
 						</div>
 						{(domainView.relations ?? []).length > 0 ? (
 							<div className="space-y-1">
@@ -365,6 +427,16 @@ export function OntologyKnowledgePanel() {
 							</p>
 						);
 					})}
+					{(data.glossary?.correspondences ?? []).map((item) => (
+						<p
+							key={`${item.from_domain}:${item.from_concept}:${item.to_domain}:${item.to_concept}`}
+						>
+							{item.from_domain}.{item.from_concept} ↔ {item.to_domain}.
+							{item.to_concept} · {item.relation}. Même identité seulement après
+							une décision humaine. Les Gold et les identifiants restent
+							distincts.
+						</p>
+					))}
 				</CardContent>
 			</Card>
 		</div>

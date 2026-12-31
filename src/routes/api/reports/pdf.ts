@@ -30,12 +30,14 @@ export const Route = createFileRoute("/api/reports/pdf")({
 				const url = new URL(request.url);
 				const from = url.searchParams.get("from") ?? "2025-03";
 				const to = url.searchParams.get("to") ?? from;
+				const domain = url.searchParams.get("domain") ?? undefined;
 				const report = await loadSignedReport({
 					organizationId,
 					userId: session.user.id,
 					role: membership.membership.role,
 					from,
 					to,
+					domain,
 				});
 				const pdf = await renderReportPdf({
 					cookieHeader: request.headers.get("cookie") ?? "",
@@ -46,7 +48,7 @@ export const Route = createFileRoute("/api/reports/pdf")({
 				return new Response(Uint8Array.from(pdf), {
 					headers: {
 						"Content-Type": "application/pdf",
-						"Content-Disposition": `attachment; filename="signed-mrr-${from}.pdf"`,
+						"Content-Disposition": `attachment; filename="signed-report-${from}.pdf"`,
 					},
 				});
 			},

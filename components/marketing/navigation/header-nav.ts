@@ -68,9 +68,10 @@ export const NAV: Localized<NavCopy> = {
 				icon: RouteIcon,
 			},
 			{
-				title: "Proof pack",
+				title: "Cited reads",
 				href: "/#product",
-				description: "saas_revenue: signed MRR, recette, and a named owner.",
+				description:
+					"Published model: cited answers, recette, and a named owner.",
 				icon: PackageIcon,
 			},
 			{
@@ -102,16 +103,16 @@ export const NAV: Localized<NavCopy> = {
 		],
 		solutions: [
 			{
-				title: "SaaS teams",
+				title: "SaaS example",
 				href: "/saas",
 				description:
-					"First commercial domain — signed MRR, ARR, paying accounts.",
+					"One discovered domain, shown as a case. The platform stays source-agnostic.",
 				icon: RepeatIcon,
 			},
 			{
 				title: "Design partners",
 				href: "/design-partners",
-				description: "Shape the pack with us. Setup on us.",
+				description: "Shape the first setup with us. Setup on us.",
 				icon: RocketIcon,
 			},
 		],
@@ -134,7 +135,7 @@ export const NAV: Localized<NavCopy> = {
 				title: "The project",
 				href: "/about",
 				description:
-					"A horizontal platform, the proof pack, the limits, and what is not true yet.",
+					"A horizontal platform, the recipe, the limits, and what is not true yet.",
 				icon: BuildingIcon,
 			},
 		],
@@ -148,8 +149,7 @@ export const NAV: Localized<NavCopy> = {
 		offer: {
 			title: "Offer",
 			href: "/pricing",
-			description:
-				"Activated domain. SaaS pack first. Talk about your project.",
+			description: "Activated domain. Cited reads. Talk about your project.",
 			icon: CompassIcon,
 		},
 		labels: {
@@ -161,7 +161,7 @@ export const NAV: Localized<NavCopy> = {
 			workspace: "Workspace",
 			logIn: "Log in",
 			pilot: "Talk about your project",
-			pilotPack: "Talk about your MRR",
+			pilotPack: "Talk about your project",
 			pilotShort: "Talk to us",
 			home: "home",
 			openMenu: "Open menu",
@@ -187,10 +187,10 @@ export const NAV: Localized<NavCopy> = {
 				icon: RouteIcon,
 			},
 			{
-				title: "Pack de preuve",
+				title: "Lectures citées",
 				href: "/#product",
 				description:
-					"saas_revenue : MRR signé, recette, et un responsable nommé.",
+					"Modèle publié : réponses citées, recette, et un responsable nommé.",
 				icon: PackageIcon,
 			},
 			{
@@ -222,16 +222,17 @@ export const NAV: Localized<NavCopy> = {
 		],
 		solutions: [
 			{
-				title: "Éditeurs SaaS",
+				title: "Exemple SaaS",
 				href: "/saas",
 				description:
-					"Premier domaine commercial — MRR, ARR et comptes payants signés.",
+					"Un domaine découvert, présenté comme un cas. La plateforme reste agnostique des sources.",
 				icon: RepeatIcon,
 			},
 			{
 				title: "Partenaires de conception",
 				href: "/design-partners",
-				description: "Construisez le pack avec nous. Mise en route offerte.",
+				description:
+					"Construisez la première mise en route avec nous. Mise en route offerte.",
 				icon: RocketIcon,
 			},
 		],
@@ -254,7 +255,7 @@ export const NAV: Localized<NavCopy> = {
 				title: "Le projet",
 				href: "/about",
 				description:
-					"Une plateforme horizontale, le pack de preuve, les limites, et ce qui n’existe pas encore.",
+					"Une plateforme horizontale, la recette, les limites, et ce qui n’existe pas encore.",
 				icon: BuildingIcon,
 			},
 		],
@@ -268,7 +269,7 @@ export const NAV: Localized<NavCopy> = {
 		offer: {
 			title: "Offre",
 			href: "/pricing",
-			description: "Domaine activé. Pack SaaS d’abord. Parler de votre projet.",
+			description: "Domaine activé. Lectures citées. Parler de votre projet.",
 			icon: CompassIcon,
 		},
 		labels: {
@@ -280,7 +281,7 @@ export const NAV: Localized<NavCopy> = {
 			workspace: "Espace de travail",
 			logIn: "Se connecter",
 			pilot: "Parler de votre projet",
-			pilotPack: "Parler de votre MRR",
+			pilotPack: "Parler de votre projet",
 			pilotShort: "Nous parler",
 			home: "accueil",
 			openMenu: "Ouvrir le menu",

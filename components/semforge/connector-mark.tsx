@@ -173,25 +173,7 @@ const MARKS: Record<string, Mark> = {
 	},
 };
 
-const PACK_MARKS: Record<string, { title: string; glyph: ReactNode }> = {
-	saas_revenue: {
-		title: "SaaS revenue",
-		glyph: (
-			<Glyph label="SaaS revenue">
-				<path d="M4 16.5 9 11l3.5 3.5L20 7" />
-				<path d="M14 7h6v6" />
-			</Glyph>
-		),
-	},
-	ops_health: {
-		title: "Ops health",
-		glyph: (
-			<Glyph label="Ops health">
-				<path d="M3.5 12h3l2-5 3 10 2-5h5.5" />
-			</Glyph>
-		),
-	},
-};
+const PACK_MARKS: Record<string, { title: string; glyph: ReactNode }> = {};
 
 export const FAMILY_LABELS: Record<string, string> = {
 	database: "Bases",

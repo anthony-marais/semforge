@@ -1,4 +1,4 @@
-"""Released packs, tenant drafts, and SELECT-only SQL checks."""
+"""Tenant drafts and SELECT-only SQL checks. Shipped packs are out of the product."""
 
 from __future__ import annotations
 
@@ -9,7 +9,7 @@ import yaml
 
 ROOT = Path(__file__).resolve().parents[2]
 PACKS_DIR = ROOT / "packs"
-RELEASED = {("saas_revenue", "1.0.0"), ("saas_revenue", "1.1.0"), ("ops_health", "1.0.0")}
+RELEASED: set[tuple[str, str]] = set()
 
 FORBIDDEN_SQL = re.compile(
     r"\b(insert|update|delete|drop|alter|create|grant|revoke|copy|truncate|attach|detach|pragma|call|execute|merge|replace|vacuum|analyze)\b",
@@ -29,35 +29,12 @@ def latest_released_version(pack_id: str) -> str:
     return versions[-1]
 
 
-def load_pack(pack_id: str = "saas_revenue", version: str = "1.0.0") -> dict:
-    path = pack_dir(pack_id, version) / "pack.yaml"
-    if not path.exists():
-        raise FileNotFoundError(pack_id)
-    pack = yaml.safe_load(path.read_text(encoding="utf-8"))
-    from data_plane.knowledge import load_canonical_model, load_domain_ontology
-    from data_plane.ossie import load_ossie
-
-    load_ossie(pack_id, version)
-    load_domain_ontology(pack_id, version)
-    load_canonical_model(pack_id, version)
-    return pack
+def load_pack(pack_id: str = "", version: str = "1.0.0") -> dict:
+    raise FileNotFoundError(pack_id or "shipped packs are out of the product")
 
 
 def list_released_packs() -> list[dict]:
-    out = []
-    for pack_id, version in sorted(RELEASED):
-        pack = load_pack(pack_id, version)
-        out.append(
-            {
-                "id": pack["id"],
-                "version": pack["version"],
-                "title": pack.get("title"),
-                "description": pack.get("description"),
-                "metrics": pack.get("metrics") or [],
-                "reports": pack.get("reports") or [],
-            }
-        )
-    return out
+    return []
 
 
 def list_models(pack_id: str, version: str = "1.0.0") -> list[dict]:
@@ -81,7 +58,9 @@ def read_model(pack_id: str, model_path: str, version: str = "1.0.0") -> str:
     return target.read_text(encoding="utf-8")
 
 
-def released_models(pack_id: str = "saas_revenue", version: str = "1.0.0") -> dict[str, str]:
+def released_models(pack_id: str = "", version: str = "1.0.0") -> dict[str, str]:
+    if not pack_id:
+        return {}
     return {item["path"]: read_model(pack_id, item["path"], version) for item in list_models(pack_id, version)}
 
 
@@ -121,27 +100,7 @@ def validate_pack_draft(pack_yaml: str, models: dict[str, str]) -> dict:
 
 
 def propose_pack(description: str) -> dict:
-    text = description.lower()
-    pack = load_pack()
-    reasons = []
-    if any(token in text for token in ("mrr", "arr", "saas", "subscription", "abonnement", "revenu")):
-        reasons.append("revenue vocabulary")
-    if any(token in text for token in ("stripe", "invoice", "facture")):
-        reasons.append("stripe mentioned")
-    if any(token in text for token in ("postgres", "csv", "table", "base")):
-        reasons.append("tabular source mentioned")
-    models = released_models()
-    return {
-        "pack_id": pack["id"],
-        "version": pack["version"],
-        "confidence": 0.9 if reasons else 0.4,
-        "reasons": reasons or ["default released pack"],
-        "pack_yaml": (pack_dir(pack["id"], pack["version"]) / "pack.yaml").read_text(encoding="utf-8"),
-        "models": models,
-        "bindings_hint": {
-            "subscription_month": "map account_id, month, is_active, seats, unit_price_cents, billing_interval, currency",
-            "account": "optional accounts table",
-            "plan": "optional plans table",
-        },
-        "note": "Proposal only. No metric value is computed here.",
-    }
+    _ = description
+    from data_plane.core import PlaneError
+
+    raise PlaneError("VALIDATION_FAILED", "shipped packs are out of the product")

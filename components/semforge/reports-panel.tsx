@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { toast } from "sonner";
 
 import { Logo } from "@/components/logo";
@@ -34,18 +34,9 @@ type Report = {
 	}>;
 };
 
-type MetricResult = {
-	rows: Array<{ period?: string; value: string; plan?: string }>;
-};
-
 const MONTHS = seriesMonths();
 
-const VISUAL_LABELS: Record<string, string> = {
-	mrr: "MRR",
-	arr: "ARR",
-	paying_accounts: "Comptes payants",
-	event_count: "Nombre d’événements",
-};
+const VISUAL_LABELS: Record<string, string> = {};
 
 function visualLabel(id: string): string {
 	return VISUAL_LABELS[id] ?? metricTitle(id);
@@ -96,15 +87,12 @@ export function ReportsPanel({
 	printMode?: boolean;
 }) {
 	const context = trpc.semforge.context.useQuery();
-	const connections = trpc.semforge.connections.useQuery();
 	const domain = useActiveDomain();
-	const isRevenueDomain = domain === "saas_revenue";
 	const reports = trpc.semforge.reports.useQuery(undefined, { retry: false });
 	const reportId =
 		(
 			(reports.data as Array<{ id: string; domain: string }> | undefined) ?? []
-		).find((item) => item.domain === domain)?.id ??
-		(isRevenueDomain ? "signed_mrr" : `signed_${domain}`);
+		).find((item) => item.domain === domain)?.id ?? `signed_${domain}`;
 	const metrics = trpc.semforge.metrics.useQuery(undefined, { retry: false });
 	const signedMetricNames = new Set(
 		(
@@ -115,9 +103,7 @@ export function ReportsPanel({
 			.filter((item) => item.signed && (!item.domain || item.domain === domain))
 			.map((item) => item.name),
 	);
-	const hasMovements = ["mrr_new", "mrr_expansion", "mrr_churn", "nrr"].every(
-		(name) => signedMetricNames.has(name),
-	);
+	const headlineMetric = [...signedMetricNames][0] ?? "";
 	const [from, setFrom] = useState(initialFrom ?? SERIES_TO);
 	const [to, setTo] = useState(initialTo ?? initialFrom ?? SERIES_TO);
 	const [threshold, setThreshold] = useState("20000");
@@ -142,104 +128,20 @@ export function ReportsPanel({
 		},
 		onError: (error) => toast.error(error.message),
 	});
-	const [plan, setPlan] = useState("");
-	const plans = trpc.semforge.queryMetric.useQuery(
-		{
-			metric: "mrr",
-			domain,
-			period: { from, to },
-			target: "live",
-			group_by: ["plan"],
-		},
-		{ enabled: isRevenueDomain, retry: false },
-	);
 	const report = trpc.semforge.report.useQuery({
 		reportId,
 		domain,
 		period: { from, to },
 		target: "live",
-		plan: plan || undefined,
-		group_by: plan ? ["plan"] : undefined,
 	});
 	const explain = trpc.semforge.explain.useQuery(
 		{
-			metric: isRevenueDomain
-				? "mrr"
-				: ([...signedMetricNames][0] ?? "event_count"),
+			metric: headlineMetric,
 			domain,
 			period: { from, to },
 			target: "live",
-			plan: plan || undefined,
 		},
-		{ enabled: signedMetricNames.size > 0, retry: false },
-	);
-	const reconcile = trpc.semforge.reconcile.useQuery(
-		{
-			metric: "mrr",
-			domain,
-			period: { from, to },
-		},
-		{ enabled: isRevenueDomain, retry: false },
-	);
-	const stripeGap = trpc.semforge.stripeGap.useQuery(
-		{
-			period: { from, to },
-		},
-		{ enabled: isRevenueDomain, retry: false },
-	);
-	const movementNew = trpc.semforge.queryMetric.useQuery(
-		{
-			metric: "mrr_new",
-			domain,
-			period: { from, to: from },
-			target: "live",
-		},
-		{ enabled: hasMovements, retry: false },
-	);
-	const movementExpansion = trpc.semforge.queryMetric.useQuery(
-		{
-			metric: "mrr_expansion",
-			domain,
-			period: { from, to: from },
-			target: "live",
-		},
-		{ enabled: hasMovements, retry: false },
-	);
-	const movementContraction = trpc.semforge.queryMetric.useQuery(
-		{
-			metric: "mrr_contraction",
-			domain,
-			period: { from, to: from },
-			target: "live",
-		},
-		{ enabled: hasMovements, retry: false },
-	);
-	const movementChurn = trpc.semforge.queryMetric.useQuery(
-		{
-			metric: "mrr_churn",
-			domain,
-			period: { from, to: from },
-			target: "live",
-		},
-		{ enabled: hasMovements, retry: false },
-	);
-	const movementNrr = trpc.semforge.queryMetric.useQuery(
-		{
-			metric: "nrr",
-			domain,
-			period: { from, to: from },
-			target: "live",
-		},
-		{ enabled: hasMovements, retry: false },
-	);
-	const movementGrr = trpc.semforge.queryMetric.useQuery(
-		{
-			metric: "grr",
-			domain,
-			period: { from, to: from },
-			target: "live",
-		},
-		{ enabled: hasMovements, retry: false },
+		{ enabled: Boolean(domain) && signedMetricNames.size > 0, retry: false },
 	);
 	const exportPbip = trpc.semforge.exportPbip.useMutation({
 		onSuccess: (payload) => {
@@ -273,43 +175,10 @@ export function ReportsPanel({
 				};
 		  }
 		| undefined;
-	const reconcileData = reconcile.data as
-		| { signed_total?: string; delta?: string }
-		| undefined;
-	const stripeGapData = stripeGap.data as
-		| {
-				app_total?: string;
-				stripe_total?: string;
-				gap?: string;
-				explained_total?: string;
-				causes?: Record<string, string>;
-		  }
-		| undefined;
-	const planOptions = useMemo(() => {
-		const rows = (plans.data as MetricResult | undefined)?.rows ?? [];
-		return [
-			...new Set(rows.map((row) => row.plan).filter(Boolean)),
-		] as string[];
-	}, [plans.data]);
-	const hasStripeConnection = (
-		(connections.data as Array<{ connector: string }> | undefined) ?? []
-	).some((connection) => connection.connector === "stripe");
-
-	const counted = explainData?.controls?.status?.find(
-		(row) => row.status_reason === "counted",
-	)?.n;
-	const inactive = explainData?.controls?.status?.find(
-		(row) => row.status_reason === "inactive",
-	)?.n;
-	const stripeNeedsLoad =
-		hasStripeConnection &&
-		(!stripeGapData?.app_total ||
-			Number(stripeGapData.stripe_total ?? "0") === 0);
-
 	const isReportReady = !report.isPending;
 	const downloadPdf = async () => {
 		const response = await fetch(
-			`/api/reports/pdf?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`,
+			`/api/reports/pdf?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}&domain=${encodeURIComponent(domain)}`,
 		);
 		if (!response.ok) {
 			toast.error("L’export PDF a échoué.");
@@ -319,7 +188,7 @@ export function ReportsPanel({
 		const url = URL.createObjectURL(blob);
 		const link = document.createElement("a");
 		link.href = url;
-		link.download = `signed-mrr-${from}.pdf`;
+		link.download = `signed-report-${from}.pdf`;
 		link.click();
 		URL.revokeObjectURL(url);
 	};
@@ -421,24 +290,6 @@ export function ReportsPanel({
 							</label>
 						</>
 					)}
-					{isRevenueDomain ? (
-						<label className="space-y-1 text-sm" htmlFor="report-plan">
-							<span>Plan</span>
-							<select
-								id="report-plan"
-								className="block rounded-md border border-border bg-background px-2 py-1"
-								value={plan}
-								onChange={(e) => setPlan(e.target.value)}
-							>
-								<option value="">Tous les plans</option>
-								{planOptions.map((item) => (
-									<option key={item} value={item}>
-										{item}
-									</option>
-								))}
-							</select>
-						</label>
-					) : null}
 					<Button onClick={() => void downloadPdf()}>Télécharger le PDF</Button>
 					{context.data?.canIntegrate ? (
 						<Button
@@ -451,43 +302,6 @@ export function ReportsPanel({
 					) : null}
 				</div>
 			)}
-			{hasMovements && movementNew.data ? (
-				<Card>
-					<CardHeader>
-						<CardTitle>Mouvements</CardTitle>
-					</CardHeader>
-					<CardContent className="grid gap-4 md:grid-cols-3">
-						{(
-							[
-								["New MRR", movementNew.data],
-								["Expansion", movementExpansion.data],
-								["Contraction", movementContraction.data],
-								["Churn", movementChurn.data],
-								["NRR", movementNrr.data],
-								["GRR", movementGrr.data],
-							] as const
-						).map(([label, result]) => {
-							const row = (result as MetricResult | undefined)?.rows[0];
-							return (
-								<div key={label}>
-									<p className="text-xs text-muted-foreground">{label}</p>
-									{row ? (
-										<MetricFigure
-											value={row.value}
-											citation={citation?.version ?? ""}
-											unit={
-												label === "NRR" || label === "GRR" ? undefined : "EUR"
-											}
-										/>
-									) : (
-										<p>—</p>
-									)}
-								</div>
-							);
-						})}
-					</CardContent>
-				</Card>
-			) : null}
 			{printMode ? (
 				<>
 					<p className="text-sm">
@@ -502,12 +316,6 @@ export function ReportsPanel({
 			) : (
 				<>
 					<ReportSection title="Expliquer" defaultOpen>
-						{isRevenueDomain ? (
-							<p>
-								{counted ?? "—"} comptes payants comptés
-								{inactive != null ? `, ${inactive} inactifs` : ""}.
-							</p>
-						) : null}
 						<p className="text-muted-foreground">
 							Plan : {explainData?.plan?.map(explainStep).join(" → ") ?? "—"}
 						</p>
@@ -517,112 +325,6 @@ export function ReportsPanel({
 							</p>
 						))}
 					</ReportSection>
-					{isRevenueDomain ? (
-						<>
-							<ReportSection title="Rapprocher">
-								{reconcileData?.signed_total ? (
-									<MetricFigure
-										value={reconcileData.signed_total}
-										citation={citation?.version ?? ""}
-										unit="EUR"
-									/>
-								) : (
-									<p>Signé —</p>
-								)}
-								<p>
-									Écart{" "}
-									{reconcileData?.delta ? (
-										<MetricFigure
-											className="[&_.metric-figure]:text-base"
-											value={reconcileData.delta}
-											citation={citation?.version ?? ""}
-											unit="EUR"
-											hideCitation
-										/>
-									) : (
-										"—"
-									)}
-								</p>
-							</ReportSection>
-							<ReportSection
-								title="Pourquoi ce chiffre diffère de Stripe"
-								defaultOpen
-							>
-								{stripeGapData?.app_total ? (
-									<>
-										<p>MRR applicatif signé</p>
-										<MetricFigure
-											value={stripeGapData.app_total}
-											citation={citation?.version ?? ""}
-											unit="EUR"
-										/>
-										<p>Stripe MRR</p>
-										<MetricFigure
-											value={stripeGapData.stripe_total ?? "0"}
-											citation={citation?.version ?? ""}
-											unit="EUR"
-										/>
-										<p>Écart</p>
-										<MetricFigure
-											value={stripeGapData.gap ?? "0"}
-											citation={citation?.version ?? ""}
-											unit="EUR"
-										/>
-										{Object.entries(stripeGapData.causes ?? {}).map(
-											([cause, value]) => (
-												<p key={cause}>
-													{cause}:{" "}
-													<MetricFigure
-														className="inline [&_.metric-figure]:text-base"
-														value={value}
-														citation={citation?.version ?? ""}
-														unit="EUR"
-														hideCitation
-													/>
-												</p>
-											),
-										)}
-										{stripeNeedsLoad ? (
-											<div className="space-y-2">
-												<p className="text-muted-foreground">
-													Les streams Stripe ne sont pas encore chargés.
-												</p>
-												{context.data?.canIntegrate ? (
-													<Link
-														href={`/dashboard/setup?step=sources&domain=${domain}`}
-														className="inline-flex h-8 items-center rounded-lg bg-primary px-2.5 text-sm text-primary-foreground"
-													>
-														Charger les streams Stripe
-													</Link>
-												) : (
-													<p className="text-muted-foreground">
-														Demandez à un intégrateur de charger les streams
-														Stripe.
-													</p>
-												)}
-											</div>
-										) : null}
-									</>
-								) : (
-									<div className="space-y-2">
-										<p className="text-muted-foreground">
-											{hasStripeConnection
-												? "Les streams Stripe ne sont pas encore chargés."
-												: "Connectez Stripe et chargez subscription_month pour expliquer l’écart."}
-										</p>
-										{hasStripeConnection && context.data?.canIntegrate ? (
-											<Link
-												href={`/dashboard/setup?step=sources&domain=${domain}`}
-												className="inline-flex h-8 items-center rounded-lg bg-primary px-2.5 text-sm text-primary-foreground"
-											>
-												Charger les streams Stripe
-											</Link>
-										) : null}
-									</div>
-								)}
-							</ReportSection>
-						</>
-					) : null}
 				</>
 			)}
 			<p className="text-xs text-muted-foreground">
@@ -640,7 +342,7 @@ export function ReportsPanel({
 										className="space-y-1 text-sm"
 										htmlFor="threshold-value"
 									>
-										<span>Seuil MRR pour {from}</span>
+										<span>Seuil pour {from}</span>
 										<input
 											id="threshold-value"
 											className="block rounded-md border border-border bg-background px-2 py-1"
@@ -651,7 +353,7 @@ export function ReportsPanel({
 									<Button
 										onClick={() =>
 											createThreshold.mutate({
-												metric: "mrr",
+												metric: headlineMetric,
 												period: from,
 												operator: "lte",
 												threshold,

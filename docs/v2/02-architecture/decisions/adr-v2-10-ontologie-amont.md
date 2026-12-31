@@ -1,6 +1,6 @@
 # ADR V2-10 — Ontologie en amont
 
-**Accepté.** L’ontologie métier est le Canonical Knowledge Model. Elle décrit concepts, relations, hiérarchies, contraintes et glossaire, indépendamment de SAP, Stripe ou du schéma physique.
+**Accepté, puis précisé par [ADR V2-21](adr-v2-21-ontologie-depuis-sources.md).** L’ontologie métier est le Canonical Knowledge Model. Le moteur la propose depuis les sources. Un humain retient. Elle décrit concepts, relations, hiérarchies, contraintes et glossaire.
 
 Dans l’atelier, cette ontologie se lit juste après la connexion et la découverte des sources. Le proposeur qui lit le catalogue source est le Mapping Engine. Il rapproche les sources de l’ontologie. Il ne définit pas le métier.
 

@@ -3,6 +3,7 @@ import { z } from "zod/v4";
 
 import { AssistantPanel } from "@/components/semforge/assistant-panel";
 import { DashboardShell } from "@/components/semforge/dashboard-shell";
+import { ExplorerPanel } from "@/components/semforge/explorer-panel";
 
 const dashboardRoute = getRouteApi("/dashboard");
 
@@ -22,6 +23,7 @@ export const Route = createFileRoute("/dashboard/assistant")({
 				sidebarWidth={sidebarWidth}
 			>
 				<AssistantPanel />
+				<ExplorerPanel />
 			</DashboardShell>
 		);
 	},

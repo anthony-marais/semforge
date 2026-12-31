@@ -130,7 +130,7 @@ export function MedallionWorkbench({
 	);
 	const definition = trpc.semforge.definition.useQuery(
 		{ domain },
-		{ retry: false },
+		{ enabled: Boolean(domain), retry: false },
 	);
 	const health = trpc.semforge.domainHealth.useQuery(
 		{ domain },

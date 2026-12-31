@@ -1,6 +1,19 @@
 "use client";
 
-const KIND_ORDER = ["stream", "staging", "intermediate", "gold", "metric"];
+const KIND_ORDER = [
+	"source",
+	"bronze",
+	"stream",
+	"mapping",
+	"ontology",
+	"staging",
+	"silver",
+	"intermediate",
+	"gold",
+	"column",
+	"publication",
+	"metric",
+];
 
 type GraphNode = { id: string; kind: string; label?: string; status?: string };
 type GraphEdge = { from: string; to: string };

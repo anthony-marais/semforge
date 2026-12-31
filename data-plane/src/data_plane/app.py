@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import json
-from pathlib import Path
 from typing import Any
 
 from fastapi import FastAPI, Header, Query, Request
@@ -32,7 +31,6 @@ from data_plane.connectors import connector_ids, connectors
 from data_plane.engine import (
     assistant_ask,
     compare_builds,
-    default_parameters,
     discover,
     explain_metric,
     gold_preview,
@@ -44,7 +42,6 @@ from data_plane.engine import (
     lineage_graph,
     list_catalog_metrics,
     list_signed_reports,
-    load_pack,
     model_sql_for,
     issue_bi_credentials,
     pbip_zip,
@@ -58,12 +55,7 @@ from data_plane.engine import (
     test_connection,
 )
 from data_plane.packs import (
-    list_models,
-    list_released_packs,
-    load_pack as load_pack_version,
     propose_pack,
-    read_model,
-    released_models,
     validate_pack_draft,
 )
 from data_plane.worker import process_run
@@ -226,7 +218,7 @@ def list_connectors(authorization: str | None = Header(default=None)) -> list:
 def list_packs(authorization: str | None = Header(default=None)) -> list:
     caller = caller_from(authorization, None)
     require(caller, "catalog.read")
-    return list_released_packs()
+    return []
 
 
 @app.post("/v1/packs/propose")
@@ -250,12 +242,7 @@ def get_pack(
         tenant_model = load_domain_model(conn, caller.tenant, pack_id)
         if tenant_model:
             return tenant_pack_view(tenant_model)
-    try:
-        pack = load_pack_version(pack_id, version or "1.0.0")
-    except FileNotFoundError as exc:
-        raise PlaneError("NOT_FOUND", "pack not found") from exc
-    yaml_text = (Path(__file__).resolve().parents[2] / "packs" / pack_id / pack["version"] / "pack.yaml").read_text(encoding="utf-8")
-    return {**pack, "pack_yaml": yaml_text, "models": list_models(pack_id, pack["version"])}
+    raise PlaneError("NOT_FOUND", "domain model not found")
 
 
 @app.get("/v1/packs/{pack_id}/models/{model_path:path}")
@@ -277,11 +264,7 @@ def get_pack_model(
             if not sql:
                 raise PlaneError("NOT_FOUND", "model not found")
             return {"path": model_path, "sql": sql}
-    try:
-        sql = read_model(pack_id, model_path, version or "1.0.0")
-    except (FileNotFoundError, ValueError) as exc:
-        raise PlaneError("NOT_FOUND", "model not found") from exc
-    return {"path": model_path, "sql": sql}
+    raise PlaneError("NOT_FOUND", "model not found")
 
 
 def public_connection(row: dict) -> dict:
@@ -385,6 +368,8 @@ def read_connection(connection_id: str, authorization: str | None = Header(defau
             "mode": s["mode"],
             "sensitive_columns": s["sensitive_columns"],
             "columns": s["columns"],
+            "primary_key": s.get("primary_key") or [],
+            "foreign_keys": s.get("foreign_keys") or [],
         }
         for s in streams
     ]
@@ -473,9 +458,16 @@ def discover_conn(connection_id: str, authorization: str | None = Header(default
         for stream in streams:
             conn.execute(
                 """
-                INSERT INTO plane.streams(connection_id, stream, selected, mode, sensitive_columns, columns, discovered_at)
-                VALUES (%s,%s,%s,'full',%s,%s, now())
-                ON CONFLICT (connection_id, stream) DO UPDATE SET columns=EXCLUDED.columns, discovered_at=now()
+                INSERT INTO plane.streams(
+                  connection_id, stream, selected, mode, sensitive_columns, columns,
+                  primary_key, foreign_keys, discovered_at
+                )
+                VALUES (%s,%s,%s,'full',%s,%s,%s,%s, now())
+                ON CONFLICT (connection_id, stream) DO UPDATE SET
+                  columns=EXCLUDED.columns,
+                  primary_key=EXCLUDED.primary_key,
+                  foreign_keys=EXCLUDED.foreign_keys,
+                  discovered_at=now()
                 """,
                 (
                     connection_id,
@@ -483,6 +475,8 @@ def discover_conn(connection_id: str, authorization: str | None = Header(default
                     bool(stream.get("suggested_selected")),
                     [c["name"] for c in stream.get("columns") or [] if "email" in c["name"].lower() or "mail" in c["name"].lower()],
                     jsonb(stream["columns"]),
+                    jsonb(stream.get("primary_key") or []),
+                    jsonb(stream.get("foreign_keys") or []),
                 ),
             )
     return {"streams": streams}
@@ -738,6 +732,16 @@ def read_ontology_knowledge(authorization: str | None = Header(default=None)) ->
         return knowledge_view(conn, caller.tenant)
 
 
+@app.post("/v1/ontology/domains/reshape")
+def reshape_ontology_domain(body: dict, authorization: str | None = Header(default=None)) -> dict:
+    caller = caller_from(authorization, None)
+    require(caller, "domain.write")
+    from data_plane.domain_reshape import reshape_candidates
+
+    with connect() as conn:
+        return reshape_candidates(conn, caller.tenant, body)
+
+
 @app.post("/v1/ontology/domains/retain")
 def retain_ontology_domain(body: dict, authorization: str | None = Header(default=None)) -> dict:
     caller = caller_from(authorization, None)
@@ -761,10 +765,10 @@ def read_ontology_blast_radius(
 ) -> dict:
     caller = caller_from(authorization, None)
     require(caller, "domain.write")
-    from data_plane.knowledge import ontology_blast_radius
+    from data_plane.knowledge import tenant_ontology_blast_radius
 
-    _ = caller
-    return ontology_blast_radius(domain, from_version, to_version)
+    with connect() as conn:
+        return tenant_ontology_blast_radius(conn, caller.tenant, domain, from_version, to_version)
 
 
 @app.get("/v1/ontology")
@@ -858,10 +862,9 @@ def put_domain(domain: str, body: dict, authorization: str | None = Header(defau
 
     with connect() as conn:
         tenant_model = load_domain_model(conn, caller.tenant, domain)
-        pack_version = str((tenant_model or {}).get("version") or body.get("pack_version") or "")
         if not tenant_model:
-            pack = load_pack_version(domain, body.get("pack_version") or latest_released_version(domain))
-            pack_version = pack["version"]
+            raise PlaneError("VALIDATION_FAILED", "tenant model missing")
+        pack_version = str(tenant_model.get("version") or body.get("pack_version") or "1")
         conn.execute(
             """
             INSERT INTO plane.activations(tenant_id, domain, status, activated_by, activated_at)
@@ -879,7 +882,7 @@ def put_domain(domain: str, body: dict, authorization: str | None = Header(defau
                 "domain": domain,
                 "pack_version": pack_version,
                 "bindings": {},
-                "parameters": default_parameters() if not tenant_model else {},
+                "parameters": {},
                 "metrics_meta": {},
             }
             conn.execute(
@@ -920,6 +923,14 @@ def get_definition(domain: str, authorization: str | None = Header(default=None)
             "SELECT * FROM plane.definitions WHERE tenant_id=%s AND domain=%s ORDER BY version",
             (caller.tenant, domain),
         ).fetchall()
+        from data_plane.tenant_domain import load_domain_model
+
+        model = load_domain_model(
+            conn,
+            caller.tenant,
+            domain,
+            "signed" if caller.role == "reader" else None,
+        )
     draft = next((r for r in rows if r["status"] == "draft"), None)
     signed = next((r for r in rows if r["status"] == "signed"), None)
     if caller.role == "reader":
@@ -936,7 +947,16 @@ def get_definition(domain: str, authorization: str | None = Header(default=None)
             "metrics_meta": row["metrics_meta"],
             "content_hash": row["content_hash"],
         }
-    return {"signed": ser(signed), "draft": ser(draft), "versions": [ser(r) for r in rows]}
+    ossie = None
+    if model:
+        raw = model.get("ossie")
+        ossie = raw if isinstance(raw, dict) else json.loads(raw) if raw else None
+    return {
+        "signed": ser(signed),
+        "draft": ser(draft),
+        "versions": [ser(r) for r in rows],
+        "ossie": ossie,
+    }
 
 
 @app.put("/v1/domains/{domain}/definition")
@@ -962,7 +982,7 @@ def save_definition(domain: str, body: dict, authorization: str | None = Header(
                 "version": last["v"] + 1,
                 "pack_version": body.get("pack_version") or (signed["pack_version"] if signed else "1.0.0"),
                 "bindings": signed["bindings"] if signed else {},
-                "parameters": signed["parameters"] if signed else default_parameters(),
+                "parameters": signed["parameters"] if signed else {},
                 "metrics_meta": signed["metrics_meta"] if signed else {},
             }
             conn.execute(
@@ -1118,12 +1138,26 @@ def rollback(domain: str, authorization: str | None = Header(default=None)) -> d
 def lineage(domain: str, target: str = "live", authorization: str | None = Header(default=None)) -> dict:
     caller = caller_from(authorization, None)
     if caller.role == "reader":
-        require(caller, "catalog.read")
+        require(caller, "lineage.read_answer")
         target = "live"
     else:
         require(caller, "lineage.read")
     with connect() as conn:
-        return lineage_graph(conn, caller.tenant, domain, target)
+        graph = lineage_graph(conn, caller.tenant, domain, target)
+    if caller.role == "reader":
+        allowed = {"source", "bronze", "mapping", "gold", "column", "publication"}
+        nodes = [node for node in graph.get("nodes") or [] if node.get("kind") in allowed]
+        ids = {node["id"] for node in nodes}
+        graph["nodes"] = nodes
+        graph["edges"] = [
+            edge
+            for edge in graph.get("edges") or []
+            if edge.get("from") in ids and edge.get("to") in ids
+        ]
+        graph["workshop"] = False
+    else:
+        graph["workshop"] = True
+    return graph
 
 
 @app.get("/v1/domains/{domain}/schema")
@@ -1181,9 +1215,6 @@ def get_pack_draft(domain: str, authorization: str | None = Header(default=None)
     require(caller, "definition.read")
     if caller.role == "reader":
         raise PlaneError("AUTH_FORBIDDEN", "forbidden")
-    pack = load_pack()
-    released_yaml = (Path(__file__).resolve().parents[2] / "packs" / pack["id"] / pack["version"] / "pack.yaml").read_text(encoding="utf-8")
-    models = released_models()
     with connect() as conn:
         row = conn.execute(
             "SELECT * FROM plane.pack_drafts WHERE tenant_id=%s AND domain=%s",
@@ -1198,8 +1229,12 @@ def get_pack_draft(domain: str, authorization: str | None = Header(default=None)
                 "released_locked": True,
             }
         sql_map = model_sql_for(conn, caller.tenant, domain)
-        models.update(sql_map)
-    return {"source": "released_copy", "pack_yaml": released_yaml, "models": models, "released_locked": True}
+    return {
+        "source": "tenant_model",
+        "pack_yaml": json.dumps({"id": domain, "version": "1"}),
+        "models": sql_map,
+        "released_locked": True,
+    }
 
 
 @app.put("/v1/domains/{domain}/pack-draft")
@@ -1315,24 +1350,29 @@ def build_view(domain: str, target: str = "draft", authorization: str | None = H
         ).fetchall()
     if not batch:
         raise PlaneError("NOT_FOUND", "no build")
+    from data_plane.engine import complete_build_graph
+
     meta = batch.get("build_meta") or {}
+    if isinstance(meta, str):
+        meta = json.loads(meta)
+    nodes, edges = complete_build_graph(meta if isinstance(meta, dict) else {})
     tests = batch["tests"] or []
     failed = any(item.get("status") == "fail" for item in tests)
     node_status = {
         node["id"]: ("fail" if failed else "success")
-        for node in meta.get("nodes") or []
+        for node in nodes
     }
     impact = {}
-    for node in meta.get("nodes") or []:
+    for node in nodes:
         node_id = node["id"]
         impact[node_id] = {
-            "upstream": [edge["from"] for edge in meta.get("edges") or [] if edge.get("to") == node_id],
-            "downstream": [edge["to"] for edge in meta.get("edges") or [] if edge.get("from") == node_id],
+            "upstream": [edge["from"] for edge in edges if edge.get("to") == node_id],
+            "downstream": [edge["to"] for edge in edges if edge.get("from") == node_id],
         }
     return {
         "batch_id": str(batch["batch_id"]),
-        "nodes": meta.get("nodes", []),
-        "edges": meta.get("edges", []),
+        "nodes": nodes,
+        "edges": edges,
         "tests": tests,
         "rejects": meta.get("rejects", []),
         "sql": meta.get("sql", {}),
@@ -1376,13 +1416,16 @@ def put_identity(domain: str, body: dict, authorization: str | None = Header(def
     require(caller, "definition.write")
     with connect() as conn:
         for pair in body.get("pairs") or []:
+            relation = pair.get("relation") or "unresolved"
+            if relation not in {"same", "narrower", "unresolved"}:
+                raise PlaneError("VALIDATION_FAILED", "unknown identity relation")
             conn.execute(
                 """
                 INSERT INTO plane.identity_pairs(tenant_id, domain, left_id, right_id, relation)
                 VALUES (%s,%s,%s,%s,%s)
                 ON CONFLICT (tenant_id, domain, left_id, right_id) DO UPDATE SET relation=EXCLUDED.relation, updated_at=now()
                 """,
-                (caller.tenant, domain, pair["left_id"], pair.get("right_id") or "", pair["relation"]),
+                (caller.tenant, domain, pair["left_id"], pair.get("right_id") or "", relation),
             )
     return get_identity(domain, authorization)
 
@@ -1455,18 +1498,37 @@ def put_matches(domain: str, body: dict, authorization: str | None = Header(defa
         return summary
 
 
-def _latest_signed_month(conn, tenant: str) -> str:
-    schema = f"g_{tenant}__saas_revenue"
+def _latest_signed_month(conn, tenant: str, domain: str) -> str:
+    from data_plane.engine import schema_for
+
+    if not domain:
+        return "2025-03"
+    schema = schema_for(tenant, domain, "live")
     exists = conn.execute(
         "SELECT 1 FROM pg_namespace WHERE nspname=%s", (schema,)
     ).fetchone()
     if not exists:
         return "2025-03"
-    row = conn.execute(
-        f"SELECT to_char(max(month), 'YYYY-MM') AS period FROM {schema}.fact_mrr_month"
-    ).fetchone()
-    if row and row.get("period"):
-        return str(row["period"])
+    tables = conn.execute(
+        "SELECT table_name FROM information_schema.tables WHERE table_schema=%s",
+        (schema,),
+    ).fetchall()
+    for table in tables:
+        cols = conn.execute(
+            """
+            SELECT column_name FROM information_schema.columns
+            WHERE table_schema=%s AND table_name=%s AND column_name IN ('period', 'month')
+            """,
+            (schema, table["table_name"]),
+        ).fetchall()
+        if not cols:
+            continue
+        column = cols[0]["column_name"]
+        row = conn.execute(
+            f"SELECT to_char(max({column}), 'YYYY-MM') AS period FROM {schema}.{table['table_name']}"
+        ).fetchone()
+        if row and row.get("period"):
+            return str(row["period"])
     return "2025-03"
 
 
@@ -1481,12 +1543,7 @@ def _pack_draft_changed(conn, tenant: str, domain: str, signed: dict | None) -> 
     signed_hash = ((signed or {}).get("metrics_meta") or {}).get("pack_draft_hash")
     if signed_hash:
         return draft_hash != signed_hash
-    pack = load_pack()
-    released_yaml = (
-        Path(__file__).resolve().parents[2] / "packs" / pack["id"] / pack["version"] / "pack.yaml"
-    ).read_text(encoding="utf-8")
-    released_hash = canonical_hash({"pack_yaml": released_yaml, "models": released_models()})
-    return draft_hash != released_hash
+    return True
 
 
 @app.get("/v1/domains/{domain}/diff")
@@ -1502,7 +1559,7 @@ def semantic_diff(
     draft = definition.get("draft")
     signed = definition.get("signed")
     with connect() as conn:
-        month = period or _latest_signed_month(conn, caller.tenant)
+        month = period or _latest_signed_month(conn, caller.tenant, domain)
         window = {"from": month, "to": month}
         from data_plane.engine import list_catalog_metrics
 
@@ -1511,7 +1568,7 @@ def semantic_diff(
             for item in list_catalog_metrics(conn, caller.tenant)
             if item.get("domain") == domain
         ]
-        metric_name = "mrr" if "mrr" in catalog or domain == "saas_revenue" else (catalog[0] if catalog else "mrr")
+        metric_name = catalog[0] if catalog else ""
         if draft:
             try:
                 figures["draft"] = query_metric(
@@ -1537,22 +1594,18 @@ def semantic_diff(
     ossie_changed = False
     if draft and signed and draft.get("pack_version") != signed.get("pack_version"):
         from data_plane.engine import _tenant_ossie
-        from data_plane.ossie import load_ossie, metric_map
+        from data_plane.ossie import metric_map
 
         with connect() as conn:
             draft_ossie = _tenant_ossie(conn, caller.tenant, domain, signed=False)
             signed_ossie = _tenant_ossie(conn, caller.tenant, domain, signed=True)
         try:
-            draft_metrics = set(
-                metric_map(draft_ossie or load_ossie(domain, str(draft.get("pack_version"))))
-            )
-            signed_metrics = set(
-                metric_map(signed_ossie or load_ossie(domain, str(signed.get("pack_version"))))
-            )
+            draft_metrics = set(metric_map(draft_ossie or {"metrics": [], "name": domain, "datasets": [{"name": "x"}]}))
+            signed_metrics = set(metric_map(signed_ossie or {"metrics": [], "name": domain, "datasets": [{"name": "x"}]}))
             ossie_changed = draft_metrics != signed_metrics
         except Exception:
             ossie_changed = True
-    from data_plane.knowledge import empty_ontology_blast_radius, ontology_blast_radius
+    from data_plane.knowledge import empty_ontology_blast_radius, tenant_ontology_blast_radius
 
     blast = empty_ontology_blast_radius(
         domain,
@@ -1560,11 +1613,14 @@ def semantic_diff(
     )
     if draft and signed:
         try:
-            blast = ontology_blast_radius(
-                domain,
-                str(signed.get("pack_version") or "1.0.0"),
-                str(draft.get("pack_version") or "1.0.0"),
-            )
+            with connect() as blast_conn:
+                blast = tenant_ontology_blast_radius(
+                    blast_conn,
+                    caller.tenant,
+                    domain,
+                    str(signed.get("pack_version") or "1"),
+                    str(draft.get("pack_version") or "1"),
+                )
         except Exception:
             blast = empty_ontology_blast_radius(
                 domain,
@@ -1673,7 +1729,43 @@ def ask(body: dict, authorization: str | None = Header(default=None)) -> dict:
     caller = caller_from(authorization, None)
     require(caller, "assistant.ask")
     with connect() as conn:
-        return assistant_ask(conn, caller, body.get("question") or "", body.get("target") or "live")
+        return assistant_ask(
+            conn,
+            caller,
+            body.get("question") or "",
+            body.get("target") or "live",
+            body.get("domain"),
+        )
+
+
+@app.get("/v1/published")
+def published_model(domain: str | None = None, authorization: str | None = Header(default=None)) -> dict:
+    caller = caller_from(authorization, None)
+    require(caller, "record.read")
+    from data_plane.published_read import published_catalog
+
+    with connect() as conn:
+        return published_catalog(conn, caller.tenant, domain)
+
+
+@app.post("/v1/records/lookup")
+def records_lookup(body: dict, authorization: str | None = Header(default=None)) -> dict:
+    caller = caller_from(authorization, None)
+    require(caller, "record.read_draft" if body.get("target") == "draft" else "record.read")
+    from data_plane.published_read import lookup_entity
+
+    with connect() as conn:
+        return lookup_entity(conn, caller, body)
+
+
+@app.post("/v1/records/query")
+def records_query(body: dict, authorization: str | None = Header(default=None)) -> dict:
+    caller = caller_from(authorization, None)
+    require(caller, "record.read_draft" if body.get("target") == "draft" else "record.read")
+    from data_plane.published_read import query_records
+
+    with connect() as conn:
+        return query_records(conn, caller, body)
 
 
 @app.post("/v1/rag/ask")

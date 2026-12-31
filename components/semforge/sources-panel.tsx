@@ -101,7 +101,24 @@ type Stream = {
 	selected?: boolean;
 	columns?: Array<{ name: string; type?: string }>;
 	sensitive_columns?: string[];
+	primary_key?: string[];
+	foreign_keys?: Array<{
+		column: string;
+		ref_stream: string;
+		ref_column: string;
+	}>;
 };
+
+function streamKeyLines(stream: Stream): string[] {
+	const lines: string[] = [];
+	if ((stream.primary_key ?? []).length > 0) {
+		lines.push(`Clé primaire : ${(stream.primary_key ?? []).join(", ")}`);
+	}
+	for (const fk of stream.foreign_keys ?? []) {
+		lines.push(`${fk.column} → ${fk.ref_stream}.${fk.ref_column}`);
+	}
+	return lines;
+}
 
 type Connection = {
 	id: string;
@@ -918,6 +935,13 @@ export function SourcesPanel() {
 																Aperçu
 															</Button>
 														</div>
+														{streamKeyLines(stream).length > 0 ? (
+															<ul className="space-y-0.5 text-xs text-muted-foreground">
+																{streamKeyLines(stream).map((line) => (
+																	<li key={line}>{line}</li>
+																))}
+															</ul>
+														) : null}
 														<details className="text-xs text-muted-foreground">
 															<summary className="cursor-pointer">
 																Colonnes sensibles

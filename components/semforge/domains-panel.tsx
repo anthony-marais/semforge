@@ -32,7 +32,7 @@ import {
 } from "@/components/ui/table";
 import { useActiveDomain } from "@/hooks/use-active-domain";
 import { domainTitle } from "@/lib/semforge/domain";
-import { seriesMonths, textValue, truncateHash } from "@/lib/semforge/months";
+import { textValue, truncateHash } from "@/lib/semforge/months";
 import { cn } from "@/lib/utils";
 import { trpc } from "@/trpc/client";
 
@@ -89,6 +89,17 @@ type DefinitionPayload = {
 		bindings: Record<string, Binding>;
 	} | null;
 	versions?: Array<{ version: number; status: string; content_hash: string }>;
+	ossie?: {
+		status?: string;
+		review?: string;
+		datasets?: Array<{ name: string }>;
+		metrics?: Array<{
+			name: string;
+			label?: string;
+			review?: string;
+			signed_ready?: boolean;
+		}>;
+	} | null;
 };
 
 type Binding = {
@@ -99,14 +110,17 @@ type Binding = {
 	constants?: Record<string, unknown>;
 };
 
+type IdentityPair = {
+	left_id: string;
+	right_id: string;
+	relation: string;
+	left_name?: string;
+	right_name?: string;
+};
+
 type Identity = {
-	unresolved?: Array<{
-		left_id: string;
-		right_id: string;
-		relation: string;
-		left_name?: string;
-		right_name?: string;
-	}>;
+	pairs?: IdentityPair[];
+	unresolved?: IdentityPair[];
 };
 
 type BlastDelta = {
@@ -154,24 +168,6 @@ type Diff = {
 	};
 };
 
-const PARAMETER_KEYS = [
-	"annual_normalization",
-	"discount",
-	"trial",
-	"paused",
-	"unpaid",
-	"currency_conversion",
-] as const;
-
-const PARAMETER_LABELS: Record<(typeof PARAMETER_KEYS)[number], string> = {
-	annual_normalization: "Facturation annuelle",
-	discount: "Remises",
-	trial: "Essais",
-	paused: "Abonnements en pause",
-	unpaid: "Factures impayées",
-	currency_conversion: "Conversion de devise",
-};
-
 const STEPS = [
 	{ label: "Domaine", icon: PackageIcon },
 	{ label: "Liaisons", icon: Link2Icon },
@@ -182,10 +178,9 @@ const STEPS = [
 ] as const;
 
 const PAGE_SIZE = 12;
-const MONTHS = seriesMonths();
 
 const RELATION_LABELS = {
-	same: "Même compte",
+	same: "Même identité",
 	narrower: "Plus étroit",
 	unresolved: "Encore ouvert",
 } as const;
@@ -213,32 +208,6 @@ function displayPreviewValue(value: unknown): string {
 	}
 	return text;
 }
-
-const PARAMETER_EFFECTS: Record<string, Record<string, string>> = {
-	annual_normalization: {
-		divide_by_12: "Répartir un montant annuel sur douze mois.",
-		full_in_billing_month:
-			"Compter le montant annuel entier dans le mois de facturation.",
-	},
-	discount: {
-		deduct_while_active: "Retirer la remise tant que l’abonnement est actif.",
-		ignore: "Garder le prix catalogue et ignorer les remises.",
-	},
-	trial: {
-		exclude_until_paid:
-			"Laisser les essais hors du calcul jusqu’au premier mois payé.",
-		include_at_planned_price: "Compter les essais au prix prévu.",
-	},
-	paused: {
-		exclude: "Laisser les abonnements en pause hors du MRR.",
-		include: "Garder les abonnements en pause dans le MRR.",
-	},
-	unpaid: {
-		include_until_cancel: "Garder les factures impayées jusqu’à l’annulation.",
-		exclude_from_first_failure:
-			"Retirer les factures impayées dès le premier échec.",
-	},
-};
 
 export type DomainsSection = "bind" | "check" | "sign" | "reader";
 
@@ -328,7 +297,7 @@ export function DomainsPanel({
 	const domain = useActiveDomain();
 	const definition = trpc.semforge.definition.useQuery(
 		{ domain },
-		{ retry: false },
+		{ enabled: Boolean(domain), retry: false },
 	);
 	const definitionPayload = definition.data as DefinitionPayload | undefined;
 	const packVersion =
@@ -339,9 +308,8 @@ export function DomainsPanel({
 		id: domain,
 		version: packVersion,
 	});
-	const [compareMonth, setCompareMonth] = useState<string | null>(null);
 	const diff = trpc.semforge.diff.useQuery(
-		{ domain: domain, period: compareMonth ?? undefined },
+		{ domain: domain },
 		{ enabled: canIntegrate, retry: false },
 	);
 	const identity = trpc.semforge.identity.useQuery(
@@ -366,20 +334,6 @@ export function DomainsPanel({
 			retry: false,
 		},
 	);
-	const matches = trpc.semforge.matches.useQuery(
-		{ domain: domain },
-		{ enabled: canIntegrate, retry: false },
-	);
-	const decideMatch = trpc.semforge.decideMatch.useMutation({
-		onSuccess: async () => {
-			await utils.semforge.matches.invalidate();
-			await utils.semforge.definition.invalidate();
-			toast.success("Correspondance mise à jour.");
-		},
-		onError: (error) => toast.error(error.message),
-	});
-	const [matchLeft, setMatchLeft] = useState("");
-	const [matchRight, setMatchRight] = useState("");
 	const activate = trpc.semforge.activateDomain.useMutation();
 	const save = trpc.semforge.saveDefinition.useMutation();
 	const buildDraft = trpc.semforge.buildDraft.useMutation({
@@ -423,10 +377,6 @@ export function DomainsPanel({
 	const [bindingsDraft, setBindingsDraft] = useState<Record<
 		string,
 		Binding
-	> | null>(null);
-	const [parametersDraft, setParametersDraft] = useState<Record<
-		string,
-		unknown
 	> | null>(null);
 	const [streamColumns, setStreamColumns] = useState<
 		Record<string, Array<{ name: string }>>
@@ -473,25 +423,7 @@ export function DomainsPanel({
 			return typeof updater === "function" ? updater(base) : updater;
 		});
 	};
-	const defaultParameters = useMemo(() => {
-		const defaults: Record<string, unknown> = {};
-		for (const key of PARAMETER_KEYS) {
-			defaults[key] = packDetail?.parameters?.[key]?.default;
-		}
-		return defaults;
-	}, [packDetail]);
-	const parameters =
-		parametersDraft ?? currentDefinition?.parameters ?? defaultParameters;
-	const setParameters = (
-		updater:
-			| Record<string, unknown>
-			| ((current: Record<string, unknown>) => Record<string, unknown>),
-	) => {
-		setParametersDraft((current) => {
-			const base = current ?? parameters;
-			return typeof updater === "function" ? updater(base) : updater;
-		});
-	};
+	const parameters = currentDefinition?.parameters ?? {};
 	const activePackId =
 		proposal?.pack && packId === domain ? proposal.pack : packId;
 
@@ -614,8 +546,14 @@ export function DomainsPanel({
 	};
 
 	const identityData = identity.data as Identity | undefined;
-	const unresolved = identityData?.unresolved ?? [];
-	const filteredUnresolved = unresolved.filter((pair) => {
+	const identityPairs = identityData?.pairs ?? identityData?.unresolved ?? [];
+	const unresolved = identityPairs.filter(
+		(pair) => pair.relation === "unresolved",
+	);
+	const decided = identityPairs.filter(
+		(pair) => pair.relation !== "unresolved",
+	);
+	const filteredUnresolved = identityPairs.filter((pair) => {
 		if (identityFilter === "missing" && pair.right_id) return false;
 		const haystack = [
 			pair.left_name,
@@ -651,26 +589,11 @@ export function DomainsPanel({
 	const hasDraft = Boolean(definitionData?.draft);
 	const signedNoDraft = Boolean(definitionData?.signed) && !hasDraft;
 	const needsTwoFactor = Boolean(context.data?.requiresTwoFactorToSign);
-	const month = compareMonth ?? diffData?.period ?? "2026-10";
 	const inputNames = Object.keys(packDetail?.inputs ?? {});
 	const boundCount = inputNames.filter((name) => {
 		const binding = bindings[name];
 		return Boolean(binding?.connection_id && binding?.stream);
 	}).length;
-	const matchSummary = matches.data as
-		| {
-				absent_from_hubspot?: number;
-				hubspot_domain_mismatch?: number;
-				pairs?: Array<{
-					left_id: string;
-					right_id: string;
-					status: string;
-					reason: string;
-					left_name?: string;
-					right_name?: string;
-				}>;
-		  }
-		| undefined;
 
 	const copyHash = async (value?: string) => {
 		if (!value) return;
@@ -793,6 +716,38 @@ export function DomainsPanel({
 					</CardContent>
 				</Card>
 			) : null}
+			{section === "check" || !section ? (
+				<Card>
+					<CardHeader>
+						<CardTitle>Brouillon Ossie</CardTitle>
+					</CardHeader>
+					<CardContent className="space-y-2 text-sm">
+						<p className="text-muted-foreground">
+							Les métriques génériques restent un brouillon. Une formule métier
+							n’entre au catalogue qu’après relecture. Un lecteur ne lit pas ce
+							brouillon.
+						</p>
+						<p>
+							Statut{" "}
+							{definitionData?.ossie?.status ??
+								(definitionData?.ossie ? "présent" : "absent")}{" "}
+							· revue {definitionData?.ossie?.review ?? "aucune"}
+						</p>
+						<p>
+							Datasets :{" "}
+							{(definitionData?.ossie?.datasets ?? [])
+								.map((item) => item.name)
+								.join(", ") || "aucun"}
+						</p>
+						{(definitionData?.ossie?.metrics ?? []).map((metric) => (
+							<p key={metric.name}>
+								{metric.label || metric.name}
+								{metric.signed_ready === false ? " · brouillon" : ""}
+							</p>
+						))}
+					</CardContent>
+				</Card>
+			) : null}
 			{showStep(0) ? (
 				<Card>
 					<CardHeader>
@@ -803,8 +758,8 @@ export function DomainsPanel({
 					</CardHeader>
 					<CardContent className="space-y-3 text-sm">
 						<p>
-							Retenez un domaine Discovery, puis liez ses streams. Les packs
-							publiés restent lisibles pour les domaines déjà signés.
+							Retenez un domaine Discovery, puis liez ses streams. Rien n’est
+							publié sans signature.
 						</p>
 						{proposal ? (
 							<div className="flex flex-wrap items-center gap-2">
@@ -955,39 +910,6 @@ export function DomainsPanel({
 												</Table>
 											</div>
 										) : null}
-										{domain === "saas_revenue" &&
-										inputName === "subscription_month" ? (
-											<label
-												className="flex items-center gap-2 text-sm"
-												htmlFor="annual-billed-months"
-											>
-												<span className="w-40">annual_billed_months</span>
-												<Input
-													id="annual-billed-months"
-													value={
-														binding.constants?.annual_billed_months == null
-															? "12"
-															: textValue(
-																	binding.constants.annual_billed_months,
-																)
-													}
-													onChange={(event) =>
-														setBindings((current) => ({
-															...current,
-															[inputName]: {
-																...current[inputName],
-																constants: {
-																	...(current[inputName]?.constants ?? {}),
-																	annual_billed_months: Number(
-																		event.target.value,
-																	),
-																},
-															},
-														}))
-													}
-												/>
-											</label>
-										) : null}
 										{Object.keys(spec.columns).map((canon) => {
 											const mapped = Boolean(binding.columns?.[canon]);
 											return (
@@ -1046,72 +968,10 @@ export function DomainsPanel({
 						</CardTitle>
 					</CardHeader>
 					<CardContent className="grid gap-3 md:grid-cols-2">
-						{domain !== "saas_revenue" ? (
-							<p className="text-sm text-muted-foreground md:col-span-2">
-								Ce domaine n’a pas de paramètres MRR. Enregistrez le brouillon,
-								puis construisez.
-							</p>
-						) : null}
-						{domain === "saas_revenue"
-							? PARAMETER_KEYS.filter(
-									(key) => key !== "currency_conversion",
-								).map((key) => (
-									<label key={key} className="space-y-1 text-sm" htmlFor={key}>
-										<span>{PARAMETER_LABELS[key]}</span>
-										<select
-											id={key}
-											className="block w-full rounded-md border border-border bg-background px-2 py-1"
-											value={textValue(parameters[key])}
-											onChange={(event) =>
-												setParameters((current) => ({
-													...current,
-													[key]: event.target.value,
-												}))
-											}
-										>
-											{(packDetail?.parameters?.[key]?.options ?? []).map(
-												(option) => (
-													<option key={option} value={option}>
-														{option}
-													</option>
-												),
-											)}
-										</select>
-										<p className="text-xs text-muted-foreground">
-											{PARAMETER_EFFECTS[key]?.[textValue(parameters[key])] ??
-												"Choisissez comment cette règle s’applique au MRR signé."}
-										</p>
-									</label>
-								))
-							: null}
-						{domain === "saas_revenue" ? (
-							<label className="space-y-1 text-sm" htmlFor="usd-rate">
-								<span>{PARAMETER_LABELS.currency_conversion} · taux USD</span>
-								<Input
-									id="usd-rate"
-									value={String(
-										(
-											parameters.currency_conversion as
-												| { rates?: { USD?: string } }
-												| undefined
-										)?.rates?.USD ?? "",
-									)}
-									onChange={(event) =>
-										setParameters((current) => ({
-											...current,
-											currency_conversion: {
-												method: "fixed_rates",
-												rates: { USD: event.target.value },
-											},
-										}))
-									}
-								/>
-								<p className="text-xs text-muted-foreground">
-									Convertir les factures USD en EUR à ce taux fixe avant de
-									signer le MRR.
-								</p>
-							</label>
-						) : null}
+						<p className="text-sm text-muted-foreground md:col-span-2">
+							Ce domaine n’a pas de paramètres figés. Enregistrez le brouillon,
+							puis construisez.
+						</p>
 					</CardContent>
 				</Card>
 			) : null}
@@ -1126,28 +986,9 @@ export function DomainsPanel({
 					<CardContent className="space-y-3 text-sm">
 						{hasDraft ? (
 							<>
-								{domain === "saas_revenue" || domain === "ops_health" ? (
-									<label className="space-y-1" htmlFor="compare-month">
-										<span>Mois</span>
-										<select
-											id="compare-month"
-											className="block rounded-md border border-border bg-background px-2 py-1"
-											value={month}
-											onChange={(event) => setCompareMonth(event.target.value)}
-										>
-											{MONTHS.map((item) => (
-												<option key={item} value={item}>
-													{item}
-												</option>
-											))}
-										</select>
-									</label>
-								) : (
-									<p className="text-muted-foreground">
-										Ces métriques n’ont pas de mois. La comparaison lit le lot
-										entier.
-									</p>
-								)}
+								<p className="text-muted-foreground">
+									La comparaison lit le lot entier du modèle tenant.
+								</p>
 								<div className="flex flex-wrap gap-1.5">
 									<Badge
 										variant={
@@ -1170,33 +1011,25 @@ export function DomainsPanel({
 								<div className="grid gap-3 md:grid-cols-2">
 									<div className="rounded-md border border-border p-3">
 										<p className="text-muted-foreground">
-											Brouillon{" "}
-											{domain === "saas_revenue" || domain === "ops_health"
-												? month
-												: "lot entier"}
+											Brouillon lot entier
 										</p>
 										{draftFigure?.rows?.[0] ? (
 											<MetricFigure
 												value={draftFigure.rows[0].value}
 												citation={draftFigure.citation?.version ?? ""}
-												unit={domain === "saas_revenue" ? "EUR" : undefined}
+												unit={undefined}
 											/>
 										) : (
 											<p>Aucun chiffre brouillon.</p>
 										)}
 									</div>
 									<div className="rounded-md border border-border p-3">
-										<p className="text-muted-foreground">
-											Live{" "}
-											{domain === "saas_revenue" || domain === "ops_health"
-												? month
-												: "lot entier"}
-										</p>
+										<p className="text-muted-foreground">Live lot entier</p>
 										{signedFigure?.rows?.[0] ? (
 											<MetricFigure
 												value={signedFigure.rows[0].value}
 												citation={signedFigure.citation?.version ?? ""}
-												unit={domain === "saas_revenue" ? "EUR" : undefined}
+												unit={undefined}
 											/>
 										) : (
 											<p>Pas encore de chiffre live.</p>
@@ -1213,17 +1046,12 @@ export function DomainsPanel({
 								>
 									Ouvrir Construire
 								</Link>
-								<p className="text-muted-foreground">
-									Live{" "}
-									{domain === "saas_revenue" || domain === "ops_health"
-										? month
-										: "lot entier"}
-								</p>
+								<p className="text-muted-foreground">Live lot entier</p>
 								{signedFigure?.rows?.[0] ? (
 									<MetricFigure
 										value={signedFigure.rows[0].value}
 										citation={signedFigure.citation?.version ?? ""}
-										unit={domain === "saas_revenue" ? "EUR" : undefined}
+										unit={undefined}
 									/>
 								) : (
 									<p>Pas encore de chiffre live.</p>
@@ -1290,6 +1118,8 @@ export function DomainsPanel({
 							{unresolved.length === 1
 								? "identité encore ouverte"
 								: "identités encore ouvertes"}
+							. Même identité n’est retenu qu’après une décision humaine. Aucune
+							fusion Gold.
 						</p>
 						<div className="flex flex-col gap-2 md:flex-row">
 							<Input
@@ -1298,7 +1128,7 @@ export function DomainsPanel({
 									setIdentityQuery(event.target.value);
 									setIdentityPage(0);
 								}}
-								placeholder="Rechercher un compte ou un identifiant Stripe"
+								placeholder="Rechercher un identifiant ou un stream"
 							/>
 							<select
 								className="rounded-md border border-border bg-background px-2 py-1"
@@ -1315,12 +1145,12 @@ export function DomainsPanel({
 						{identity.isError ? (
 							<p className="text-muted-foreground">
 								Les identités n’ont pas pu être chargées. Relancez Vérifier
-								quand le stream des comptes liés est disponible.
+								quand les streams liés sont disponibles.
 							</p>
 						) : filteredUnresolved.length === 0 ? (
 							<p className="text-muted-foreground">
-								{unresolved.length === 0
-									? "Aucune identité non résolue."
+								{identityPairs.length === 0
+									? "Aucune correspondance d’identité."
 									: "Aucune identité ne correspond à cette recherche."}
 							</p>
 						) : (
@@ -1393,90 +1223,18 @@ export function DomainsPanel({
 								</Button>
 							</div>
 						) : null}
-						{domain === "saas_revenue" ? (
-							<div className="space-y-2 border-t border-border pt-3">
-								<p className="font-medium">Correspondances HubSpot</p>
-								<p>
-									{matchSummary?.absent_from_hubspot ?? 0} comptes absents de
-									HubSpot · {matchSummary?.hubspot_domain_mismatch ?? 0} écarts
-									de domaine
-								</p>
-								{(matchSummary?.pairs ?? [])
-									.filter(
-										(pair) =>
-											pair.reason !== "matched" || pair.status !== "accepted",
-									)
-									.slice(0, 12)
-									.map((pair) => (
-										<div
-											key={`${pair.left_id}-${pair.right_id}-${pair.reason}`}
-											className="flex items-center justify-between gap-2"
-										>
-											<span>
-												{pair.left_name ?? pair.left_id} ↔{" "}
-												{pair.right_name ?? (pair.right_id || "—")} ·{" "}
-												{pair.reason} · {pair.status}
-											</span>
-											<div className="flex gap-2">
-												<Button
-													size="sm"
-													variant="outline"
-													onClick={() =>
-														decideMatch.mutate({
-															domain: domain,
-															left_id: pair.left_id,
-															right_id: pair.right_id,
-															status: "accepted",
-															reason: pair.reason,
-														})
-													}
-												>
-													Accepter
-												</Button>
-												<Button
-													size="sm"
-													variant="outline"
-													onClick={() =>
-														decideMatch.mutate({
-															domain: domain,
-															left_id: pair.left_id,
-															right_id: pair.right_id,
-															status: "refused",
-															reason: pair.reason,
-														})
-													}
-												>
-													Refuser
-												</Button>
-											</div>
-										</div>
-									))}
-								<div className="flex flex-wrap gap-2">
-									<Input
-										placeholder="Identifiant de compte"
-										value={matchLeft}
-										onChange={(event) => setMatchLeft(event.target.value)}
-									/>
-									<Input
-										placeholder="Identifiant entreprise HubSpot"
-										value={matchRight}
-										onChange={(event) => setMatchRight(event.target.value)}
-									/>
-									<Button
-										size="sm"
-										onClick={() =>
-											decideMatch.mutate({
-												domain: domain,
-												left_id: matchLeft,
-												right_id: matchRight,
-												status: "accepted",
-												reason: "manual",
-											})
-										}
-									>
-										Ajouter la paire
-									</Button>
-								</div>
+						{decided.length > 0 ? (
+							<div className="space-y-2 pt-2">
+								<p className="font-medium">Décisions humaines</p>
+								{decided.map((pair) => (
+									<p key={`decided-${pair.left_id}-${pair.right_id}`}>
+										{pair.left_name ?? pair.left_id} ↔{" "}
+										{pair.right_name ?? pair.right_id ?? "—"} ·{" "}
+										{RELATION_LABELS[
+											pair.relation as keyof typeof RELATION_LABELS
+										] ?? pair.relation}
+									</p>
+								))}
 							</div>
 						) : null}
 					</CardContent>

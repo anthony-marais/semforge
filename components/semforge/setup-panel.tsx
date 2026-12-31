@@ -223,7 +223,16 @@ export function SetupPanel({
 					</CardContent>
 				</Card>
 			) : null}
-			{step === "check" ? <DomainsPanel section="check" /> : null}
+			{step === "check" ? (
+				<div className="space-y-3">
+					<DomainsPanel section="check" />
+					<p className="text-sm text-muted-foreground">
+						Le brouillon Ossie de ce domaine expose d’abord des métriques
+						génériques. Une formule métier n’entre au catalogue qu’après
+						relecture. Le live ne bouge pas.
+					</p>
+				</div>
+			) : null}
 			{step === "sign" ? <DomainsPanel section="sign" /> : null}
 			{!canAdvance && progress.blockedReason[step] ? (
 				<p className="text-sm text-muted-foreground">

@@ -25,12 +25,12 @@ export const HOME_META: Localized<{ title: string; description: string }> = {
 	en: {
 		title: "Semforge — From your sources to a signed figure",
 		description:
-			"Semforge connects sources, proposes domains, builds a medallion, and publishes signed Ossie models. Reporting tools and LLMs read those models. saas_revenue remains the proof pack.",
+			"Semforge connects sources, proposes domains, builds a medallion, and publishes signed Ossie models. Reporting tools and LLMs read those models. Answers come from the published model, with lineage and citation.",
 	},
 	fr: {
 		title: "Semforge — De vos sources à un chiffre signé",
 		description:
-			"Semforge connecte les sources, propose les domaines, construit un médaillon, et publie des modèles Ossie signés. Les outils de reporting et les LLM lisent ces modèles. saas_revenue reste le pack de preuve.",
+			"Semforge connecte les sources, propose les domaines, construit un médaillon, et publie des modèles Ossie signés. Les outils de reporting et les LLM lisent ces modèles. Les réponses viennent du modèle publié, avec lignée et citation.",
 	},
 };
 
@@ -44,22 +44,22 @@ const FAQ: Localized<{
 			{
 				question: "Is Semforge only an MRR tool?",
 				answer:
-					"Semforge is a horizontal data platform: sources, then domain ontology and mapping, activation, medallion, signed Ossie, then reads. saas_revenue is the proof pack. Recette live stays 1.0.0. 1.1.0 opens as a draft; movements and NRR appear after signature. ops_health is a second published pack.",
+					"Semforge is a horizontal data platform: sources, then ontology proposed from those sources, human retain, medallion, signed model, then cited reads with lineage.",
 			},
 			{
 				question: "Who is it for right now?",
 				answer:
-					"Any organization that must sign a figure from disagreeing sources. The first commercial domain is the SaaS revenue pack, for European teams whose founder or CFO signs MRR before a board, fundraise, or due diligence.",
+					"Any organization that must answer from disagreeing sources. Semforge proposes an ontology from those sources, a person retains, and a signed model serves cited reads.",
 			},
 			{
-				question: "We already have a MRR dashboard. Why Semforge?",
+				question: "We already have a dashboard. Why Semforge?",
 				answer:
-					"A MRR dashboard computes Stripe's MRR well. Semforge is for when the sources disagree and someone has to sign one figure: the choices are written, versioned, and signed, and every read cites mrr@version.",
+					"A dashboard computes one source well. Semforge is for when the sources disagree and someone has to sign a published model: the choices are written, versioned, and signed, and every read cites the signed version.",
 			},
 			{
-				question: "How long until a first trusted figure?",
+				question: "How long until a first trusted read?",
 				answer:
-					"Packaged SaaS setup is about two weeks: sources connected, ontology proposed, six definition choices signed, first board report. Setup stops if the sponsor does not sign.",
+					"Setup is about two weeks: sources connected, ontology proposed from those sources, a domain retained, the model signed, then cited reads. Setup stops if the sponsor does not sign.",
 			},
 			{
 				question: "Does the assistant invent definitions?",
@@ -84,22 +84,22 @@ const FAQ: Localized<{
 			{
 				question: "Semforge est-il seulement un outil MRR ?",
 				answer:
-					"Semforge est une plateforme data horizontale : sources, puis ontologie de domaine et mapping, activation, médaillon, Ossie signé, puis lectures. saas_revenue est le pack de preuve. La recette live reste 1.0.0. Le 1.1.0 s’ouvre en brouillon ; mouvements et NRR après signature. ops_health est un second pack publié.",
+					"Semforge est une plateforme data horizontale : sources, puis ontologie proposée depuis ces sources, rétention humaine, médaillon, modèle signé, puis lectures citées avec lignée.",
 			},
 			{
 				question: "À qui s’adresse Semforge aujourd’hui ?",
 				answer:
-					"À toute organisation qui doit signer un chiffre quand les sources divergent. Le premier domaine commercial est le pack revenus SaaS, pour les équipes européennes dont le fondateur ou le DAF signe le MRR avant un board, une levée ou une due diligence.",
+					"À toute organisation qui doit répondre depuis des sources qui divergent. Semforge propose une ontologie depuis ces sources, une personne retient, et un modèle signé sert des lectures citées.",
 			},
 			{
-				question: "Nous avons déjà un dashboard MRR. Pourquoi Semforge ?",
+				question: "Nous avons déjà un dashboard. Pourquoi Semforge ?",
 				answer:
-					"Un dashboard MRR calcule bien le MRR de Stripe. Semforge sert quand les sources divergent et que quelqu’un doit signer un chiffre : les choix sont écrits, versionnés et signés, et chaque lecture cite mrr@version.",
+					"Un dashboard calcule bien une source. Semforge sert quand les sources divergent et que quelqu’un doit signer un modèle publié : les choix sont écrits, versionnés et signés, et chaque lecture cite la version signée.",
 			},
 			{
-				question: "Combien de temps avant un premier chiffre fiable ?",
+				question: "Combien de temps avant une première lecture fiable ?",
 				answer:
-					"La mise en route packagée SaaS dure environ deux semaines : sources branchées, ontologie proposée, six choix de définition signés, premier reporting board. Elle s’arrête si le sponsor ne signe pas.",
+					"La mise en route dure environ deux semaines : sources branchées, ontologie proposée depuis ces sources, domaine retenu, modèle signé, puis lectures citées. Elle s’arrête si le sponsor ne signe pas.",
 			},
 			{
 				question: "L’assistant invente-t-il des définitions ?",
@@ -145,7 +145,7 @@ const CTA: Localized<CtaContent> = {
 			text: "Talk about your project",
 			href: "/contact?intent=saas",
 		},
-		secondaryCta: { text: "For SaaS teams", href: "/saas" },
+		secondaryCta: { text: "See a SaaS example", href: "/saas" },
 	},
 	fr: {
 		kicker: "Avant de signer",
@@ -167,7 +167,7 @@ const CTA: Localized<CtaContent> = {
 			text: "Parler de votre projet",
 			href: "/contact?intent=saas",
 		},
-		secondaryCta: { text: "Pour les éditeurs SaaS", href: "/saas" },
+		secondaryCta: { text: "Voir un exemple SaaS", href: "/saas" },
 	},
 };
 

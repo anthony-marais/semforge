@@ -39,6 +39,7 @@ export async function loadSignedReport(input: {
 	role: string;
 	from: string;
 	to: string;
+	domain?: string;
 }): Promise<ReportPayload> {
 	const plane = await planeFor({
 		organizationId: input.organizationId,
@@ -49,12 +50,23 @@ export async function loadSignedReport(input: {
 		"GET",
 		"/v1/reports",
 	);
-	const reportId = reports[0]?.id ?? "signed_mrr";
-	return plane.request<ReportPayload>("POST", `/v1/reports/${reportId}/data`, {
-		period: { from: input.from, to: input.to },
-		target: "live",
-		domain: reports[0]?.domain,
-	});
+	const selected = input.domain
+		? reports.find((item) => item.domain === input.domain)
+		: reports.length === 1
+			? reports[0]
+			: undefined;
+	if (!selected) {
+		throw new Error("domain required");
+	}
+	return plane.request<ReportPayload>(
+		"POST",
+		`/v1/reports/${selected.id}/data`,
+		{
+			period: { from: input.from, to: input.to },
+			target: "live",
+			domain: selected.domain,
+		},
+	);
 }
 
 export function reportPrintHtml(
@@ -65,10 +77,7 @@ export function reportPrintHtml(
 	const citation = report.visuals[0]?.result.citation;
 	const cards = report.visuals
 		.map((visual) => {
-			const unit =
-				visual.id === "paying_accounts"
-					? undefined
-					: (visual.result.unit ?? "EUR");
+			const unit = visual.result.unit;
 			const rows = visual.result.rows
 				.map((row) => {
 					const pretty = formatMetricFigure(row.value, unit);
@@ -82,7 +91,7 @@ export function reportPrintHtml(
 <html>
 <head>
 <meta charset="utf-8" />
-<title>Signed MRR report</title>
+<title>Signed report</title>
 <style>
 body { font-family: sans-serif; color: #111428; background: #f5f6fc; padding: 24px; }
 h1 { font-size: 22px; }

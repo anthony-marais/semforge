@@ -24,6 +24,29 @@ def excluded(stream: str) -> bool:
     return any(token in name for token in NOISE)
 
 
+def catalog_stream(
+    stream: str,
+    columns: list[dict],
+    *,
+    primary_key: list[str] | None = None,
+    foreign_keys: list[dict] | None = None,
+    selected: bool | None = None,
+) -> dict:
+    skip = excluded(stream)
+    return {
+        "stream": stream,
+        "excluded": skip,
+        "suggested_selected": (not skip) if selected is None else selected,
+        "columns": columns,
+        "primary_key": list(primary_key or []),
+        "foreign_keys": list(foreign_keys or []),
+    }
+
+
+def _fk_row(column: str, ref_stream: str, ref_column: str) -> dict:
+    return {"column": column, "ref_stream": ref_stream, "ref_column": ref_column}
+
+
 def connectors() -> list[dict]:
     return [
         {
@@ -591,6 +614,55 @@ def sqlserver_discover(config: dict, secret: dict) -> list[dict]:
                 tuple(schemas),
             )
             tables = cur.fetchall()
+            placeholders = ",".join(["%s"] * len(schemas))
+            cur.execute(
+                f"""
+                SELECT tc.table_schema, tc.table_name, kcu.column_name
+                FROM information_schema.table_constraints tc
+                JOIN information_schema.key_column_usage kcu
+                  ON tc.constraint_name = kcu.constraint_name
+                 AND tc.table_schema = kcu.table_schema
+                WHERE tc.constraint_type = 'PRIMARY KEY' AND tc.table_schema IN ({placeholders})
+                """,
+                tuple(schemas),
+            )
+            pk_rows = cur.fetchall()
+            cur.execute(
+                f"""
+                SELECT
+                  tc.table_schema, tc.table_name, kcu.column_name,
+                  ccu.table_schema AS foreign_schema,
+                  ccu.table_name AS foreign_table,
+                  ccu.column_name AS foreign_column
+                FROM information_schema.table_constraints tc
+                JOIN information_schema.key_column_usage kcu
+                  ON tc.constraint_name = kcu.constraint_name
+                 AND tc.table_schema = kcu.table_schema
+                JOIN information_schema.constraint_column_usage ccu
+                  ON ccu.constraint_name = tc.constraint_name
+                 AND ccu.table_schema = tc.table_schema
+                WHERE tc.constraint_type = 'FOREIGN KEY' AND tc.table_schema IN ({placeholders})
+                """,
+                tuple(schemas),
+            )
+            fk_rows = cur.fetchall()
+            primary: dict[str, list[str]] = {}
+            for row in pk_rows:
+                schema = row["table_schema"] if isinstance(row, dict) else row[0]
+                name = row["table_name"] if isinstance(row, dict) else row[1]
+                column = row["column_name"] if isinstance(row, dict) else row[2]
+                primary.setdefault(f"{schema}.{name}", []).append(column)
+            foreign: dict[str, list[dict]] = {}
+            for row in fk_rows:
+                schema = row["table_schema"] if isinstance(row, dict) else row[0]
+                name = row["table_name"] if isinstance(row, dict) else row[1]
+                column = row["column_name"] if isinstance(row, dict) else row[2]
+                foreign_schema = row["foreign_schema"] if isinstance(row, dict) else row[3]
+                foreign_table = row["foreign_table"] if isinstance(row, dict) else row[4]
+                foreign_column = row["foreign_column"] if isinstance(row, dict) else row[5]
+                foreign.setdefault(f"{schema}.{name}", []).append(
+                    _fk_row(column, f"{foreign_schema}.{foreign_table}", foreign_column)
+                )
             out = []
             for table in tables:
                 schema = table["table_schema"] if isinstance(table, dict) else table[0]
@@ -607,11 +679,9 @@ def sqlserver_discover(config: dict, secret: dict) -> list[dict]:
                 cols = cur.fetchall()
                 stream = f"{schema}.{name}"
                 out.append(
-                    {
-                        "stream": stream,
-                        "excluded": excluded(stream),
-                        "suggested_selected": not excluded(stream),
-                        "columns": [
+                    catalog_stream(
+                        stream,
+                        [
                             {
                                 "name": (c["column_name"] if isinstance(c, dict) else c[0]),
                                 "type": (c["data_type"] if isinstance(c, dict) else c[1]),
@@ -619,7 +689,9 @@ def sqlserver_discover(config: dict, secret: dict) -> list[dict]:
                             }
                             for c in cols
                         ],
-                    }
+                        primary_key=primary.get(stream) or [],
+                        foreign_keys=foreign.get(stream) or [],
+                    )
                 )
             return out
 
@@ -752,6 +824,50 @@ def discover(connector: str, config: dict, secret: dict) -> list[dict]:
                 """,
                 (schemas,),
             ).fetchall()
+            pk_rows = conn.execute(
+                """
+                SELECT tc.table_schema, tc.table_name, kcu.column_name
+                FROM information_schema.table_constraints tc
+                JOIN information_schema.key_column_usage kcu
+                  ON tc.constraint_name = kcu.constraint_name
+                 AND tc.table_schema = kcu.table_schema
+                WHERE tc.constraint_type = 'PRIMARY KEY' AND tc.table_schema = ANY(%s)
+                ORDER BY tc.table_schema, tc.table_name, kcu.ordinal_position
+                """,
+                (schemas,),
+            ).fetchall()
+            fk_rows = conn.execute(
+                """
+                SELECT
+                  tc.table_schema, tc.table_name, kcu.column_name,
+                  ccu.table_schema AS foreign_schema,
+                  ccu.table_name AS foreign_table,
+                  ccu.column_name AS foreign_column
+                FROM information_schema.table_constraints tc
+                JOIN information_schema.key_column_usage kcu
+                  ON tc.constraint_name = kcu.constraint_name
+                 AND tc.table_schema = kcu.table_schema
+                JOIN information_schema.constraint_column_usage ccu
+                  ON ccu.constraint_name = tc.constraint_name
+                 AND ccu.table_schema = tc.table_schema
+                WHERE tc.constraint_type = 'FOREIGN KEY' AND tc.table_schema = ANY(%s)
+                """,
+                (schemas,),
+            ).fetchall()
+            primary: dict[str, list[str]] = {}
+            for row in pk_rows:
+                stream = f"{row['table_schema']}.{row['table_name']}"
+                primary.setdefault(stream, []).append(row["column_name"])
+            foreign: dict[str, list[dict]] = {}
+            for row in fk_rows:
+                stream = f"{row['table_schema']}.{row['table_name']}"
+                foreign.setdefault(stream, []).append(
+                    _fk_row(
+                        row["column_name"],
+                        f"{row['foreign_schema']}.{row['foreign_table']}",
+                        row["foreign_column"],
+                    )
+                )
             out = []
             for table in tables:
                 cols = conn.execute(
@@ -765,11 +881,9 @@ def discover(connector: str, config: dict, secret: dict) -> list[dict]:
                 ).fetchall()
                 stream = f"{table['table_schema']}.{table['table_name']}"
                 out.append(
-                    {
-                        "stream": stream,
-                        "excluded": excluded(stream),
-                        "suggested_selected": not excluded(stream),
-                        "columns": [
+                    catalog_stream(
+                        stream,
+                        [
                             {
                                 "name": c["column_name"],
                                 "type": c["data_type"],
@@ -777,7 +891,9 @@ def discover(connector: str, config: dict, secret: dict) -> list[dict]:
                             }
                             for c in cols
                         ],
-                    }
+                        primary_key=primary.get(stream) or [],
+                        foreign_keys=foreign.get(stream) or [],
+                    )
                 )
             return out
     if connector == "stripe":
@@ -786,12 +902,11 @@ def discover(connector: str, config: dict, secret: dict) -> list[dict]:
             rows = stripe_fetch(config, secret, name)
             cols = sorted({k for row in rows[:1] for k in row.keys()}) if rows else ["id"]
             streams.append(
-                {
-                    "stream": name,
-                    "excluded": False,
-                    "suggested_selected": True,
-                    "columns": [{"name": c, "type": "text", "nullable": True} for c in cols],
-                }
+                catalog_stream(
+                    name,
+                    [{"name": c, "type": "text", "nullable": True} for c in cols],
+                    selected=True,
+                )
             )
         return streams
     if connector == "hubspot":
@@ -802,12 +917,11 @@ def discover(connector: str, config: dict, secret: dict) -> list[dict]:
                 continue
             cols = sorted({k for row in rows[:1] for k in row.keys()}) if rows else ["id"]
             streams.append(
-                {
-                    "stream": name,
-                    "excluded": False,
-                    "suggested_selected": name == "companies",
-                    "columns": [{"name": c, "type": "text", "nullable": True} for c in cols],
-                }
+                catalog_stream(
+                    name,
+                    [{"name": c, "type": "text", "nullable": True} for c in cols],
+                    selected=name == "companies",
+                )
             )
         return streams
     if connector == "mysql":
@@ -823,6 +937,39 @@ def discover(connector: str, config: dict, secret: dict) -> list[dict]:
                     (config["database"],),
                 )
                 tables = cur.fetchall()
+                cur.execute(
+                    """
+                    SELECT table_name, column_name
+                    FROM information_schema.key_column_usage
+                    WHERE table_schema=%s AND constraint_name='PRIMARY'
+                    ORDER BY table_name, ordinal_position
+                    """,
+                    (config["database"],),
+                )
+                pk_rows = cur.fetchall()
+                cur.execute(
+                    """
+                    SELECT table_name, column_name, referenced_table_name, referenced_column_name
+                    FROM information_schema.key_column_usage
+                    WHERE table_schema=%s AND referenced_table_name IS NOT NULL
+                    """,
+                    (config["database"],),
+                )
+                fk_rows = cur.fetchall()
+                primary: dict[str, list[str]] = {}
+                for row in pk_rows:
+                    table_name = _mysql_field(row, "table_name", 0)
+                    primary.setdefault(table_name, []).append(_mysql_field(row, "column_name", 1))
+                foreign: dict[str, list[dict]] = {}
+                for row in fk_rows:
+                    table_name = _mysql_field(row, "table_name", 0)
+                    foreign.setdefault(table_name, []).append(
+                        _fk_row(
+                            _mysql_field(row, "column_name", 1),
+                            f"{config['database']}.{_mysql_field(row, 'referenced_table_name', 2)}",
+                            _mysql_field(row, "referenced_column_name", 3),
+                        )
+                    )
                 out = []
                 for table in tables:
                     name = _mysql_field(table, "table_name", 0)
@@ -838,11 +985,9 @@ def discover(connector: str, config: dict, secret: dict) -> list[dict]:
                     cols = cur.fetchall()
                     stream = f"{config['database']}.{name}"
                     out.append(
-                        {
-                            "stream": stream,
-                            "excluded": excluded(stream),
-                            "suggested_selected": not excluded(stream),
-                            "columns": [
+                        catalog_stream(
+                            stream,
+                            [
                                 {
                                     "name": _mysql_field(c, "column_name", 0),
                                     "type": _mysql_field(c, "data_type", 1),
@@ -850,7 +995,9 @@ def discover(connector: str, config: dict, secret: dict) -> list[dict]:
                                 }
                                 for c in cols
                             ],
-                        }
+                            primary_key=primary.get(name) or [],
+                            foreign_keys=foreign.get(name) or [],
+                        )
                     )
                 return out
     if connector == "csv":
@@ -864,19 +1011,18 @@ def discover(connector: str, config: dict, secret: dict) -> list[dict]:
         reader = csv.DictReader(io.StringIO(raw))
         columns = [{"name": name, "type": "text", "nullable": True} for name in (reader.fieldnames or [])]
         stream = config.get("stream") or "csv.data"
-        return [{"stream": stream, "excluded": False, "suggested_selected": True, "columns": columns}]
+        return [catalog_stream(stream, columns, selected=True)]
     if connector == "documents":
         stream = config.get("stream") or "documents.body"
         return [
-            {
-                "stream": stream,
-                "excluded": False,
-                "suggested_selected": True,
-                "columns": [
+            catalog_stream(
+                stream,
+                [
                     {"name": "filename", "type": "text", "nullable": False},
                     {"name": "text", "type": "text", "nullable": False},
                 ],
-            }
+                selected=True,
+            )
         ]
     if connector == "sqlserver":
         return sqlserver_discover(config, secret)

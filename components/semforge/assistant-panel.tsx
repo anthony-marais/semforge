@@ -4,6 +4,14 @@ import { useState } from "react";
 
 import Link from "@/components/routing/link";
 import { MetricFigure } from "@/components/semforge/metric-figure";
+import {
+	CitationLine,
+	type PublishedLineage,
+	PublishedFiche,
+	type RelatedLink,
+	RecordTable,
+	RelatedLinks,
+} from "@/components/semforge/published-fiche";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -17,7 +25,7 @@ import {
 } from "@/lib/semforge/months";
 import { trpc } from "@/trpc/client";
 
-const RECETTE_QUESTION = "Quel est le MRR de mars 2025 ?";
+const RECETTE_QUESTION = "Montre cette fiche.";
 
 function frenchAnswer(text: string, metric?: string): string {
 	if (!metric) return text;
@@ -29,10 +37,9 @@ function frenchAnswer(text: string, metric?: string): string {
 
 const FALLBACK_QUESTIONS = [
 	RECETTE_QUESTION,
-	"Quel est le MRR d’octobre 2026 ?",
-	"Quel était le MRR en mars ?",
-	"Quel est l’ARR de mars 2025 ?",
-	"Pourquoi le MRR diffère-t-il de Stripe en mars 2025 ?",
+	"Combien d’enregistrements ?",
+	"Total par dimension",
+	"D’où vient cette valeur ?",
 ];
 
 type Dossier = {
@@ -59,6 +66,10 @@ type AskResult = {
 	dossier: Dossier;
 	refused?: boolean;
 	reason?: string;
+	record?: Record<string, unknown>;
+	related?: RelatedLink[];
+	rows?: Array<Record<string, unknown>>;
+	lineage?: PublishedLineage;
 };
 
 type Turn = {
@@ -150,7 +161,7 @@ export function AssistantPanel() {
 	const metrics = trpc.semforge.metrics.useQuery(undefined, { retry: false });
 	const definition = trpc.semforge.definition.useQuery(
 		{ domain },
-		{ retry: false },
+		{ enabled: Boolean(domain), retry: false },
 	);
 	const signedDefinition = (
 		definition.data as
@@ -172,20 +183,17 @@ export function AssistantPanel() {
 		(metrics.data as MetricCatalog | undefined) ?? []
 	).filter((item) => item.signed && (!item.domain || item.domain === domain));
 	const signedMetricKey = signedMetrics.map((item) => item.name).join(",");
-	const isRevenueDomain = domain === "saas_revenue";
-	const questions = !isRevenueDomain
-		? signedMetricKey
-			? signedMetricKey
-					.split(",")
-					.map((name) => `Quel est ${metricTitle(name)} (${name}) ?`)
-			: []
-		: [
-				...new Set([
-					RECETTE_QUESTION,
-					...(packSuggestions ?? []),
-					...FALLBACK_QUESTIONS,
-				]),
-			];
+	const questions = [
+		...new Set([
+			...FALLBACK_QUESTIONS,
+			...(packSuggestions ?? []),
+			...(signedMetricKey
+				? signedMetricKey
+						.split(",")
+						.map((name) => `Quel est ${metricTitle(name)} (${name}) ?`)
+				: []),
+		]),
+	];
 	const defaultQuestion = questions[0] ?? RECETTE_QUESTION;
 	const [questionState, setQuestionState] = useState({
 		domain,
@@ -215,9 +223,9 @@ export function AssistantPanel() {
 	return (
 		<div className="space-y-4">
 			<p className="text-sm text-muted-foreground">
-				{isRevenueDomain
-					? "Mars désigne mars 2026 dans cette série. L’assistant cite un chiffre signé et n’invente aucun montant."
-					: "L’assistant cite un chiffre signé du domaine actif et n’invente aucun montant."}
+				L’assistant lit le modèle publié : fiches, liens, dimensions et
+				agrégats. Chaque réponse cite la version et la lignée. Aucun montant
+				n’est inventé.
 			</p>
 			<div className="flex flex-wrap gap-2">
 				{questions.map((item) => (
@@ -233,8 +241,8 @@ export function AssistantPanel() {
 			<div className="flex gap-2">
 				<Input value={question} onChange={(e) => setQuestion(e.target.value)} />
 				<Button
-					onClick={() => ask.mutate({ question })}
-					disabled={ask.isPending}
+					onClick={() => ask.mutate({ question, domain })}
+					disabled={ask.isPending || !domain}
 				>
 					Demander
 				</Button>
@@ -302,6 +310,27 @@ export function AssistantPanel() {
 							</div>
 						) : null}
 						<p>{frenchAnswer(result.text, result.metric)}</p>
+						{!result.refused && result.record ? (
+							<PublishedFiche
+								title="Fiche citée"
+								record={result.record}
+								related={result.related}
+								citation={result.citations?.[0]}
+								lineage={result.lineage}
+							/>
+						) : null}
+						{!result.refused && !result.record && result.related ? (
+							<RelatedLinks related={result.related} />
+						) : null}
+						{!result.refused && result.rows && result.rows.length > 0 ? (
+							<div className="space-y-2">
+								<RecordTable rows={result.rows} />
+								<CitationLine
+									citation={result.citations?.[0]}
+									lineage={result.lineage}
+								/>
+							</div>
+						) : null}
 						{result.value && result.citations?.[0] && !result.refused ? (
 							<MetricFigure
 								value={result.value}

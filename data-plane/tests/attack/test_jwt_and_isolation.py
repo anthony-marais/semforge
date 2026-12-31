@@ -134,7 +134,7 @@ def test_live_build_without_signature_is_refused():
         "POST",
         "/v1/runs",
         token,
-        json={"kind": "build", "domain": "saas_revenue", "target": "live"},
+        json={"kind": "build", "domain": "discovered_accounts", "target": "live"},
     )
     assert response.status_code == 400
     assert response.json()["code"] == "VALIDATION_FAILED"
@@ -175,13 +175,13 @@ def test_reader_cannot_read_ontology_draft():
     assert allowed_knowledge.json()["published"] is False
     denied_blast = _call(
         "GET",
-        "/v1/ontology/blast-radius?domain=saas_revenue&from_version=1.0.0&to_version=1.1.0",
+        "/v1/ontology/blast-radius?domain=discovered_accounts&from_version=1&to_version=1",
         reader,
     )
     assert denied_blast.status_code == 403
     allowed_blast = _call(
         "GET",
-        "/v1/ontology/blast-radius?domain=saas_revenue&from_version=1.0.0&to_version=1.1.0",
+        "/v1/ontology/blast-radius?domain=discovered_accounts&from_version=1&to_version=1",
         admin,
     )
     assert allowed_blast.status_code == 200
@@ -199,7 +199,7 @@ def test_impersonation_cannot_sign():
     token = _token("tattack00001", "admin", act="support-user")
     response = _call(
         "POST",
-        "/v1/domains/saas_revenue/definition/sign",
+        "/v1/domains/discovered_accounts/definition/sign",
         token,
         json={"content_hash": "x"},
     )

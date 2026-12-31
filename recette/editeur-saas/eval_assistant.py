@@ -29,11 +29,29 @@ def token() -> str:
     ).strip()
 
 
+def signed_domain() -> str:
+    response = httpx.get(
+        f"{PLANE}/v1/metrics",
+        headers={"Authorization": f"Bearer {token()}"},
+        timeout=30,
+    )
+    if response.status_code >= 400:
+        raise SystemExit(f"metrics failed {response.status_code} {response.text}")
+    domains = {
+        str(item.get("domain"))
+        for item in response.json()
+        if item.get("signed") and item.get("domain")
+    }
+    if len(domains) != 1:
+        raise SystemExit(f"eval assistant needs exactly one signed domain: {sorted(domains)}")
+    return next(iter(domains))
+
+
 def ask(question: str) -> dict:
     response = httpx.post(
         f"{PLANE}/v1/assistant/ask",
         headers={"Authorization": f"Bearer {token()}"},
-        json={"question": question},
+        json={"question": question, "domain": signed_domain()},
         timeout=30,
     )
     if response.status_code >= 400:

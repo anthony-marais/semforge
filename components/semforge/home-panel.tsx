@@ -68,22 +68,15 @@ type DefinitionPayload = {
 };
 
 const chartConfig = {
-	mrr: { label: "MRR", color: "var(--chart-1)" },
+	value: { label: "Valeur", color: "var(--chart-1)" },
 } satisfies ChartConfig;
-
-const MOVEMENT_METRICS = [
-	["mrr_new", "Nouveau MRR"],
-	["mrr_expansion", "Expansion"],
-	["mrr_churn", "Churn"],
-	["nrr", "NRR"],
-] as const;
 
 function monthDelta(current?: string, previous?: string): string | null {
 	if (current == null || previous == null) return null;
 	const delta = Number(current) - Number(previous);
 	if (!Number.isFinite(delta)) return null;
 	const sign = delta > 0 ? "+" : "";
-	return `${sign}${formatMetricFigure(String(delta), "EUR")}`;
+	return `${sign}${formatMetricFigure(String(delta))}`;
 }
 
 export function HomePanel() {
@@ -96,7 +89,7 @@ export function HomePanel() {
 	const domain = useActiveDomain();
 	const definition = trpc.semforge.definition.useQuery(
 		{ domain },
-		{ enabled: hasOrg, retry: false },
+		{ enabled: hasOrg && Boolean(domain), retry: false },
 	);
 	const metrics = trpc.semforge.metrics.useQuery(undefined, {
 		enabled: hasOrg,
@@ -111,66 +104,17 @@ export function HomePanel() {
 			.filter((item) => item.signed && (!item.domain || item.domain === domain))
 			.map((item) => item.name),
 	);
-	const isRevenueDomain = domain === "saas_revenue";
-	const headlineMetric = isRevenueDomain
-		? "mrr"
-		: ([...signedMetricNames][0] ?? "event_count");
-	const mrr = trpc.semforge.queryMetric.useQuery(
-		{ metric: "mrr", domain, period, target: "live" },
-		{
-			enabled: hasOrg && tenantActive && signedMetricNames.has("mrr"),
-			retry: false,
-		},
-	);
-	const arr = trpc.semforge.queryMetric.useQuery(
-		{ metric: "arr", domain, period, target: "live" },
-		{
-			enabled: hasOrg && tenantActive && signedMetricNames.has("arr"),
-			retry: false,
-		},
-	);
-	const paying = trpc.semforge.queryMetric.useQuery(
-		{ metric: "paying_accounts", domain, period, target: "live" },
-		{
-			enabled:
-				hasOrg && tenantActive && signedMetricNames.has("paying_accounts"),
-			retry: false,
-		},
-	);
+	const headlineMetric = [...signedMetricNames][0] ?? "";
 	const headline = trpc.semforge.queryMetric.useQuery(
 		{ metric: headlineMetric, domain, period, target: "live" },
 		{
 			enabled:
 				hasOrg &&
 				tenantActive &&
-				!isRevenueDomain &&
+				Boolean(domain) &&
 				signedMetricNames.has(headlineMetric),
 			retry: false,
 		},
-	);
-	const hasMovements = MOVEMENT_METRICS.every(([name]) =>
-		signedMetricNames.has(name),
-	);
-	const lastPeriodGuess =
-		(mrr.data as MetricResult | undefined)?.rows?.at(-1)?.period ??
-		(headline.data as MetricResult | undefined)?.rows?.at(-1)?.period ??
-		SERIES_TO;
-	const movementPeriod = { from: lastPeriodGuess, to: lastPeriodGuess };
-	const movementNew = trpc.semforge.queryMetric.useQuery(
-		{ metric: "mrr_new", domain, period: movementPeriod, target: "live" },
-		{ enabled: hasOrg && tenantActive && hasMovements, retry: false },
-	);
-	const movementExpansion = trpc.semforge.queryMetric.useQuery(
-		{ metric: "mrr_expansion", domain, period: movementPeriod, target: "live" },
-		{ enabled: hasOrg && tenantActive && hasMovements, retry: false },
-	);
-	const movementChurn = trpc.semforge.queryMetric.useQuery(
-		{ metric: "mrr_churn", domain, period: movementPeriod, target: "live" },
-		{ enabled: hasOrg && tenantActive && hasMovements, retry: false },
-	);
-	const movementNrr = trpc.semforge.queryMetric.useQuery(
-		{ metric: "nrr", domain, period: movementPeriod, target: "live" },
-		{ enabled: hasOrg && tenantActive && hasMovements, retry: false },
 	);
 	const [showTable, setShowTable] = useState(false);
 
@@ -206,29 +150,16 @@ export function HomePanel() {
 		);
 	}
 
-	const mrrData = mrr.data as MetricResult | undefined;
-	const arrData = arr.data as MetricResult | undefined;
-	const payingData = paying.data as MetricResult | undefined;
-	const headlineData = (isRevenueDomain ? mrrData : headline.data) as
-		| MetricResult
-		| undefined;
+	const headlineData = headline.data as MetricResult | undefined;
 	const last = headlineData?.rows?.at(-1);
 	const previous = headlineData?.rows?.at(-2);
-	const lastArr = arrData?.rows?.at(-1);
-	const lastPaying = payingData?.rows?.at(-1);
 	const isPendingTenant = context.data?.tenantStatus !== "active";
-	const metricsPending =
-		tenantActive &&
-		(isRevenueDomain
-			? mrr.isLoading || arr.isLoading || paying.isLoading
-			: headline.isLoading);
-	const metricsFailed =
-		tenantActive &&
-		(isRevenueDomain ? mrr.isError || arr.isError : headline.isError);
+	const metricsPending = tenantActive && headline.isLoading;
+	const metricsFailed = tenantActive && headline.isError;
 	const chartRows =
 		headlineData?.rows?.map((row) => ({
 			period: row.period ?? "",
-			mrr: Number(row.value),
+			value: Number(row.value),
 		})) ?? [];
 	const signed = (definition.data as DefinitionPayload | undefined)?.signed;
 	const lastPeriod = last?.period ?? SERIES_TO;
@@ -302,60 +233,7 @@ export function HomePanel() {
 					</CardContent>
 				</Card>
 			) : null}
-			{last && !metricsPending && isRevenueDomain ? (
-				<div className="grid gap-4 sm:grid-cols-1 md:grid-cols-3">
-					<Card>
-						<CardHeader>
-							<CardTitle>MRR · {last.period ?? "latest"}</CardTitle>
-						</CardHeader>
-						<CardContent className="space-y-2">
-							<MetricFigure
-								value={last.value}
-								citation={mrrData?.citation.version ?? ""}
-								unit="EUR"
-							/>
-							{variation && previous?.period ? (
-								<p className="text-xs text-muted-foreground">
-									{variation} vs {previous.period}
-								</p>
-							) : null}
-						</CardContent>
-					</Card>
-					<Card>
-						<CardHeader>
-							<CardTitle>
-								ARR · {lastArr?.period ?? last.period ?? "latest"}
-							</CardTitle>
-						</CardHeader>
-						<CardContent>
-							{lastArr ? (
-								<MetricFigure
-									value={lastArr.value}
-									citation={arrData?.citation.version ?? ""}
-									unit="EUR"
-								/>
-							) : null}
-						</CardContent>
-					</Card>
-					<Card>
-						<CardHeader>
-							<CardTitle>
-								Comptes payants ·{" "}
-								{lastPaying?.period ?? last.period ?? "latest"}
-							</CardTitle>
-						</CardHeader>
-						<CardContent>
-							{lastPaying ? (
-								<MetricFigure
-									value={lastPaying.value}
-									citation={payingData?.citation.version ?? ""}
-								/>
-							) : null}
-						</CardContent>
-					</Card>
-				</div>
-			) : null}
-			{last && !metricsPending && !isRevenueDomain ? (
+			{last && !metricsPending ? (
 				<div className="grid gap-4 sm:grid-cols-1 md:grid-cols-3">
 					<Card>
 						<CardHeader>
@@ -403,39 +281,6 @@ export function HomePanel() {
 							: `Ouvrir le rapport de ${lastPeriod}`}
 					</Link>
 				</div>
-			) : null}
-			{hasMovements && last && !metricsPending ? (
-				<Card>
-					<CardHeader>
-						<CardTitle>Mouvements · {lastPeriod}</CardTitle>
-					</CardHeader>
-					<CardContent className="grid gap-4 sm:grid-cols-2 md:grid-cols-4">
-						{(
-							[
-								["Nouveau MRR", movementNew.data, "EUR"],
-								["Expansion", movementExpansion.data, "EUR"],
-								["Churn", movementChurn.data, "EUR"],
-								["NRR", movementNrr.data, undefined],
-							] as const
-						).map(([label, result, unit]) => {
-							const row = (result as MetricResult | undefined)?.rows[0];
-							return (
-								<div key={label}>
-									<p className="text-xs text-muted-foreground">{label}</p>
-									{row ? (
-										<MetricFigure
-											value={row.value}
-											citation={mrrData?.citation.version ?? ""}
-											unit={unit}
-										/>
-									) : (
-										<p>—</p>
-									)}
-								</div>
-							);
-						})}
-					</CardContent>
-				</Card>
 			) : null}
 			{signed ? (
 				<Card>
@@ -504,7 +349,7 @@ export function HomePanel() {
 					</CardContent>
 				</Card>
 			) : null}
-			{mrrData?.rows?.length && !metricsPending ? (
+			{headlineData?.rows?.length && !metricsPending ? (
 				<Card>
 					<CardHeader>
 						<CardTitle>Série mensuelle signée</CardTitle>
@@ -526,8 +371,8 @@ export function HomePanel() {
 								<ChartTooltip content={<ChartTooltipContent />} />
 								<Line
 									type="monotone"
-									dataKey="mrr"
-									stroke="var(--color-mrr)"
+									dataKey="value"
+									stroke="var(--color-value)"
 									dot={false}
 									activeDot={{ r: 4 }}
 								/>
@@ -547,13 +392,17 @@ export function HomePanel() {
 									<TableHeader>
 										<TableRow>
 											<TableHead>Mois</TableHead>
-											<TableHead>MRR</TableHead>
-											<TableHead>ARR</TableHead>
-											<TableHead>Payants</TableHead>
+											<TableHead>
+												{metricTitle(
+													headlineMetric,
+													catalog.find((item) => item.name === headlineMetric)
+														?.label,
+												)}
+											</TableHead>
 										</TableRow>
 									</TableHeader>
 									<TableBody>
-										{mrrData.rows.map((row, index) => (
+										{headlineData.rows.map((row, index) => (
 											<TableRow key={row.period ?? index}>
 												<TableCell>
 													{row.period ? (
@@ -570,31 +419,14 @@ export function HomePanel() {
 													<MetricFigure
 														className="[&_.metric-figure]:text-base"
 														value={row.value}
-														citation={mrrData.citation.version}
-														unit="EUR"
+														citation={headlineData.citation.version}
+														unit={
+															catalog.find(
+																(item) => item.name === headlineMetric,
+															)?.unit
+														}
 														hideCitation
 													/>
-												</TableCell>
-												<TableCell>
-													{arrData?.rows[index] ? (
-														<MetricFigure
-															className="[&_.metric-figure]:text-base"
-															value={arrData.rows[index].value}
-															citation={arrData.citation.version}
-															unit="EUR"
-															hideCitation
-														/>
-													) : null}
-												</TableCell>
-												<TableCell>
-													{payingData?.rows[index] ? (
-														<MetricFigure
-															className="[&_.metric-figure]:text-base"
-															value={payingData.rows[index].value}
-															citation={payingData.citation.version}
-															hideCitation
-														/>
-													) : null}
 												</TableCell>
 											</TableRow>
 										))}
@@ -603,7 +435,7 @@ export function HomePanel() {
 							</CollapsibleContent>
 						</Collapsible>
 						<p className="text-xs text-muted-foreground">
-							Citation {mrrData.citation.version}
+							Citation {headlineData.citation.version}
 						</p>
 					</CardContent>
 				</Card>

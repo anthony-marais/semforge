@@ -15,7 +15,7 @@ import pyarrow as pa
 import pyarrow.parquet as pq
 
 from data_plane.core import storage
-from data_plane.packs import released_models, validate_sql
+from data_plane.packs import validate_sql
 
 
 def _parquet_path(manifest_key: str) -> str:
@@ -270,10 +270,6 @@ def run_dbt_gold(
         shutil.rmtree(work, ignore_errors=True)
 
 
-def released_sql(pack_version: str) -> dict[str, str]:
-    return released_models("saas_revenue", pack_version)
-
-
 def run_dbt_generic(
     *,
     sql_map: dict[str, str],
@@ -359,7 +355,7 @@ def run_dbt_generic(
         silver = {}
         for rel in sql_map:
             stem = rel.rsplit("/", 1)[-1].removesuffix(".sql")
-            if not stem.startswith("stg_"):
+            if not stem.startswith(("stg_", "slv_")):
                 continue
             preview = con.execute(f"SELECT * FROM {stem} LIMIT 20")
             preview_cols = [item[0] for item in preview.description]

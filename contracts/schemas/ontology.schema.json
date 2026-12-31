@@ -28,9 +28,21 @@
 							"required": ["id", "definition"],
 							"properties": {
 								"id": { "type": "string", "minLength": 1 },
-								"definition": { "type": "string", "minLength": 1 }
+								"name": { "type": "string" },
+								"definition": { "type": "string", "minLength": 1 },
+								"datatype": { "type": "string" },
+								"identifier": { "type": "boolean" }
 							}
 						}
+					},
+					"identifiers": {
+						"type": "array",
+						"items": { "type": "string" }
+					},
+					"identity": { "enum": ["same", "narrower", "unresolved"] },
+					"streams": {
+						"type": "array",
+						"items": { "type": "string" }
 					},
 					"source_hints": {
 						"type": "array",
@@ -49,6 +61,7 @@
 					"from": { "type": "string", "minLength": 1 },
 					"to": { "type": "string", "minLength": 1 },
 					"type": { "type": "string", "minLength": 1 },
+					"via": { "type": ["string", "null"] },
 					"statement": { "type": "string" }
 				}
 			}
@@ -78,6 +91,11 @@
 				}
 			}
 		},
-		"correspondences": { "type": "array" }
+		"correspondences": { "type": "array" },
+		"mappings": { "type": "array" },
+		"questions": {
+			"type": "array",
+			"items": { "type": "string" }
+		}
 	}
 }

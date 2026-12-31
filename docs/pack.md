@@ -1,47 +1,32 @@
-# Format de pack
+# Modèle tenant
 
-Un pack publié vit sous `data-plane/packs/{id}/{version}/`.
+Le contrat vivant n’est plus un pack disque. Il se compile à la rétention d’un domaine découvert.
 
 ```
-pack.yaml
-ontology.yaml
+ontologie tenant
+modèle canonique : dimensions, faits
 models/staging/*.sql
-models/intermediate/*.sql
+models/silver/*.sql
 models/gold/*.sql
-metrics/{id}.ossie.yaml
+Ossie tenant
 ```
 
-## pack.yaml
+## Contrat
 
-- `id`, `version`, `title`, `description`
-- `inputs` : streams attendus, synonymes de colonnes, méthodes `table` ou `stripe`
-- `parameters` : les six choix de calcul
-- `metrics`, `reports`
-- `ontology.yaml` : concepts, relations, règles, concepts de métrique, contrat de données. Indépendant des sources.
+- `id`, `version`, domaine
+- streams liés après rétention
+- mappings stream/colonne → concept/propriété
+- règles de contrat : grain, identifiant, cardinalité
 - Ossie : Semantic Layer signé. Il ne se déduit pas tout seul de l’ontologie.
 
-Les packs livrés `saas_revenue` 1.0.0 et 1.1.0, ainsi que `ops_health` 1.0.0, ne sont pas éditables. La recette live reste la référence 1.0.0. Le 1.1.0 s’ouvre en brouillon ; mouvements et NRR après signature.
+Aucun pack livré n’est une porte d’entrée. `GET /v1/packs` n’active rien. La recette découvre, retient, construit, signe, puis lit une réponse citée.
 
 ## Copie tenant
 
-`PUT /v1/domains/{d}/pack-draft` enregistre une copie de travail : `pack.yaml` + SQL.
+`PUT /v1/domains/{d}/pack-draft` enregistre une copie de travail du SQL tenant.
 
 Règles SQL :
 
-- `SELECT` ou `WITH` seulement
-- pas de DDL, DML, ni lecture d’un autre tenant
-- `POST .../pack-draft/validate` refuse le reste
-
-Enregistrer change le hash du brouillon. Un build est obligatoire. La signature publie. `make recette` continue d’utiliser le pack livré.
-
-## Lecture
-
-- `GET /v1/packs`
-- `GET /v1/packs/{id}?version=`
-- `GET /v1/packs/{id}/models/{path}?version=`
-
-La fiche n’affiche aucun montant.
-
-## Proposition
-
-`POST /v1/packs/propose` prend une description en langage naturel et propose le pack, les liaisons et le SQL. Mode règles. Aucun chiffre n’est calculé. L’humain valide, build, teste, signe.
+- `SELECT` / `WITH` seulement
+- dbt reste le seul calculateur
+- rien n’est publié sans signature

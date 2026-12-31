@@ -18,7 +18,7 @@ const COPY: Localized<{
 				<span className="marketing-flare-text">signed</span> read.
 			</>
 		),
-		lead: "The ontology proposes. A person activates. Signing publishes. Packaged SaaS setup is about two weeks. If the sponsor does not sign, we stop.",
+		lead: "The ontology proposes from the sources. A person retains. Signing publishes. If the sponsor does not sign, we stop.",
 		steps: [
 			{
 				title: "Connect the sources",
@@ -26,11 +26,11 @@ const COPY: Localized<{
 			},
 			{
 				title: "Let the ontology propose",
-				body: "The engine reads schemas and Bronze, then proposes terms, keys, bindings, and candidate packs. Construction asks no business question. A person still activates.",
+				body: "The engine reads the source catalog, then proposes types, properties, links, and mappings. A person retains. Nothing is published yet.",
 			},
 			{
-				title: "Activate and bind",
-				body: "Choose a pack, map each input to a connection, set the parameters. saas_revenue is the proof pack. Recette live stays 1.0.0. 1.1.0 opens as a draft.",
+				title: "Retain and bind",
+				body: "Retain a discovered domain. Semforge compiles the tenant model. Bind each stream, then load Bronze.",
 			},
 			{
 				title: "Build and check the draft",
@@ -38,11 +38,11 @@ const COPY: Localized<{
 			},
 			{
 				title: "Sign the definition",
-				body: "The owner or admin signs with 2FA. Signing publishes the draft. The hash freezes pack, bindings, parameters, and Ossie metadata.",
+				body: "The owner or admin signs with 2FA. Signing publishes the draft. The hash freezes the tenant model, bindings, and Ossie metadata.",
 			},
 			{
-				title: "Read the same figure everywhere",
-				body: "Dashboard, PDF, Power BI, and assistant read the signed metric. RAG cites documents. A cited figure remains a signed figure.",
+				title: "Read the published model everywhere",
+				body: "Dashboard, explorer, PDF, Power BI, and assistant read the signed model. RAG cites documents. A cited figure remains a signed figure.",
 			},
 		],
 	},
@@ -54,7 +54,7 @@ const COPY: Localized<{
 				<span className="marketing-flare-text">signée</span>.
 			</>
 		),
-		lead: "L’ontologie propose. Une personne active. Signer publie. La voie packagée SaaS dure environ deux semaines. Si le sponsor ne signe pas, on s’arrête.",
+		lead: "L’ontologie propose depuis les sources. Une personne retient. Signer publie. Si le sponsor ne signe pas, on s’arrête.",
 		steps: [
 			{
 				title: "Brancher les sources",
@@ -62,11 +62,11 @@ const COPY: Localized<{
 			},
 			{
 				title: "Laisser l’ontologie proposer",
-				body: "Le moteur lit les schémas et le Bronze, puis propose termes, clés, liaisons et packs candidats. La construction ne pose aucune question métier. Une personne active encore.",
+				body: "Le moteur lit le catalogue source, puis propose types, propriétés, liens et mappings. Une personne retient. Rien n’est encore publié.",
 			},
 			{
-				title: "Activer et lier",
-				body: "Choisir un pack, mapper chaque entrée à une connexion, poser les paramètres. saas_revenue est le pack de preuve. La recette live reste 1.0.0. Le 1.1.0 s’ouvre en brouillon.",
+				title: "Retenir et lier",
+				body: "Retenir un domaine découvert. Semforge compile le modèle tenant. Lier chaque stream, puis charger Bronze.",
 			},
 			{
 				title: "Construire et contrôler le brouillon",
@@ -74,11 +74,11 @@ const COPY: Localized<{
 			},
 			{
 				title: "Signer la définition",
-				body: "L’owner ou l’admin signe avec la 2FA. Signer publie le brouillon. Le hash fige pack, liaisons, paramètres et métadonnées Ossie.",
+				body: "L’owner ou l’admin signe avec la 2FA. Signer publie le brouillon. Le hash fige le modèle tenant, les liaisons et les métadonnées Ossie.",
 			},
 			{
-				title: "Lire le même chiffre partout",
-				body: "Tableau de bord, PDF, Power BI et assistant lisent la métrique signée. Le RAG cite des documents. Un chiffre cité reste un chiffre signé.",
+				title: "Lire le modèle publié partout",
+				body: "Tableau de bord, explorateur, PDF, Power BI et assistant lisent le modèle signé. Le RAG cite des documents. Un chiffre cité reste un chiffre signé.",
 			},
 		],
 	},

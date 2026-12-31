@@ -26,7 +26,7 @@ const COPY: Localized<{
 		first: "From your sources to a figure",
 		flare: "signed",
 		last: "read the same everywhere.",
-		lead: "Semforge welcomes an organization, connects its sources, proposes the business domains those sources allow, builds a medallion, and publishes signed Apache Ossie models. Reporting tools and LLMs read those models. saas_revenue remains the proof pack.",
+		lead: "Semforge welcomes an organization, connects its sources, proposes an ontology from those sources, builds a medallion, and publishes a signed model. Reporting tools and LLMs read that model, with lineage and citation.",
 		pilot: "Talk about your project",
 		how: "How it works",
 		channels:
@@ -37,7 +37,7 @@ const COPY: Localized<{
 		first: "De vos sources à un chiffre",
 		flare: "signé",
 		last: "lu partout pareil.",
-		lead: "Semforge accueille une organisation, connecte ses sources, propose les domaines métier que ces sources permettent, construit un médaillon, et publie des modèles sémantiques Ossie signés. Les outils de reporting et les LLM lisent ces modèles. saas_revenue reste le pack de preuve.",
+		lead: "Semforge accueille une organisation, connecte ses sources, propose une ontologie depuis ces sources, construit un médaillon, et publie un modèle signé. Les outils de reporting et les LLM lisent ce modèle, avec lignée et citation.",
 		pilot: "Parler de votre projet",
 		how: "Comment ça marche",
 		channels:

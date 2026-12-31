@@ -6,7 +6,11 @@ Dashboard, PDF, Power BI et tout outil BI lisent le Gold signé via l’Ossie te
 
 ## LLM
 
-Après signature, l’assistant lit le catalogue Ossie : métriques, dimensions, synonymes, `ai_context`. Il choisit une métrique et une période. `query_metric` lit le Gold. La réponse cite la version. Mode règles en repli.
+Après signature, l’assistant lit le modèle publié. Il classe l’intention vers `lookup_entity`, `query_records` ou `query_metric`. Le code lit le Gold. La réponse cite la version et la lignée. Mode règles en repli.
+
+## Explorateur
+
+Un lecteur ouvre une fiche, ses liens, un filtre ou une dimension sur le Gold signé. Preview Gold d’atelier reste un outil intégrateur.
 
 ## RAG
 

@@ -28,4 +28,4 @@ Quatre jobs, quatre moteurs. Aucun ne remplace les autres.
 
 ## Gold
 
-Postgres Gold reste le moteur de publication tant que `saas_revenue` et les premiers packs tiennent. SereneDB s’évalue ensuite comme moteur de lecture et de RAG. Le catalogue plane (connexions, runs, définitions, file) reste sur Postgres : plpgsql, `SKIP LOCKED`, OLTP.
+Postgres Gold reste le moteur de publication. SereneDB s’évalue ensuite comme moteur de lecture et de RAG. Le catalogue plane (connexions, runs, définitions, file) reste sur Postgres : plpgsql, `SKIP LOCKED`, OLTP.

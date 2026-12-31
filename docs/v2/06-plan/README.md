@@ -48,10 +48,41 @@ Clarification du 28 décembre 2026 : distinguer conception de la connaissance et
 
 Ces rangs n’entrent dans le plan livrable qu’après décision écrite. Le rang 17 Git reste ultérieur.
 
+## Recadrage — plateforme agnostique, 30 décembre 2026
+
+Les packs livrés sortent du produit. L’ontologie se propose depuis les sources. La lecture publiée couvre entités, records et métriques. La lignée relie la réponse à la source. Un chantier à la fois.
+
+| Rang | Chantier                           | Preuve                                                                           |
+| ---- | ---------------------------------- | -------------------------------------------------------------------------------- |
+| 26   | Recadrage écrit                    | Promesse, invariants et ADR lisibles sans `saas_revenue`                         |
+| 27   | Packs hors produit                 | Tenant sans pack : discover, retenir, construire, signer, lire                   |
+| 28   | Ontology Engine depuis les sources | Types, propriétés, liens, mappings proposés ; humain retient ; rien n’est publié |
+| 29   | Médaillon tenant enterprise        | Dimensions, faits, catalogue, sans pack. Signature publie. Refresh ne publie pas |
+| 30   | Lignée de bout en bout             | Depuis une réponse publiée, remonter jusqu’à la source                           |
+| 31   | Lecture du modèle publié           | Fiche, liens, total par dimension, d’où vient cette valeur — cités               |
+
+## Domaines métier et mini DWH, 30 décembre 2026
+
+Une grosse base unique porte plusieurs métiers. Chaque domaine retenu devient un mini entrepôt Gold. Décision : [ADR V2-24](../02-architecture/decisions/adr-v2-24-domain-discovery-metier.md).
+
+| Rang | Chantier                         | Preuve                                                                             |
+| ---- | -------------------------------- | ---------------------------------------------------------------------------------- |
+| 32   | ADR Discovery métier             | Chaîne 400 tables → N domaines → mini DWH lisible sans le chat                     |
+| 33   | Catalogue Discover avec clés     | `orders.customer_id → customers.id` visible ; aucune ligne copiée                  |
+| 34   | Découpage, clés hub exclues      | Mini-ERP : au moins 4 candidats ; `customers` n’avale pas les métiers              |
+| 35   | LLM local de nommage             | Mock renomme en `ventes` ; sans modèle, Discovery déterministe ; rien n’est activé |
+| 36   | Humain scinde, fusionne, renomme | `ventes` retient orders, order_lines, products ; Support reste un autre candidat   |
+| 37   | Gold étoile de domaine           | `fact_order`, `dim_customer`, `dim_product` ; aucune table `tickets`               |
+| 38   | Ossie de domaine relu            | Check montre le brouillon ; `query_metric` refuse le brouillon lecteur             |
+| 39   | Glossaire transversal            | Deux domaines signés, une correspondance, deux Gold distincts                      |
+| 40   | Lecture multi-domaines explicite | Lecture sans domaine refusée ; `facturation` ne voit pas les métriques Ventes      |
+
+Preuve finale rejouée : `make recette-erp` (Discover, Ventes puis Facturation, sans republier Ventes).
+
 ## Hors de ce plan tant qu’une décision n’est pas écrite
 
-Migration du Gold hors Postgres. Cluster SereneDB. Intégration binaire d’un projet de veille. Second pack publié en production client. Facturation Semforge. SQL libre lecteur.
+Migration du Gold hors Postgres. Cluster SereneDB. Intégration binaire d’un projet de veille. Fork Helix. Facturation Semforge. SQL libre lecteur.
 
 ## Phrase
 
-Semforge accueille une organisation, connecte ses sources, lit l’ontologie de domaine, mappe les concepts, construit un médaillon, et publie des modèles sémantiques Ossie signés. Les outils de reporting et les LLM lisent ces modèles. Un chiffre cité reste un chiffre signé.
+Semforge connecte les sources d’une organisation, propose une ontologie depuis ces sources, construit un médaillon, publie un modèle, et répond à toute question dont la réponse est dans ce modèle publié, avec lignée et citation. Un chiffre cité reste un chiffre signé.

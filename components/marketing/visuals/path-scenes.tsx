@@ -34,10 +34,10 @@ const COPY: Localized<{
 		sources: "Sources · data plane",
 		secrets: "Secrets stay here. The SaaS never stores a customer row.",
 		ops: "catalog · test · discover · extract",
-		ontology: "Ontology · proposed packs",
+		ontology: "Ontology · proposed from sources",
 		claimsTitle: "Claims",
-		packsTitle: "Candidate packs",
-		activate: "A person activates. Nothing is published yet.",
+		packsTitle: "Candidate domains",
+		activate: "A person retains. Nothing is published yet.",
 		bind: "Bind · streams and parameters",
 		bindings: [
 			["subscription_month", "Stripe · subscription_month"],
@@ -45,7 +45,7 @@ const COPY: Localized<{
 			["plan", "Postgres · plans"],
 			["Annual", "Yearly price / 12"],
 		],
-		params: "Recette live stays saas_revenue 1.0.0. 1.1.0 opens as a draft.",
+		params: "The retained tenant model stays a draft until signature.",
 		check: "Workshop · draft vs live",
 		draft: "Draft",
 		live: "Live · signed",
@@ -58,7 +58,7 @@ const COPY: Localized<{
 		],
 		block: "A failed quality check blocks publication.",
 		sign: "Sign · definition hash",
-		hash: "content_hash · pack + bindings + parameters + Ossie",
+		hash: "content_hash · domain + bindings + parameters + Ossie",
 		blast: ["mrr", "arr", "paying_accounts", "board report"],
 		twoFactor: "Owner or admin, 2FA. Signing publishes the draft.",
 		read: "Signed read",
@@ -85,10 +85,10 @@ const COPY: Localized<{
 		secrets:
 			"Les secrets restent ici. Le SaaS ne stocke jamais une ligne client.",
 		ops: "catalogue · test · discover · extract",
-		ontology: "Ontologie · packs proposés",
+		ontology: "Ontologie · proposée depuis les sources",
 		claimsTitle: "Claims",
-		packsTitle: "Packs candidats",
-		activate: "Une personne active. Rien n’est encore publié.",
+		packsTitle: "Domaines candidats",
+		activate: "Une personne retient. Rien n’est encore publié.",
 		bind: "Bind · streams et paramètres",
 		bindings: [
 			["subscription_month", "Stripe · subscription_month"],
@@ -96,8 +96,7 @@ const COPY: Localized<{
 			["plan", "Postgres · plans"],
 			["Annuel", "Prix annuel / 12"],
 		],
-		params:
-			"La recette live reste saas_revenue 1.0.0. Le 1.1.0 s’ouvre en brouillon.",
+		params: "Le modèle tenant retenu reste un brouillon jusqu’à la signature.",
 		check: "Atelier · brouillon vs live",
 		draft: "Brouillon",
 		live: "Live · signé",
@@ -110,7 +109,7 @@ const COPY: Localized<{
 		],
 		block: "Un contrôle qualité en échec bloque la publication.",
 		sign: "Sign · hash de définition",
-		hash: "content_hash · pack + liaisons + paramètres + Ossie",
+		hash: "content_hash · domaine + liaisons + paramètres + Ossie",
 		blast: ["mrr", "arr", "paying_accounts", "reporting board"],
 		twoFactor: "Owner ou admin, 2FA. Signer publie le brouillon.",
 		read: "Lecture signée",
@@ -208,20 +207,18 @@ export function PathScene({
 						<ul className="space-y-2 p-5">
 							<li className="border border-marketing-border px-3 py-3">
 								<p className="font-mono text-sm text-marketing-signal">
-									saas_revenue 1.0.0
+									published model
 								</p>
 								<p className="mt-1 text-sm text-marketing-fg-muted">
-									{locale === "fr" ? "Pack de preuve" : "Proof pack"}
+									{locale === "fr" ? "Modèle signé" : "Signed model"}
 								</p>
 							</li>
 							<li className="border border-marketing-border px-3 py-3">
 								<p className="font-mono text-sm text-marketing-fg">
-									ops_health 1.0.0
+									discovered domain
 								</p>
 								<p className="mt-1 text-sm text-marketing-fg-muted">
-									{locale === "fr"
-										? "Second pack publié"
-										: "Second published pack"}
+									{locale === "fr" ? "Domaine retenu" : "Retained domain"}
 								</p>
 							</li>
 						</ul>

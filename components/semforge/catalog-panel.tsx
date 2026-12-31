@@ -113,7 +113,9 @@ export function CatalogPanel({
 												? `${metric.name}@${metric.version}`
 												: "non signée"}
 										</TableCell>
-										<TableCell>{metric.dimensions.join(", ")}</TableCell>
+										<TableCell>
+											{(metric.dimensions ?? []).join(", ")}
+										</TableCell>
 									</TableRow>
 								))}
 							</TableBody>
@@ -133,7 +135,7 @@ export function CatalogPanel({
 						</CardHeader>
 						<CardContent className="space-y-4">
 							{schemaData?.built ? (
-								schemaData.tables.map((table) => (
+								(schemaData.tables ?? []).map((table) => (
 									<GoldTable key={table.name} table={table} />
 								))
 							) : (
@@ -188,7 +190,7 @@ function GoldTable({ table }: { table: Schema["tables"][number] }) {
 						</TableRow>
 					</TableHeader>
 					<TableBody>
-						{table.columns.map((column) => (
+						{(table.columns ?? []).map((column) => (
 							<TableRow key={column.name}>
 								<TableCell>{column.name}</TableCell>
 								<TableCell>{column.type}</TableCell>
@@ -199,7 +201,7 @@ function GoldTable({ table }: { table: Schema["tables"][number] }) {
 				</Table>
 				<p className="text-xs text-muted-foreground">
 					Relations :{" "}
-					{table.relations
+					{(table.relations ?? [])
 						.map((relation) => `${relation.on} → ${relation.to}`)
 						.join(" · ") || "aucune"}
 				</p>

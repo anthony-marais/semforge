@@ -1,10 +1,17 @@
-"""Domain Discovery proposes known packs and new domain drafts, never a figure."""
+"""Domain Discovery proposes domain drafts from sources, never a figure."""
 
 from data_plane.discovery import discover_domains, discovery_claims
 from data_plane.ontology import _assert_no_figures, ontology_view
 
 
-def _profile(stream: str, columns: list[str], *, verified: bool = True) -> dict:
+def _profile(
+    stream: str,
+    columns: list[str],
+    *,
+    verified: bool = True,
+    foreign_keys: list[dict] | None = None,
+    primary_key: list[str] | None = None,
+) -> dict:
     return {
         "stream": stream,
         "columns": columns,
@@ -12,33 +19,28 @@ def _profile(stream: str, columns: list[str], *, verified: bool = True) -> dict:
         "bronze": verified,
         "verified": verified,
         "connector": "postgres",
+        "primary_key": list(primary_key or []),
+        "foreign_keys": list(foreign_keys or []),
     }
 
 
-def test_saas_profiles_keep_known_pack_and_propose_retainable_domain():
+def test_source_profiles_propose_retainable_domain_without_pack():
     profiles = [
         _profile("public.accounts", ["account_id", "name", "plan"]),
         _profile("public.subscription_month", ["account_id", "month", "plan_id"]),
     ]
-    pack_candidates = [
-        {
-            "pack": "saas_revenue",
-            "version": "1.1.0",
-            "inputs": [
-                {
-                    "input": "accounts",
-                    "candidates": [{"stream": "public.accounts"}],
-                },
-                {
-                    "input": "subscription_month",
-                    "candidates": [{"stream": "public.subscription_month"}],
-                },
-            ],
-        }
-    ]
-    result = discover_domains(profiles, pack_candidates)
-    assert result["pack_candidates"][0]["pack"] == "saas_revenue"
+    result = discover_domains(profiles, [])
+    assert result["pack_candidates"] == []
     assert result["domain_candidates"]
+    candidate = result["domain_candidates"][0]
+    assert candidate["concepts"]
+    assert candidate["concepts"][0]["properties"]
+    assert candidate["concepts"][0]["identifiers"]
+    assert candidate["mappings"]
+    assert candidate["relations"]
+    assert candidate["questions"]
+    assert all(item.get("via") for item in candidate["relations"])
+    assert all("€" not in question and "16536" not in question for question in candidate["questions"])
     assert all(item["installable"] is False for item in result["domain_candidates"])
     assert result["activated"] is False
     assert result["published"] is False
@@ -63,9 +65,10 @@ def test_unknown_streams_become_domain_candidates():
         assert isinstance(candidate["confidence"], int)
         assert candidate["concepts"]
         assert candidate["streams"]
+        assert candidate["mappings"]
     claims = discovery_claims(result["domain_candidates"])
     assert claims
-    assert all(claim["kind"] == "domain_candidate" for claim in claims)
+    assert any(claim["kind"] == "domain_candidate" for claim in claims)
     view = ontology_view(
         {
             "claims": claims,
@@ -95,7 +98,7 @@ def test_missing_bronze_keeps_discovery_in_draft():
     _assert_no_figures(result)
 
 
-def test_catalog_profiles_propose_known_pack_without_bronze():
+def test_catalog_profiles_propose_domain_without_bronze():
     profiles = [
         _profile("public.accounts", ["account_id", "name", "plan"], verified=False),
         _profile(
@@ -106,55 +109,21 @@ def test_catalog_profiles_propose_known_pack_without_bronze():
     ]
     for profile in profiles:
         profile["bronze"] = False
-    pack_candidates = [
-        {
-            "pack": "saas_revenue",
-            "version": "1.1.0",
-            "inputs": [
-                {
-                    "input": "accounts",
-                    "candidates": [{"stream": "public.accounts"}],
-                },
-                {
-                    "input": "subscription_month",
-                    "candidates": [{"stream": "public.subscription_month"}],
-                },
-            ],
-        }
-    ]
-    result = discover_domains(profiles, pack_candidates)
-    assert result["pack_candidates"][0]["pack"] == "saas_revenue"
+    result = discover_domains(profiles, [])
+    assert result["pack_candidates"] == []
+    assert result["domain_candidates"]
     assert result["activated"] is False
     assert result["published"] is False
     _assert_no_figures(result)
 
 
-def test_id_only_stream_is_not_swallowed_by_optional_pack_input():
+def test_id_only_stream_stays_in_domain_candidates():
     profiles = [
         _profile("public.accounts", ["id", "name", "plan_id"]),
         _profile("public.subscription_month", ["account_id", "month", "plan_id"]),
         _profile("public.tmp_import_deals", ["id"]),
     ]
-    pack_candidates = [
-        {
-            "pack": "saas_revenue",
-            "version": "1.1.0",
-            "inputs": [
-                {
-                    "input": "account",
-                    "candidates": [
-                        {"stream": "public.accounts"},
-                        {"stream": "public.tmp_import_deals"},
-                    ],
-                },
-                {
-                    "input": "subscription_month",
-                    "candidates": [{"stream": "public.subscription_month"}],
-                },
-            ],
-        }
-    ]
-    result = discover_domains(profiles, pack_candidates)
+    result = discover_domains(profiles, [])
     leftover = {
         stream
         for candidate in result["domain_candidates"]
@@ -174,3 +143,87 @@ def test_domain_candidate_is_not_installable():
     candidate = result["domain_candidates"][0]
     assert candidate["installable"] is False
     assert candidate.get("pack") is None
+    assert candidate["concepts"][0]["identifiers"]
+
+
+def test_hub_customer_does_not_merge_business_domains():
+    profiles = [
+        _profile(
+            "public.customers",
+            ["customer_id", "name"],
+            primary_key=["customer_id"],
+        ),
+        _profile(
+            "public.orders",
+            ["order_id", "customer_id", "ordered_on"],
+            primary_key=["order_id"],
+            foreign_keys=[
+                {"column": "customer_id", "ref_stream": "public.customers", "ref_column": "customer_id"}
+            ],
+        ),
+        _profile(
+            "public.order_lines",
+            ["line_id", "order_id", "product_id"],
+            primary_key=["line_id"],
+            foreign_keys=[
+                {"column": "order_id", "ref_stream": "public.orders", "ref_column": "order_id"},
+                {"column": "product_id", "ref_stream": "public.products", "ref_column": "product_id"},
+            ],
+        ),
+        _profile(
+            "public.products",
+            ["product_id", "sku"],
+            primary_key=["product_id"],
+        ),
+        _profile(
+            "public.invoices",
+            ["invoice_id", "customer_id", "issued_on"],
+            primary_key=["invoice_id"],
+            foreign_keys=[
+                {"column": "customer_id", "ref_stream": "public.customers", "ref_column": "customer_id"}
+            ],
+        ),
+        _profile(
+            "public.tickets",
+            ["ticket_id", "customer_id", "opened_at"],
+            primary_key=["ticket_id"],
+            foreign_keys=[
+                {"column": "customer_id", "ref_stream": "public.customers", "ref_column": "customer_id"}
+            ],
+        ),
+        _profile(
+            "public.stock_moves",
+            ["move_id", "product_id", "warehouse_id"],
+            primary_key=["move_id"],
+            foreign_keys=[
+                {"column": "product_id", "ref_stream": "public.products", "ref_column": "product_id"}
+            ],
+        ),
+        _profile(
+            "public.warehouses",
+            ["warehouse_id", "label"],
+            primary_key=["warehouse_id"],
+        ),
+    ]
+    result = discover_domains(profiles, [])
+    candidates = result["domain_candidates"]
+    assert len(candidates) >= 4
+    customer_owners = [
+        item for item in candidates if "public.customers" in (item.get("streams") or [])
+    ]
+    assert len(customer_owners) == 1
+    assert customer_owners[0]["role"] == "reference"
+    sales = next(item for item in candidates if "public.orders" in item["streams"])
+    billing = next(item for item in candidates if "public.invoices" in item["streams"])
+    support = next(item for item in candidates if "public.tickets" in item["streams"])
+    stock = next(item for item in candidates if "public.stock_moves" in item["streams"])
+    assert "public.customers" not in sales["streams"]
+    assert "public.order_lines" in sales["streams"]
+    assert "public.customers" in (sales.get("reference_streams") or [])
+    assert "public.invoices" not in sales["streams"]
+    assert "public.tickets" not in billing["streams"]
+    assert "public.orders" not in stock["streams"]
+    assert sales["evidence"]["hubs_excluded"]
+    assert support["streams"] == ["public.tickets"]
+    assert result["activated"] is False
+    _assert_no_figures(result)

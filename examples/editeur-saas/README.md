@@ -1,13 +1,13 @@
 # Recipe example: SaaS publisher
 
-This example is the Semforge recipe. The generator and the oracle stay in `recette/editeur-saas`. Do not change them to make a screen pass.
+This example is the Semforge recipe. The generator stays in `recette/editeur-saas`. Do not change it to make a screen pass.
 
 ## What the recipe proves
 
 1. Empty database, tenant opened.
 2. Postgres connection to the publisher database, stream discovery, noise tables unchecked, emails hashed.
-3. `saas_revenue` proposal, binding, draft build, signature.
-4. 24 months. March 2025 = `16536.41`. Assistant March 2026 = `57448.41`. Stripe March 2025 = `14193.24`.
+3. Domain discovery from the sources, retain, bind, draft build, signature.
+4. Cited reads: entity lookup by key, related rows, record list, and a signed metric.
 
 ```bash
 make recette

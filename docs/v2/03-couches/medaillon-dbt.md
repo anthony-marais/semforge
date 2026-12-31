@@ -18,4 +18,4 @@ Le RAG n’est pas une couche du médaillon tabulaire. Il s’ajoute quand une s
 
 ## Preuve
 
-`saas_revenue` : dbt seul égale l’oracle. Plus de chemin Python qui gagne si dbt diverge.
+Un domaine tenant retenu : dbt seul construit Silver et Gold. Plus de chemin Python parallèle. Signature publie. Refresh ne publie pas.

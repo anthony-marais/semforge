@@ -21,7 +21,7 @@ const FOOTER: Localized<{ columns: FooterColumn[]; tagline: string }> = {
 				group: "Build with us",
 				items: [
 					{ title: "Offer", href: "/pricing" },
-					{ title: "For SaaS teams", href: "/saas" },
+					{ title: "SaaS example", href: "/saas" },
 					{ title: "Contact", href: "/contact" },
 				],
 			},
@@ -55,7 +55,7 @@ const FOOTER: Localized<{ columns: FooterColumn[]; tagline: string }> = {
 				group: "Construire avec nous",
 				items: [
 					{ title: "Offre", href: "/pricing" },
-					{ title: "Pour les éditeurs SaaS", href: "/saas" },
+					{ title: "Exemple SaaS", href: "/saas" },
 					{ title: "Contact", href: "/contact" },
 				],
 			},

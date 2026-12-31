@@ -31,7 +31,7 @@ const COPY: Localized<{
 	choices: Record<ChoiceId, { label: string; signed: string; cfo: string }>;
 }> = {
 	en: {
-		window: "Definition · saas_revenue",
+		window: "Published definition",
 		signedSet: "Signed defaults",
 		cfoSet: "CFO sheet choices",
 		result: "MRR · March 2025",
@@ -75,7 +75,7 @@ const COPY: Localized<{
 		},
 	},
 	fr: {
-		window: "Définition · saas_revenue",
+		window: "Définition publiée",
 		signedSet: "Défauts signés",
 		cfoSet: "Choix du tableur DAF",
 		result: "MRR · mars 2025",

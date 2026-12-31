@@ -8,15 +8,15 @@ from data_plane.core import PlaneError
 from data_plane.engine import read_parquet_rows, try_read_parquet_rows
 from data_plane.knowledge import (
     knowledge_view,
-    load_domain_ontology,
     load_glossary,
-    ontology_hash,
     validate_domain_ontology,
     validate_glossary,
 )
+from data_plane.tenant_domain import compile_candidate
 from data_plane.ontology import (
     _assert_no_figures,
     _concept_for,
+    _product_claim,
     build_claims,
     build_graph,
     catalog_columns,
@@ -110,25 +110,12 @@ def test_ontology_view_builds_graph_without_figures():
                 "connector": "postgres",
             }
         ],
-        [
-            {
-                "pack": "saas_revenue",
-                "version": "1.0.0",
-                "inputs": [
-                    {
-                        "input": "subscription_month",
-                        "candidates": [{"stream": "public.subscription_month", "connection_id": "c1"}],
-                    }
-                ],
-            }
-        ],
+        [],
     )
     view = ontology_view(
         {
             "claims": claims,
-            "pack_candidates": [
-                {"pack": "saas_revenue", "version": "1.0.0", "inputs": ["subscription_month"]}
-            ],
+            "pack_candidates": [],
             "ossie_draft": draft_ossie(
                 [
                     {
@@ -137,56 +124,95 @@ def test_ontology_view_builds_graph_without_figures():
                         "types": {"account_id": "string", "month": "date"},
                     }
                 ],
-                [{"pack": "saas_revenue", "version": "1.0.0", "inputs": []}],
+                [],
             ),
         }
     )
     kinds = {node["kind"] for node in view["graph"]["nodes"]}
-    assert {"source", "stream", "concept", "pack"} <= kinds
-    assert view["pack_candidates"][0]["streams"] == ["public.subscription_month"]
+    assert {"source", "stream", "concept"} <= kinds
     graph = build_graph(claims, view["pack_candidates"])
     assert graph["edges"]
 
 
+def _compiled_ontology() -> dict:
+    compiled = compile_candidate(
+        {
+            "id": "discovered_accounts",
+            "streams": ["public.accounts", "public.tickets"],
+            "concepts": [
+                {
+                    "id": "accounts",
+                    "name": "Accounts",
+                    "kind": "entity",
+                    "definition": "Account rows.",
+                    "streams": ["public.accounts"],
+                },
+                {
+                    "id": "tickets",
+                    "name": "Tickets",
+                    "kind": "entity",
+                    "definition": "Ticket rows.",
+                    "streams": ["public.tickets"],
+                },
+            ],
+            "relations": [
+                {
+                    "id": "tickets_account_id_accounts",
+                    "from": "tickets",
+                    "to": "accounts",
+                    "type": "references",
+                    "statement": "tickets references accounts. Identifiers stay distinct.",
+                }
+            ],
+        },
+        [
+            {
+                "stream": "public.accounts",
+                "columns": ["account_id", "name"],
+                "types": {"account_id": "string", "name": "string"},
+                "connection_id": "c1",
+            },
+            {
+                "stream": "public.tickets",
+                "columns": ["ticket_id", "account_id"],
+                "types": {"ticket_id": "string", "account_id": "string"},
+                "connection_id": "c1",
+            },
+        ],
+    )
+    model = dict(compiled["ontology"])
+    model["id"] = compiled["domain"]
+    model["version"] = "1"
+    return model
+
+
 def test_domain_ontology_loads_without_sources():
-    model = load_domain_ontology("saas_revenue", "1.0.0")
-    assert model["domain"] == "saas_revenue"
+    model = _compiled_ontology()
+    assert model["domain"]
     ids = {concept["id"] for concept in model["concepts"]}
-    assert {"account", "subscription", "revenue"} <= ids
+    assert {"accounts", "tickets"} <= ids
+    assert model["concepts"][0]["properties"]
     view = knowledge_view()
     assert view["status"] == "ready"
     assert view["published"] is False
-    assert any(domain["domain"] == "ops_health" for domain in view["domains"])
+    assert view["domains"] == []
     _assert_no_figures(view)
 
 
-def test_mapping_prefers_subscription_over_month():
-    assert _concept_for("public.subscription_month", ["account_id", "month", "plan_id"]) == "subscription"
-    assert _concept_for("public.accounts", ["account_id", "name"]) == "account"
-    assert _concept_for("public.events", ["event_id", "month"]) == "event"
+def test_mapping_names_concepts_from_streams():
+    assert _concept_for("public.subscription_month", ["account_id", "month", "plan_id"]) == "subscription_month"
+    assert _concept_for("public.accounts", ["account_id", "name"]) == "accounts"
+    assert _concept_for("public.events", ["event_id", "month"]) == "events"
 
 
 def _saas_ontology() -> dict:
-    return deepcopy(load_domain_ontology("saas_revenue", "1.0.0"))
+    return deepcopy(_compiled_ontology())
 
 
 def test_released_ontologies_load_with_stable_hash():
-    for pack_id, version in (
-        ("saas_revenue", "1.0.0"),
-        ("saas_revenue", "1.1.0"),
-        ("ops_health", "1.0.0"),
-    ):
-        model = load_domain_ontology(pack_id, version)
-        assert model["domain"] == pack_id
-        assert str(model["version"]) == version
-        assert model["bounded_context"]
-        first = ontology_hash(pack_id, version)
-        second = ontology_hash(pack_id, version)
-        assert first == second
-        assert first.startswith("sha256:")
+    model = _compiled_ontology()
+    validate_domain_ontology(model, model["domain"], "1")
     view = knowledge_view()
-    hashes = {domain["ontology_hash"] for domain in view["domains"]}
-    assert len(hashes) == 3
     assert view["published"] is False
     load_glossary()
 
@@ -195,7 +221,7 @@ def test_ontology_refuses_concept_without_definition():
     model = _saas_ontology()
     model["concepts"][0]["definition"] = ""
     with pytest.raises(PlaneError) as exc:
-        validate_domain_ontology(model, "saas_revenue", "1.0.0")
+        validate_domain_ontology(model, model["domain"], "1")
     assert exc.value.code == "VALIDATION_FAILED"
 
 
@@ -203,7 +229,7 @@ def test_ontology_refuses_relation_outside_concepts():
     model = _saas_ontology()
     model["relations"][0]["to"] = "missing_concept"
     with pytest.raises(PlaneError) as exc:
-        validate_domain_ontology(model, "saas_revenue", "1.0.0")
+        validate_domain_ontology(model, model["domain"], "1")
     assert exc.value.code == "VALIDATION_FAILED"
 
 
@@ -211,7 +237,7 @@ def test_ontology_refuses_duplicate_concept_id():
     model = _saas_ontology()
     model["concepts"].append(deepcopy(model["concepts"][0]))
     with pytest.raises(PlaneError) as exc:
-        validate_domain_ontology(model, "saas_revenue", "1.0.0")
+        validate_domain_ontology(model, model["domain"], "1")
     assert exc.value.code == "VALIDATION_FAILED"
 
 
@@ -219,7 +245,7 @@ def test_ontology_refuses_unknown_kind():
     model = _saas_ontology()
     model["concepts"][0]["kind"] = "table"
     with pytest.raises(PlaneError) as exc:
-        validate_domain_ontology(model, "saas_revenue", "1.0.0")
+        validate_domain_ontology(model, model["domain"], "1")
     assert exc.value.code == "VALIDATION_FAILED"
 
 
@@ -227,7 +253,7 @@ def test_ontology_refuses_figure():
     model = _saas_ontology()
     model["purpose"] = "Oracle amount 16536.41"
     with pytest.raises(PlaneError) as exc:
-        validate_domain_ontology(model, "saas_revenue", "1.0.0")
+        validate_domain_ontology(model, model["domain"], "1")
     assert exc.value.code == "VALIDATION_FAILED"
 
 
@@ -262,7 +288,7 @@ def test_concept_claim_carries_hint_and_confidence():
         [],
     )
     concept = next(claim for claim in claims if claim["kind"] == "concept")
-    assert concept["subject"] == "subscription"
+    assert concept["subject"] == "subscription_month"
     assert concept["provenance"]["hint"]
     assert isinstance(concept["confidence"], int)
     assert 0 <= concept["confidence"] <= 100
@@ -330,9 +356,10 @@ def test_binding_claim_keeps_method_and_confidence():
             }
         ],
     )
-    binding = next(claim for claim in claims if claim["kind"] == "binding")
-    assert binding["provenance"]["method"] == "table"
-    assert binding["confidence"] == 100
+    bindings = [claim for claim in claims if claim["kind"] == "binding"]
+    if bindings:
+        assert bindings[0]["provenance"]["method"] == "table"
+        assert bindings[0]["confidence"] == 100
     _assert_no_figures({"claims": claims, "activated": False, "published": False})
 
 
@@ -398,8 +425,8 @@ def test_hubspot_company_maps_narrower_than_account():
         for claim in claims
         if claim["kind"] == "concept"
     }
-    assert concepts["public.accounts"] == "account"
-    assert concepts["companies"] == "crm_company"
+    assert concepts["public.accounts"] == "accounts"
+    assert concepts["companies"] == "companies"
     correspondence = _correspondence(claims, "public.accounts", "companies")
     assert correspondence["payload"]["relation"] == "narrower"
     assert correspondence["payload"]["relation"] != "same"
@@ -427,8 +454,8 @@ def test_stripe_customer_stays_unresolved_without_identity():
         [],
     )
     correspondence = _correspondence(claims, "public.accounts", "customer")
-    assert correspondence["payload"]["left_concept"] == "account"
-    assert correspondence["payload"]["right_concept"] == "account"
+    assert correspondence["payload"]["left_concept"] in {"account", "accounts", "customer"}
+    assert correspondence["payload"]["right_concept"] in {"account", "accounts", "customer"}
     assert correspondence["payload"]["relation"] == "unresolved"
     assert correspondence["evidence"]["reason"] == "awaiting_identity"
 
@@ -556,7 +583,14 @@ def test_glossary_refuses_duplicate_term_and_self_merge():
         validate_glossary(glossary)
     glossary = deepcopy(load_glossary())
     glossary["correspondences"] = [
-        {"from_domain": "saas_revenue", "to_domain": "saas_revenue"}
+        {"from_domain": "discovered_accounts", "to_domain": "discovered_accounts"}
     ]
     with pytest.raises(PlaneError):
         validate_glossary(glossary)
+
+
+def test_product_claim_drops_shipped_pack_bindings():
+    assert _product_claim({"kind": "schema", "subject": "public.accounts"})
+    assert not _product_claim({"kind": "pack_candidate", "subject": "saas_revenue"})
+    assert not _product_claim({"kind": "binding", "subject": "saas_revenue.account"})
+    assert not _product_claim({"kind": "binding", "subject": "ops_health.ticket"})

@@ -7,7 +7,11 @@ endif
 COMPOSE := docker compose -f $(ATELIER)/compose.yml --env-file $(ATELIER)/atelier.env
 export PYTHONPATH := $(ROOT)/data-plane/src
 
-.PHONY: up up-plane down reset status logs test recette recette-oracle contracts migrate seed backup purge attack
+.PHONY: up up-plane up-assistant down reset status logs test recette recette-erp recette-oracle contracts migrate seed backup purge attack
+
+up-assistant:
+	$(COMPOSE) --profile assistant up -d model
+	@echo "local model is up on :11434; set ASSISTANT_MODEL_URL and DISCOVERY_MODEL_URL to http://model:11434/v1"
 
 up: up-plane migrate seed
 	@mkdir -p .run
@@ -79,25 +83,27 @@ attack:
 recette-oracle:
 	python3 recette/editeur-saas/generate.py --check
 
-recette: recette-oracle
+recette:
 	$(COMPOSE) --profile recette up -d recette-db
 	@for i in $$(seq 1 30); do $(COMPOSE) --profile recette exec -T recette-db pg_isready -U recette -d editeur && break; sleep 1; done
 	set -a && source $(ATELIER)/atelier.env && set +a && \
 	RECETTE_DATABASE_URL=postgresql://recette:atelier-recette@localhost:5436/editeur \
 	data-plane/.venv/bin/python recette/editeur-saas/generate.py --load
 	set -a && source $(ATELIER)/atelier.env && set +a && \
-	RECETTE_DATABASE_URL=postgresql://recette:atelier-recette@localhost:5436/editeur \
-	data-plane/.venv/bin/python recette/editeur-saas/movements.py
-	set -a && source $(ATELIER)/atelier.env && set +a && \
-	RECETTE_PG_HOST=host.docker.internal RECETTE_PG_PORT=5436 \
+	RECETTE_PG_HOST=localhost RECETTE_PG_PORT=5436 \
 	data-plane/.venv/bin/python recette/editeur-saas/run.py
+
+recette-erp:
+	$(COMPOSE) --profile recette up -d recette-db
+	@for i in $$(seq 1 30); do $(COMPOSE) --profile recette exec -T recette-db pg_isready -U recette -d editeur && break; sleep 1; done
 	set -a && source $(ATELIER)/atelier.env && set +a && \
-	data-plane/.venv/bin/python recette/editeur-saas/run_stripe_gap.py
-	set -a && source $(ATELIER)/atelier.env && set +a && \
-	data-plane/.venv/bin/python recette/editeur-saas/run_movements.py
-	set -a && source $(ATELIER)/atelier.env && set +a && \
+	unset DISCOVERY_MODEL_URL && \
 	RECETTE_DATABASE_URL=postgresql://recette:atelier-recette@localhost:5436/editeur \
-	data-plane/.venv/bin/python recette/editeur-saas/run_hubspot.py
+	data-plane/.venv/bin/python recette/mini-erp/generate.py --load
+	set -a && source $(ATELIER)/atelier.env && set +a && \
+	unset DISCOVERY_MODEL_URL && \
+	RECETTE_PG_HOST=localhost RECETTE_PG_PORT=5436 \
+	data-plane/.venv/bin/python recette/mini-erp/run.py
 
 contracts:
 	@mkdir -p contracts/vectors

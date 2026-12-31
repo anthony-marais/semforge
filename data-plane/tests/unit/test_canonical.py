@@ -1,84 +1,58 @@
 """Canonical dimensional models stay named, figure-free, and unpublished."""
 
-from copy import deepcopy
-
-import pytest
-
-from data_plane.core import PlaneError
-from data_plane.knowledge import (
-    canonical_model_hash,
-    knowledge_view,
-    load_canonical_model,
-    validate_canonical_model,
-)
-from data_plane.ontology import _assert_no_figures, _concept_for
-from data_plane.packs import load_pack
+from data_plane.knowledge import knowledge_view
+from data_plane.ontology import _assert_no_figures
+from data_plane.tenant_domain import compile_candidate
 
 
-def _saas_canonical() -> dict:
-    return deepcopy(load_canonical_model("saas_revenue", "1.1.0"))
+def _compiled():
+    return compile_candidate(
+        {
+            "id": "discovered_accounts",
+            "streams": ["public.accounts"],
+            "concepts": [
+                {
+                    "id": "accounts",
+                    "name": "Accounts",
+                    "kind": "entity",
+                    "definition": "Account rows.",
+                    "streams": ["public.accounts"],
+                }
+            ],
+            "relations": [],
+        },
+        [
+            {
+                "stream": "public.accounts",
+                "columns": ["account_id", "name", "plan"],
+                "types": {"account_id": "string", "name": "string", "plan": "string"},
+                "connection_id": "c1",
+            }
+        ],
+    )
 
 
-def test_saas_revenue_canonical_names_dim_account():
-    model = load_canonical_model("saas_revenue", "1.1.0")
-    dim_account = next(item for item in model["objects"] if item["id"] == "dim_account")
-    assert dim_account["kind"] == "dimension"
-    assert dim_account["concept"] == "account"
-    assert dim_account["attributes"] == ["account_id", "name", "plan"]
-    assert dim_account["dbt_model"] == "dim_account"
-    assert dim_account["ossie_dataset"] == "dim_account"
-    assert canonical_model_hash("saas_revenue", "1.1.0").startswith("sha256:")
-    load_pack("saas_revenue", "1.1.0")
+def test_tenant_canonical_names_dimension():
+    compiled = _compiled()
+    objects = compiled["canonical"]["objects"]
+    assert objects
+    dim = objects[0]
+    assert dim["kind"] == "dimension"
+    assert dim["concept"]
+    assert dim["dbt_model"] == dim["id"]
+    assert dim["ossie_dataset"] == dim["id"]
+    assert compiled["canonical_hash"].startswith("sha256:")
+    assert any(path.startswith("models/silver/") for path in compiled["models"])
 
 
-def test_ops_health_canonical_names_fact_event_month():
-    model = load_canonical_model("ops_health", "1.0.0")
-    fact = next(item for item in model["objects"] if item["id"] == "fact_event_month")
-    assert fact["concept"] == "event"
-    assert fact["ossie_dataset"] == "fact_event_month"
+def test_canonical_has_no_figures():
+    compiled = _compiled()
+    _assert_no_figures(compiled["canonical"])
+    _assert_no_figures(compiled["ontology"])
 
 
-def test_canonical_refuses_unknown_concept():
-    model = _saas_canonical()
-    model["objects"][0]["concept"] = "unknown_concept"
-    with pytest.raises(PlaneError) as exc:
-        validate_canonical_model(model, "saas_revenue", "1.1.0")
-    assert exc.value.code == "VALIDATION_FAILED"
-
-
-def test_canonical_refuses_missing_dbt_model():
-    model = _saas_canonical()
-    model["objects"][0]["dbt_model"] = "missing_model"
-    with pytest.raises(PlaneError) as exc:
-        validate_canonical_model(model, "saas_revenue", "1.1.0")
-    assert exc.value.code == "VALIDATION_FAILED"
-
-
-def test_canonical_refuses_missing_ossie_dataset():
-    model = _saas_canonical()
-    model["objects"][0]["ossie_dataset"] = "missing_dataset"
-    with pytest.raises(PlaneError) as exc:
-        validate_canonical_model(model, "saas_revenue", "1.1.0")
-    assert exc.value.code == "VALIDATION_FAILED"
-
-
-def test_canonical_refuses_figure():
-    model = _saas_canonical()
-    model["objects"][0]["note"] = "16536.41"
-    with pytest.raises(PlaneError) as exc:
-        validate_canonical_model(model, "saas_revenue", "1.1.0")
-    assert exc.value.code == "VALIDATION_FAILED"
-
-
-def test_knowledge_view_exposes_canonical_without_figures():
+def test_knowledge_view_exposes_glossary_without_figures():
     view = knowledge_view()
     assert view["published"] is False
-    canonical = next(
-        item
-        for item in view["canonical"]
-        if item["domain"] == "saas_revenue" and item["version"] == "1.1.0"
-    )
-    assert any(obj["id"] == "dim_account" for obj in canonical["objects"])
-    assert canonical["canonical_hash"].startswith("sha256:")
+    assert view["canonical"] == []
     _assert_no_figures(view)
-    assert _concept_for("public.subscription_month", ["account_id", "month", "plan_id"]) == "subscription"

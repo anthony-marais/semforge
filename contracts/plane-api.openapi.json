@@ -2011,7 +2011,6 @@
 						"required": false,
 						"schema": {
 							"type": "string",
-							"default": "saas_revenue",
 							"title": "Domain"
 						}
 					},

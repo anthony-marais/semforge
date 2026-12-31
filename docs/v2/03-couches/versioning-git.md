@@ -124,7 +124,7 @@ Un chiffre cité pourra ajouter le SHA Git à côté de la version déjà affich
 | 5    | Webhook de dérive                        | Un commit externe sur `main` apparaît dans Check, sans publier          |
 | 6    | Second adaptateur nommé                  | Même contrat, GitLab OAuth ou autre provider                            |
 
-L’oracle `saas_revenue` reste inchangé. Un chiffre cité lit toujours `query_metric` sur le Gold signé.
+Un chiffre cité lit toujours `query_metric` sur le Gold signé. La lignée de réponse remonte jusqu’à la source.
 
 ## Hors couche
 

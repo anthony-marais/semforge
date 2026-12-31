@@ -48,7 +48,13 @@ def main() -> None:
     metric = httpx.post(
         f"{PLANE}/v1/metrics/query",
         headers=headers,
-        json={"metric": "mrr", "period": {"from": "2025-03", "to": "2025-03"}, "grain": "month", "target": "live"},
+        json={
+            "metric": "mrr",
+            "domain": "saas_revenue",
+            "period": {"from": "2025-03", "to": "2025-03"},
+            "grain": "month",
+            "target": "live",
+        },
         timeout=30,
     )
     if metric.status_code >= 400:

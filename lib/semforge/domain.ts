@@ -6,10 +6,23 @@ export type DomainRow = {
 	live_batch?: string | null;
 };
 
-export const DOMAIN_TITLES: Record<string, { en: string; fr: string }> = {
-	saas_revenue: { en: "Revenue", fr: "Revenus" },
-	ops_health: { en: "Operations", fr: "Opérations" },
-};
+export const DOMAIN_TITLES: Record<string, { en: string; fr: string }> = {};
+
+export function compileDomainId(candidate: {
+	id: string;
+	name?: string;
+	proposed_id?: string;
+}): string {
+	const raw = candidate.proposed_id || candidate.name || candidate.id;
+	const slug = raw
+		.toLowerCase()
+		.replace(/[^a-z0-9_]+/g, "_")
+		.replace(/^_+|_+$/g, "");
+	const ident = slug || "d";
+	const prefixed =
+		ident[0] && ident[0] >= "0" && ident[0] <= "9" ? `d_${ident}` : ident;
+	return prefixed.slice(0, 40);
+}
 
 export function domainTitle(
 	domain: string,
@@ -22,13 +35,14 @@ export function domainTitle(
 		if (!rest) return domain;
 		return rest.charAt(0).toUpperCase() + rest.slice(1);
 	}
-	return domain;
+	if (!domain) return locale === "fr" ? "Domaine" : "Domain";
+	return domain.replaceAll("_", " ");
 }
 
 export function fallbackDomain(rows: DomainRow[]): string {
 	const active = rows.find((row) => row.state === "active")?.domain;
 	const signed = rows.find((row) => row.signed_version)?.domain;
-	return active ?? signed ?? rows[0]?.domain ?? "saas_revenue";
+	return active ?? signed ?? rows[0]?.domain ?? "";
 }
 
 export function resolveViewedDomain(
@@ -46,6 +60,6 @@ export function resolveViewedDomain(
 
 export function hrefWithDomain(href: string, domain: string): string {
 	const url = new URL(href, "http://semforge.local");
-	url.searchParams.set("domain", domain);
+	if (domain) url.searchParams.set("domain", domain);
 	return `${url.pathname}${url.search}`;
 }

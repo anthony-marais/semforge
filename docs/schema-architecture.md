@@ -1,12 +1,12 @@
 # Semforge — schéma technique et méthodologique
 
-Photographie au 28 décembre 2026, clarifiée le même jour. Ce fichier rassemble, en un seul schéma, l’architecture technique et la méthode de connaissance appliquées dans le dépôt. Le détail reste dans [`docs/v2/`](v2/README.md) et [`docs/structure-et-methodologie.md`](structure-et-methodologie.md).
+Photographie au 28 décembre 2026, clarifiée le même jour, recadrée le 30 décembre 2026. Ce fichier rassemble, en un seul schéma, l’architecture technique et la méthode de connaissance appliquées dans le dépôt. Le détail reste dans [`docs/v2/`](v2/README.md) et [`docs/structure-et-methodologie.md`](structure-et-methodologie.md).
 
 Semforge se positionne comme une plateforme de **Domain-Driven Analytics Engineering** : comprendre le domaine, formaliser sa connaissance, rapprocher cette connaissance des données physiques, construire les modèles analytiques, publier un contrat sémantique vérifié, puis faire lire les mêmes définitions aux humains, aux outils BI et aux agents.
 
 ## Phrase produit
 
-Semforge accueille une organisation, connecte ses sources, lit l’ontologie de domaine, mappe les concepts, construit un médaillon, et publie des modèles sémantiques Ossie signés. Les outils de reporting et les LLM lisent ces modèles. Un chiffre cité reste un chiffre signé.
+Semforge connecte les sources d’une organisation, propose une ontologie depuis ces sources, construit un médaillon, publie un modèle, et répond à toute question dont la réponse est dans ce modèle publié, avec lignée et citation. Un chiffre cité reste un chiffre signé.
 
 ## Légende des couleurs
 
@@ -161,7 +161,7 @@ Procédures : `publicProcedure`, `protectedProcedure`, `protectedAdminProcedure`
 | `core.py`                                       | JWT, secrets, stockage, droits, événements |
 | `connectors.py`                                 | Catalogue, contrat à 4 opérations          |
 | `ontology.py` / `knowledge.py` / `discovery.py` | Ontologie, Domain Discovery et mapping     |
-| `packs.py`                                      | Packs publiés, SQL SELECT-only             |
+| `packs.py`                                      | Brouillons tenant, SQL SELECT-only         |
 | `dbt_gold.py`                                   | Projet dbt jetable                         |
 | `ossie.py` / `signature.py`                     | Contrat sémantique et publication          |
 | `engine.py`                                     | `query_metric`, identité, assistant        |
@@ -169,7 +169,7 @@ Procédures : `publicProcedure`, `protectedProcedure`, `protectedAdminProcedure`
 | `worker.py`                                     | File de runs                               |
 | `cli.py`                                        | migrate, purge                             |
 
-Packs présents : `data-plane/packs/saas_revenue/{1.0.0,1.1.0}/`, `data-plane/packs/ops_health/1.0.0/`, `data-plane/packs/glossary.yaml`.
+Glossaire tenant : `data-plane/packs/glossary.yaml`. Les packs livrés sont hors produit. Le contrat vivant est le modèle tenant.
 
 ## Chaîne de connaissance
 
@@ -228,7 +228,7 @@ Le modèle canonique n’est pas une couche physique obligatoire. Il traduit les
 
 L’ontologie peut nommer `Revenue`. Elle ne décide pas seule si le CA est HT, TTC, net des remises, ou reconnu à la livraison. Ces choix vivent dans les paramètres du pack et dans Ossie, puis sont signés. L’ontologie n’engendre pas Ossie toute seule.
 
-### Exemple `Account` dans `saas_revenue`
+### Exemple d’entité retenue depuis les sources
 
 | Étape            | Contenu                                                                                                                               |
 | ---------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
@@ -297,9 +297,9 @@ Une modification de concept peut toucher mappings, Data Contracts, modèles dbt,
 
 ### DDD, Data Mesh, contrats, glossaire
 
-- **DDD.** Un pack est un bounded context. `saas_revenue` et `ops_health` restent deux langages. Un `Customer` Sales n’est pas le `Customer` Finance.
+- **DDD.** Un domaine retenu est un bounded context. Un `Customer` Sales n’est pas le `Customer` Finance.
 - **Data Mesh.** Un domaine possède ontologie, contrat, médaillon et Ossie signé.
-- **Data Contracts.** Entre l’ontologie et les pipelines : attentes d’identifiant, de grain, de colonnes. Le pack déclare ces attentes dans `inputs`. L’ontologie `saas_revenue` déclare déjà un `data_contract`.
+- **Data Contracts.** Entre l’ontologie et les pipelines : attentes d’identifiant, de grain, de colonnes. Le modèle tenant déclare ces attentes.
 - **Glossaire transversal.** Un terme partagé se déclare dans le glossaire d’entreprise et dans `correspondences`. Le glossaire ne fusionne pas les domaines.
 
 | Domaine | Concept  | Terme d’entreprise possible |
@@ -376,18 +376,18 @@ flowchart LR
   class read green
 ```
 
-| #   | Étape                          | Qui           | Effet                                             |
-| --- | ------------------------------ | ------------- | ------------------------------------------------- |
-| 1   | Ouvrir le tenant               | Organisation  | Isolation                                         |
-| 2   | Sources : Test, Discover, Load | Intégrateur+  | Secrets dans le plane, Bronze                     |
-| 3   | Lire l’ontologie, mapper       | Intégrateur+  | Claims, packs candidats. Rien d’activé seul       |
-| 4   | Install d’un pack              | Humain        | Domaine activé, brouillon ouvert. Live inchangé   |
-| 5   | Bind : streams et paramètres   | Intégrateur+  | Liaisons `connexion · stream`                     |
-| 6   | Médaillon dbt                  | Plane         | Bronze → Silver → Gold. RAG si documents          |
-| 7   | Atelier dbt                    | Intégrateur+  | DAG, run, impact, preview. Pack publié verrouillé |
-| 8   | Check                          | Intégrateur+  | Brouillon vs live, identités, blast radius        |
-| 9   | Sign                           | Owner / admin | Fige la définition, publie le lot                 |
-| 10  | Usages                         | Lecteur+      | Dashboard, rapports, BI, assistant. Montant cité  |
+| #   | Étape                          | Qui           | Effet                                                  |
+| --- | ------------------------------ | ------------- | ------------------------------------------------------ |
+| 1   | Ouvrir le tenant               | Organisation  | Isolation                                              |
+| 2   | Sources : Test, Discover, Load | Intégrateur+  | Secrets dans le plane, Bronze                          |
+| 3   | Lire l’ontologie, mapper       | Intégrateur+  | Claims, domaines candidats. Rien d’activé seul         |
+| 4   | Retenir un domaine             | Humain        | Modèle tenant compilé, brouillon ouvert. Live inchangé |
+| 5   | Bind : streams et paramètres   | Intégrateur+  | Liaisons `connexion · stream`                          |
+| 6   | Médaillon dbt                  | Plane         | Bronze → Silver → Gold. RAG si documents               |
+| 7   | Atelier dbt                    | Intégrateur+  | DAG, run, impact, preview. Pack publié verrouillé      |
+| 8   | Check                          | Intégrateur+  | Brouillon vs live, identités, blast radius             |
+| 9   | Sign                           | Owner / admin | Fige la définition, publie le lot                      |
+| 10  | Usages                         | Lecteur+      | Dashboard, rapports, BI, assistant. Montant cité       |
 
 Le lecteur voit les lectures signées, les rapports et l’assistant. Il ne voit ni Sources, ni ontologie en brouillon, ni atelier, ni SQL.
 
@@ -405,17 +405,11 @@ Un connecteur entre dans `GET /v1/connectors` seulement s’il tient `test`, `di
 
 Snowflake, BigQuery, Salesforce et Oracle restent hors de cette ouverture.
 
-## Packs présents
+## Modèle tenant
 
-| Pack           | Version | Preuve                                                     |
-| -------------- | ------- | ---------------------------------------------------------- |
-| `saas_revenue` | 1.0.0   | Oracle recette : mars 2025 = 16 536,41 €, citation `mrr@1` |
-| `saas_revenue` | 1.1.0   | Ajoute mouvements, NRR/GRR, entrée `crm_company`           |
-| `ops_health`   | 1.0.0   | Second domaine : `event_count` cité                        |
+Aucun pack disque n’est une porte d’entrée. Un tenant connecte une source, le moteur propose un domaine, un humain retient, dbt construit, la signature publie. La recette suit ce chemin, puis lit une fiche, des records et une métrique citée.
 
-`saas_revenue` reste le pack de preuve. Il n’est plus le plafond du produit. Un tenant signé reste sur sa `pack_version` jusqu’à une nouvelle signature.
-
-Six paramètres signés du pack revenus : annuel, remise, essai, pause, impayé, change.
+Un tenant signé reste sur sa version jusqu’à une nouvelle signature.
 
 ## Lecture : deux sorties, un Gold
 
@@ -501,7 +495,7 @@ L’ontologie propose. L’humain active. La signature publie. Un refresh ou un 
 2. Le SaaS ne stocke ni ligne client ni secret de source.
 3. Un chiffre sort de `query_metric` sur le Gold. Aucun autre chemin.
 4. L’IA ne produit jamais un chiffre. Elle classe une intention ; le code compose la réponse.
-5. Les règles métier vivent dans le SQL du pack et les paramètres signés.
+5. Les règles métier vivent dans le SQL du modèle tenant et les paramètres signés.
 6. Le Gold se reconstruit en entier, puis bascule de schéma. Signer = publier le brouillon vérifié.
 7. Un identifiant de tenant immuable (`t` + 11 caractères `[a-z0-9]`).
 8. Le plane filtre toujours par le tenant du jeton. Le SaaS filtre toujours par l’organisation.
@@ -518,10 +512,10 @@ L’ontologie propose. L’humain active. La signature publie. Un refresh ou un 
 16. Le LLM ne voit que le modèle signé : datasets, métriques, dimensions. Jamais le Bronze brut comme source de chiffre.
 17. Un refresh ou un planning reconstruit. Il ne publie pas le live sans nouvelle signature.
 18. dbt est le seul calculateur du médaillon. Plus de chemin Python parallèle.
-19. `saas_revenue` reste le pack de preuve. Il n’est plus le plafond du produit.
+19. Le contrat vivant est le modèle tenant. Aucun pack disque n’est une porte d’activation.
 20. On s’inspire des projets externes. On n’embarque pas leur code sans ADR d’intégration.
 21. Ontologie, modèle dimensionnel et Semantic Layer restent trois modèles distincts. L’ontologie n’engendre pas Ossie toute seule.
-22. Chaque pack porte une ontologie de bounded context. Un glossaire d’entreprise ne fusionne pas les domaines.
+22. Chaque domaine retenu porte une ontologie de bounded context. Un glossaire d’entreprise ne fusionne pas les domaines.
 23. Quand une organisation relie un provider Git, Git mémorise les définitions. Un merge, un push ou une revue Git ne publie pas le live. Seule la signature publie.
 
 ## Veille : concepts repris, code non embarqué
@@ -535,6 +529,7 @@ L’ontologie propose. L’humain active. La signature publie. Un refresh ou un 
 | Cube                 | Vues, catalogue agent, politique            | Runtime sémantique à côté d’Ossie   |
 | wickd                | Référence d’atelier dbt                     | Dépendance, MetricFlow, terminal    |
 | SereneDB             | Lecture Gold et RAG, après Ossie            | Catalogue plane, zero-ETL sources   |
+| Palantir, Coyle      | Domaine avant sources, logique hors LLM     | OWL comme Gold, actions d’écriture  |
 
 Postgres Gold reste le moteur de publication. SereneDB s’évalue ensuite comme moteur de lecture et de RAG. Le catalogue plane reste sur Postgres.
 
@@ -545,14 +540,14 @@ Postgres Gold reste le moteur de publication. SereneDB s’évalue ensuite comme
 | Auth, org, tenant, deux plans | Présent                                                                                     | Réutilisable                                                |
 | 12 connecteurs                | Catalogue ouvert par familles                                                               | BigQuery, Snowflake, Salesforce, Oracle                     |
 | Ontologie                     | `ontology.yaml` validé, `ontology_hash`, blast radius, glossaire, Setup · Ontology et Check | Édition tenant hors pack livré                              |
-| Domain Discovery              | Packs livrés et domaines candidats depuis le catalogue source, Setup · Ontology             | Création automatique d’un pack depuis un domaine candidat   |
+| Domain Discovery              | Domaines candidats depuis le catalogue source, Setup · Ontology                             | Rétention automatique d’un domaine candidat                 |
 | Mapping                       | Claims avec provenance, confiance et correspondances `same` / `narrower` / `unresolved`     | Validation humaine d’un claim hors registre d’identité      |
 | Identité                      | Registre `same` / `narrower` / `unresolved`, lu par le mapping                              | La décision reste sur Domaines                              |
 | Glossaire                     | Termes minces, correspondances                                                              | Référentiel transversal plus riche, sans fusion de domaines |
 | Modèle canonique              | Présent dans dbt (`dim_account`, faits)                                                     | Le nommer comme objet entre mapping et Ossie                |
-| Packs                         | `saas_revenue`, `ops_health`                                                                | Second pack métier réel en production client                |
+| Packs                         | Hors produit. Glossaire tenant seulement                                                    | Modèle compilé depuis les sources                           |
 | Médaillon dbt                 | Bronze, Silver, Gold ; dbt seul calculateur                                                 | —                                                           |
-| Ossie Gold                    | Fichiers pack, `query_metric`, hash, PBIP                                                   | —                                                           |
+| Ossie Gold                    | Modèle tenant, `query_metric`, hash, PBIP                                                   | —                                                           |
 | Signature                     | Refresh et planning ne publient pas sans signature                                          | —                                                           |
 | LLM                           | Catalogue Ossie, `query_metric`, citation                                                   | Mode règles en repli                                        |
 | RAG                           | Documents, extraits cités, hors montants                                                    | —                                                           |
@@ -577,14 +572,14 @@ Postgres Gold reste le moteur de publication. SereneDB s’évalue ensuite comme
 
 ## Plan d’intégration des modifications
 
-Toute nouvelle modification suit la méthode déjà tenue : invariants d’abord, juges d’abord, une tranche fermée par une preuve, décision écrite si l’architecture bouge. L’oracle `saas_revenue` reste mars 2025 = 16 536,41 €. Un refresh ne publie pas. La signature publie.
+Toute nouvelle modification suit la méthode déjà tenue : invariants d’abord, juges d’abord, une tranche fermée par une preuve, décision écrite si l’architecture bouge. Un tenant sans pack disque découvre, retient, construit, signe et lit. Un refresh ne publie pas. La signature publie.
 
 ### Règle d’entrée d’une modification
 
 1. Nommer l’invariant touché. Si un invariant doit changer, écrire d’abord l’ADR.
 2. Dire si la modification appartient à la conception de la connaissance, à l’intégration, ou à la publication.
 3. Lister le blast radius : ontologie, mapping, contrat, dbt, Ossie, identité, RAG, écrans, recette.
-4. Livrer une preuve : recette, écran, ou test d’attaque. `saas_revenue` reste le juge.
+4. Livrer une preuve : recette, écran, ou test d’attaque. Le modèle tenant signé reste le juge.
 5. Mettre à jour ce schéma et la page V2 concernée dans la même tranche.
 
 Hors de ce plan tant qu’une décision n’est pas écrite : migration du Gold hors Postgres, cluster SereneDB, intégration binaire d’un projet de veille, SQL libre lecteur, facturation Semforge, génération automatique d’Ossie depuis la seule ontologie.
@@ -593,17 +588,17 @@ Hors de ce plan tant qu’une décision n’est pas écrite : migration du Gold 
 
 Les rangs 0 à 16 sont livrés. Le rang 17, versioning Git des définitions, reste un chantier ultérieur déjà décidé. Les rangs ci-dessous sont une proposition d’intégration. Ils ne sont pas encore des ADR.
 
-| Rang | Chantier                                                          | Pourquoi d’abord                                                              | Preuve                                                                                        |
-| ---- | ----------------------------------------------------------------- | ----------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
-| 18   | Clarifier les deux temporalités dans les docs V2                  | Le schéma et la chaîne de connaissance doivent dire la même chose             | Livré dans cette clarification : conception et mapping sont séparés                           |
-| 19   | Ontology Engine                                                   | Schéma formel, bounded contexts, contraintes, version, validation             | Livré : ontologie invalide refusée ; domaine, version et hash identifiables                   |
-| 20   | Blast radius d’ontologie                                          | Une modification de concept touche mappings, contrats, dbt, métriques, agents | Livré : Check liste les objets touchés ; le live ne bouge pas                                 |
-| 21   | Mapping Engine explicable                                         | Claims avec provenance, confiance, preuve Bronze                              | Livré : chaque claim montre pourquoi il est proposé ; rien n’est activé seul                  |
-| 22   | Correspondances `same` / `narrower` / `unresolved` sur le mapping | Trois identifiants de sources ne fusionnent pas d’office                      | Livré : société CRM ≠ compte ; streams distincts ; rien n’est activé                          |
-| 23   | Modèle canonique nommé                                            | Traduction opérationnelle entre mapping et dbt                                | Livré : `saas_revenue` montre ontologie → mapping → `dim_account` → Ossie ; rien n’est publié |
-| 24   | Glossaire transversal                                             | Terme d’entreprise sans fusion de bounded contexts                            | Une correspondance `account` ↔ terme « Client » ne fusionne pas `ops_health`                  |
-| 25   | Semantic Generation assistée                                      | Brouillon Ossie depuis modèle canonique et règles déjà signées                | Le brouillon ne contient aucun montant ; HT/TTC restent dans les paramètres signés            |
-| 17   | Versioning Git des définitions                                    | Après signature, atelier et moteurs de connaissance stables                   | Tag `{domain}/v{n}` = même `content_hash` ; un merge Git ne publie pas                        |
+| Rang | Chantier                                                          | Pourquoi d’abord                                                              | Preuve                                                                                       |
+| ---- | ----------------------------------------------------------------- | ----------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
+| 18   | Clarifier les deux temporalités dans les docs V2                  | Le schéma et la chaîne de connaissance doivent dire la même chose             | Livré dans cette clarification : conception et mapping sont séparés                          |
+| 19   | Ontology Engine                                                   | Schéma formel, bounded contexts, contraintes, version, validation             | Livré : ontologie invalide refusée ; domaine, version et hash identifiables                  |
+| 20   | Blast radius d’ontologie                                          | Une modification de concept touche mappings, contrats, dbt, métriques, agents | Livré : Check liste les objets touchés ; le live ne bouge pas                                |
+| 21   | Mapping Engine explicable                                         | Claims avec provenance, confiance, preuve Bronze                              | Livré : chaque claim montre pourquoi il est proposé ; rien n’est activé seul                 |
+| 22   | Correspondances `same` / `narrower` / `unresolved` sur le mapping | Trois identifiants de sources ne fusionnent pas d’office                      | Livré : société CRM ≠ compte ; streams distincts ; rien n’est activé                         |
+| 23   | Modèle canonique nommé                                            | Traduction opérationnelle entre mapping et dbt                                | Livré : un domaine retenu montre ontologie → mapping → dimension → Ossie ; rien n’est publié |
+| 24   | Glossaire transversal                                             | Terme d’entreprise sans fusion de bounded contexts                            | Une correspondance `account` ↔ terme « Client » ne fusionne pas deux domaines                |
+| 25   | Semantic Generation assistée                                      | Brouillon Ossie depuis modèle canonique et règles déjà signées                | Le brouillon ne contient aucun montant ; HT/TTC restent dans les paramètres signés           |
+| 17   | Versioning Git des définitions                                    | Après signature, atelier et moteurs de connaissance stables                   | Tag `{domain}/v{n}` = même `content_hash` ; un merge Git ne publie pas                       |
 
 Ordre de R&D retenu : Ontology Engine, puis Mapping Engine, puis Semantic Generation. Git reste après, pour mémoriser des définitions déjà gouvernées.
 
@@ -639,6 +634,7 @@ Santé : `GET /api/health` (app), `GET /healthz` (plane). Après un changement P
 - [`docs/v2/05-ecart/README.md`](v2/05-ecart/README.md)
 - [`docs/v2/06-plan/README.md`](v2/06-plan/README.md)
 - [`docs/v2/03-couches/ontologie.md`](v2/03-couches/ontologie.md)
+- [`docs/v2/04-veille/videos-ontologie-agents.md`](v2/04-veille/videos-ontologie-agents.md)
 - [`docs/03-data-plane/identite.md`](03-data-plane/identite.md)
 - [`docs/structure-et-methodologie.md`](structure-et-methodologie.md)
 - `data-plane/src/data_plane/connectors.py`
